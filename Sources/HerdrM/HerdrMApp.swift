@@ -559,7 +559,7 @@ struct AgentsSettingsView: View {
 }
 
 struct TerminalSettingsView: View {
-    @AppStorage(TerminalDefaults.fontNameKey) private var fontName = ""
+    @AppStorage(TerminalDefaults.fontNameKey) private var fontName = TerminalDefaults.defaultFontName
     @AppStorage(TerminalDefaults.fontSizeKey) private var fontSize = TerminalDefaults.defaultFontSize
     @AppStorage(TerminalDefaults.thinStrokesKey) private var thinStrokes = true
     @AppStorage(TerminalDefaults.fontWeightKey) private var fontWeight = TerminalDefaults.defaultFontWeight
@@ -615,17 +615,19 @@ struct TerminalSettingsView: View {
                         .labelsHidden()
                 }
 
-                Picker("Weight", selection: $fontWeight) {
-                    Text(String(localized: "font.weight.light", defaultValue: "Light"))
-                        .tag(Double(NSFont.Weight.light.rawValue))
-                    Text(String(localized: "font.weight.regular", defaultValue: "Regular"))
-                        .tag(TerminalDefaults.defaultFontWeight)
-                    Text(String(localized: "font.weight.medium", defaultValue: "Medium"))
-                        .tag(Double(NSFont.Weight.medium.rawValue))
+                let weights = TerminalDefaults.availableWeights(for: fontName)
+                Picker("Weight", selection: Binding(
+                    // A weight the chosen font lacks shows, and draws, as Regular.
+                    get: { weights.first { abs($0 - fontWeight) < 0.01 } ?? TerminalDefaults.regularFontWeight },
+                    set: { fontWeight = $0 }
+                )) {
+                    ForEach(weights.isEmpty ? [TerminalDefaults.regularFontWeight] : weights, id: \.self) { weight in
+                        Text(weightName(weight)).tag(weight)
+                    }
                 }
                 .pickerStyle(.segmented)
-                .disabled(!fontName.isEmpty)
-                .help("Only the system monospaced font has selectable weights.")
+                .disabled(weights.count < 2)
+                .help("Only the weights this font has.")
 
                 HStack {
                     Slider(value: $lineSpacing, in: 1.0...1.4, step: 0.05) {
@@ -692,7 +694,7 @@ struct TerminalSettingsView: View {
 
                 HStack(spacing: 10) {
                     Button("Reset to Defaults") {
-                        fontName = ""
+                        fontName = TerminalDefaults.defaultFontName
                         fontSize = TerminalDefaults.defaultFontSize
                         fontWeight = TerminalDefaults.defaultFontWeight
                         lineSpacing = TerminalDefaults.defaultLineSpacing
@@ -733,6 +735,12 @@ struct TerminalSettingsView: View {
         .padding(20)
     }
 
+    private func weightName(_ weight: Double) -> String {
+        if weight < TerminalDefaults.regularFontWeight { return String(localized: "font.weight.light", defaultValue: "Light") }
+        if weight > TerminalDefaults.regularFontWeight { return String(localized: "font.weight.medium", defaultValue: "Medium") }
+        return String(localized: "font.weight.regular", defaultValue: "Regular")
+    }
+
     /// One-time import of the terminal font from `~/.config/ghostty/config`, so a
     /// Ghostty user isn't jarred by a different face (#73). Only the family and
     /// size are copied; herdrm's settings own everything from then on.
@@ -752,7 +760,7 @@ struct TerminalSettingsView: View {
             let normalized = family.lowercased().replacingOccurrences(of: " ", with: "")
             if normalized == "sfmono" || normalized == "sfmono-regular" {
                 // macOS doesn't expose SF Mono as a pickable family; it is
-                // herdrm's built-in default (the empty selection).
+                // the empty selection.
                 fontName = ""
                 applied.append("font System Mono (SF Mono)")
             } else if let resolved = TerminalDefaults.resolveFamily(family) {

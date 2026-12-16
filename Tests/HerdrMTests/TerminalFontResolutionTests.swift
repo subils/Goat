@@ -50,4 +50,18 @@ struct TerminalFontResolutionTests {
             }
         }
     }
+
+    @Test func namedFamilyUsesTheChosenWeightWhenItHasIt() {
+        TerminalDefaults.registerBundledFonts()
+        let medium = Double(NSFont.Weight.medium.rawValue)
+        let lines = GhosttyRuntime.fontConfiguration(
+            fontName: "JetBrains Mono", fontSize: 14, fontWeight: medium,
+            thinStrokes: true, lineSpacing: 1, copyOnSelect: false
+        ).rendered.split(separator: "\n")
+        #expect(lines.contains("font-style = Medium"))
+        #expect(lines.contains("font-style-italic = Medium Italic"))
+        #expect(TerminalDefaults.font(name: "JetBrains Mono", size: 14, weight: medium).fontName == "JetBrainsMono-Medium")
+        #expect(TerminalDefaults.availableWeights(for: "JetBrains Mono").count == 3)
+        #expect(TerminalDefaults.availableWeights(for: "Menlo") == [TerminalDefaults.regularFontWeight])
+    }
 }

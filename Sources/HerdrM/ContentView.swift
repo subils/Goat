@@ -415,7 +415,7 @@ struct DetailView: View {
 
     // MARK: - Terminal
 
-    @AppStorage(TerminalDefaults.fontNameKey) private var terminalFontName = ""
+    @AppStorage(TerminalDefaults.fontNameKey) private var terminalFontName = TerminalDefaults.defaultFontName
     @AppStorage(TerminalDefaults.fontSizeKey) private var terminalFontSize = TerminalDefaults.defaultFontSize
     @AppStorage(TerminalDefaults.thinStrokesKey) private var terminalThinStrokes = true
     @AppStorage(TerminalDefaults.fontWeightKey) private var terminalFontWeight = TerminalDefaults.defaultFontWeight

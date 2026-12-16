@@ -1,6 +1,22 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Only the weights this font has.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the weights this font has."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅显示此字体提供的字重。"
+          }
+        }
+      }
+    },
     "Claude": {
       "localizations": {
         "en": {
@@ -2285,22 +2301,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "中等"
-          }
-        }
-      }
-    },
-    "Only the system monospaced font has selectable weights.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only the system monospaced font has selectable weights."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仅系统等宽字体可选择字重。"
           }
         }
       }

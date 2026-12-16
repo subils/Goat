@@ -31,6 +31,9 @@ distribution: the licence is PolyForm Noncommercial.
   space grouped as Needs input / Done / Working / Idle with the time in that state. Times
   are only known from when the app opened. Upstream's lists are still there:
   `defaults write sb.moe.herdrm sidebar.classicLists -bool true`.
+- The terminal font is JetBrains Mono Medium, as in Herdr. Its TTFs and OFL are in
+  `Resources/Fonts`; `registerBundledFonts` registers every bundled TTF. A named family
+  takes the chosen weight by style name (`TerminalDefaults.face`) when it has it.
 - ⌘T opens a persistent terminal in the current space, with no dialog.
 - Removed at the root, interface and code: Machine Stats (the CPU / RAM / disk line, its
   panel and sampler) and the Project panel (the cube, its probes, classifier and store).

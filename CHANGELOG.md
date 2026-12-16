@@ -11,6 +11,8 @@ the Sparkle update description — a release without a section here fails CI.
 
 - **A header over each terminal** (local fork only): the program's icon and name, the folder it is in, following `cd`, and a loader while the agent works. Tabs keep their icon and show the status after the title.
 
+- **JetBrains Mono, bundled and the default** (local fork only), in Medium as Herdr uses it. *Weight* now works with any font and offers only the weights that font has.
+
 ### Removed
 
 - **Machine Stats and the Project panel** (local fork only). The sidebar no longer samples CPU, RAM and disk, and the titlebar and menus no longer open a project inspector.

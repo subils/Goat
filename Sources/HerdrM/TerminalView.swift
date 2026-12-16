@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 
 enum TerminalDefaults {
     static let fontNameKey = "terminal.fontName"   // "" = system monospaced
+    /// Local change: JetBrains Mono, bundled, instead of the system font.
+    static let defaultFontName = "JetBrains Mono"
     static let fontSizeKey = "terminal.fontSize"
     static let thinStrokesKey = "terminal.thinStrokes"
     static let fontWeightKey = "terminal.fontWeight"
@@ -16,9 +18,10 @@ enum TerminalDefaults {
     /// Which Option keys act as Meta (`TerminalOptionAsAlt` raw value).
     static let optionAsAltKey = "terminal.optionAsAlt"
     static let defaultFontSize: Double = 12.5
-    /// `NSFont.Weight` rawValue; 0 is `.regular`. Only the system monospaced font
-    /// has selectable weights — named families ship fixed faces and ignore this.
-    static let defaultFontWeight: Double = 0
+    /// `NSFont.Weight` raw values. Medium by default, as in Herdr; a family without
+    /// the chosen weight is drawn in its regular face.
+    static let regularFontWeight: Double = 0
+    static let defaultFontWeight = Double(NSFont.Weight.medium.rawValue)
     static let defaultLineSpacing: Double = 1.0
     static let darkBackgroundHex = "#101012"
     static let darkForegroundHex = "#D6D6D6"
@@ -59,8 +62,41 @@ enum TerminalDefaults {
 
     /// Registers the bundled symbols font for this process. Call once at launch.
     static func registerBundledFonts() {
-        guard let url = Bundle.main.url(forResource: "SymbolsNerdFontMono-Regular", withExtension: "ttf") else { return }
-        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        // Symbols, and JetBrains Mono (the default), so neither needs installing.
+        for url in Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? [] {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+    }
+
+    /// The weights the picker offers, with the style names fonts use for them.
+    static let weights: [(value: Double, styles: [String])] = [
+        (Double(NSFont.Weight.light.rawValue), ["Light"]),
+        (regularFontWeight, ["Regular", "Book", "Roman"]),
+        (Double(NSFont.Weight.medium.rawValue), ["Medium"]),
+    ]
+
+    /// A family's upright face for a weight from the picker, or nil when it has none.
+    /// `style` is the name Ghostty's `font-style` takes.
+    static func face(family: String, weight: Double) -> (postScript: String, style: String)? {
+        guard let styles = weights.first(where: { abs($0.value - weight) < 0.01 })?.styles else { return nil }
+        for member in NSFontManager.shared.availableMembers(ofFontFamily: family) ?? [] {
+            guard member.count > 1, let name = member[0] as? String, let style = member[1] as? String,
+                  styles.contains(where: { $0.caseInsensitiveCompare(style) == .orderedSame })
+            else { continue }
+            return (name, style)
+        }
+        return nil
+    }
+
+    static func hasStyle(_ style: String, family: String) -> Bool {
+        (NSFontManager.shared.availableMembers(ofFontFamily: family) ?? []).contains {
+            ($0.count > 1 ? $0[1] as? String : nil)?.caseInsensitiveCompare(style) == .orderedSame
+        }
+    }
+
+    /// The weights `family` has ("" is the system font, which has them all).
+    static func availableWeights(for family: String) -> [Double] {
+        family.isEmpty ? weights.map(\.value) : weights.map(\.value).filter { face(family: family, weight: $0) != nil }
     }
 
     static func systemMonospacedFamily(fontSize: Double, fontWeight: Double) -> String {
@@ -74,7 +110,7 @@ enum TerminalDefaults {
 
     static func font(name: String, size: Double, weight: Double = defaultFontWeight) -> NSFont {
         let base: NSFont
-        if !name.isEmpty, let custom = NSFont(name: name, size: size) {
+        if !name.isEmpty, let custom = NSFont(name: face(family: name, weight: weight)?.postScript ?? name, size: size) {
             base = custom
         } else {
             base = NSFont.monospacedSystemFont(ofSize: size, weight: NSFont.Weight(weight))
@@ -226,13 +262,20 @@ enum GhosttyRuntime {
             builder.withCustom("mouse-shift-capture", "never")
             if !fontName.isEmpty {
                 builder.withFontFamily(fontName)
+                // Regular is what Ghostty picks by itself; another weight goes by name,
+                // and only when the family has it. Bold stays the family's own bold.
+                if abs(fontWeight - TerminalDefaults.regularFontWeight) > 0.01,
+                   let style = TerminalDefaults.face(family: fontName, weight: fontWeight)?.style {
+                    builder.withCustom("font-style", style)
+                    if TerminalDefaults.hasStyle("\(style) Italic", family: fontName) {
+                        builder.withCustom("font-style-italic", "\(style) Italic")
+                    }
+                }
             } else {
                 builder.withFontFamily(TerminalDefaults.systemMonospacedFamily(
                     fontSize: fontSize, fontWeight: fontWeight
                 ))
                 if let face = fontFaceName(forWeight: fontWeight) {
-                    // Weight selection only exists for the system font; named
-                    // families ship fixed faces and ignore the picker.
                     builder.withCustom("font-style", face)
                 }
             }
@@ -2319,7 +2362,7 @@ struct AttachTerminalView: NSViewRepresentable {
     /// herdr's agent kind for the pane (`"claude"`, …); nil for a bare shell.
     /// Only Claude panes paint pasted images into their thumbnail boxes.
     var agentKind: String? = nil
-    var fontName: String = ""
+    var fontName: String = TerminalDefaults.defaultFontName
     var fontSize: Double = TerminalDefaults.defaultFontSize
     /// Disable Ghostty's extra stem thickening when thin strokes are requested.
     var thinStrokes: Bool = true
@@ -2633,7 +2676,7 @@ struct ShellTerminalView: NSViewRepresentable {
     /// Session identity for the registry; nil for the local-shell split.
     var sessionID: UUID?
     var device: Device = .local
-    var fontName: String = ""
+    var fontName: String = TerminalDefaults.defaultFontName
     var fontSize: Double = TerminalDefaults.defaultFontSize
     var thinStrokes: Bool = true
     var fontWeight: Double = TerminalDefaults.defaultFontWeight
