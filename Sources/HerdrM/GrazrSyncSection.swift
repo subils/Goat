@@ -10,12 +10,12 @@ struct GrazrSyncSection: View {
     @State private var excluded: Set<UUID> = []
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: ui(8)) {
             Toggle(isOn: $syncing) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: ui(2)) {
                     Text("Keep accounts in sync across devices")
                     Text("Last change wins. Pins and thresholds stay per device.")
-                        .font(.system(size: 10.5))
+                        .font(.system(size: ui(10.5)))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -29,18 +29,18 @@ struct GrazrSyncSection: View {
                 if case .off = model.grazrSyncStatus {} else { members }
                 status
             }
-            .padding(.leading, 18)
+            .padding(.leading, ui(18))
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, ui(16))
+        .padding(.vertical, ui(10))
         .onAppear { syncing = model.grazrSync.enabled }
     }
 
     /// Every device that runs grazr, with a box to leave it out.
     private var members: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 14) {
+        HStack(alignment: .firstTextBaseline, spacing: ui(14)) {
             Text("Devices in the sync")
-                .font(.system(size: 10.5))
+                .font(.system(size: ui(10.5)))
                 .foregroundStyle(.secondary)
                 .accessibilityAddTraits(.isHeader)
             ForEach(model.devices.filter { model.sessions[$0.id]?.usesGrazr == true }) { member in
@@ -51,11 +51,11 @@ struct GrazrSyncSection: View {
                         model.grazrSync.setIncluded(on, device: member.id)
                     }
                 )) {
-                    HStack(spacing: 4) {
-                        DeviceIcon(osID: member.osID, isLocal: member.isLocal, size: 11)
+                    HStack(spacing: ui(4)) {
+                        DeviceIcon(osID: member.osID, isLocal: member.isLocal, size: ui(11))
                         Text(member.name)
                     }
-                    .font(.system(size: 11))
+                    .font(.system(size: ui(11)))
                     .foregroundStyle(Theme.textSecondary)
                 }
                 .toggleStyle(.checkbox)
@@ -78,7 +78,7 @@ struct GrazrSyncSection: View {
         case .fewDevices(let name):
             if let name {
                 Text("Only \(name) is in the sync, nothing to sync yet")
-                    .font(.system(size: 11))
+                    .font(.system(size: ui(11)))
                     .foregroundStyle(Theme.textTertiary)
             }
         case .preview(let lines, _):
@@ -95,9 +95,9 @@ struct GrazrSyncSection: View {
     }
 
     private func lineView(_ line: GrazrSyncLine) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: ui(8)) {
             Text(line.text)
-                .font(.system(size: 11))
+                .font(.system(size: ui(11)))
                 .foregroundStyle(line.tone == .warning ? Theme.warning : Theme.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)

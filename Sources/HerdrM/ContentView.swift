@@ -27,6 +27,7 @@ struct RootView: View {
     @ObservedObject var model: AppModel
     // Deliberately not persisted: the app always launches with the sidebar visible.
     @State private var sidebarCollapsed = false
+    @AppStorage(SidebarWidth.storageKey) private var sidebarWidth = SidebarWidth.defaultWidth
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
@@ -42,8 +43,8 @@ struct RootView: View {
                     .ignoresSafeArea()
                     .onTapGesture { model.showDevicePanel = false }
                 DevicePopover(model: model, isPresented: $model.showDevicePanel)
-                    .padding(.leading, 10)
-                    .padding(.bottom, SidebarFooterMetrics.height + 6)
+                    .padding(.leading, ui(10))
+                    .padding(.bottom, SidebarFooterMetrics.height + ui(6))
                     .transition(.scale(scale: 0.96, anchor: .bottomLeading).combined(with: .opacity))
                     .background(
                         Button("") { model.showDevicePanel = false }
@@ -64,6 +65,7 @@ struct RootView: View {
                 .keyboardShortcut("k", modifiers: .command)
                 .hidden()
         )
+        .modifier(WindowScale(sidebarWidth: sidebarWidth))
         .focusedSceneValue(\.appModel, model)
         .focusedSceneValue(\.splitAxis, model.shellSplitAxis)
         .focusedSceneValue(\.tabLayoutActive, model.visibleTabLayout != nil)
@@ -71,7 +73,6 @@ struct RootView: View {
         .focusedSceneValue(\.claudeHistorySelected, model.isClaudeHistorySelected)
         .sheet(isPresented: $model.showSearch) { SearchSheet(model: model) }
         .ignoresSafeArea(.container, edges: .top)
-        .frame(minWidth: 980, minHeight: 620)
         .onAppear { model.start() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didHideNotification)) { _ in
             model.refreshConversationHistoryVisibility()
@@ -151,16 +152,39 @@ struct RootView: View {
     }
 }
 
-/// The sidebar footer: the device switcher and Settings.
-enum SidebarFooterMetrics {
-    static let height: CGFloat = 46
+/// What the interface scale changes in the window itself: its smallest size, the traffic
+/// lights' line and the standard controls.
+private struct WindowScale: ViewModifier {
+    let sidebarWidth: Double
+
+    /// Room for the sidebar at its width and a usable terminal, as far as the screen goes.
+    private var minimumSize: CGSize {
+        let screen = NSScreen.main?.visibleFrame.size ?? CGSize(width: 1280, height: 800)
+        return CGSize(
+            width: min(ui(SidebarWidth.clamp(sidebarWidth) + 480), screen.width),
+            height: min(ui(480), screen.height)
+        )
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .frame(minWidth: minimumSize.width, minHeight: minimumSize.height)
+            // ⌘+ without Shift where + needs it; the menu has ⌘+ itself.
+            .background(
+                Button("") { InterfaceScale.shared.step(1) }
+                    .keyboardShortcut("=", modifiers: .command)
+                    .hidden()
+            )
+            .background(TrafficLightAligner(line: TitlebarMetrics.line, height: TabStripMetrics.height))
+            .scaledControls()
+    }
 }
 
-/// Titlebar metrics: 28pt matches the system traffic-light centerline (14pt) exactly.
-enum TitlebarMetrics {
-    static let height: CGFloat = 28
-    static let trafficLightClearance: CGFloat = 78
+/// The sidebar footer: the device switcher and Settings.
+enum SidebarFooterMetrics {
+    static var height: CGFloat { ui(32) } // Herdr's
 }
+
 
 private struct WindowTitlebarInteraction: NSViewRepresentable {
     func makeNSView(context _: Context) -> NSView {
@@ -395,21 +419,21 @@ struct DetailView: View {
     // MARK: - Titlebar strip (the tabs, see TabStrip.swift)
 
     private var titlebar: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: ui(4)) {
             if sidebarCollapsed {
-                Spacer().frame(width: TitlebarMetrics.trafficLightClearance - 10)
+                Spacer().frame(width: max(0, TitlebarMetrics.leading - ui(8) - ui(4)))
                 TitlebarIconButton(systemName: "sidebar.left", help: "Show Sidebar (⌘B)") {
                     sidebarCollapsed = false
                 }
-                .offset(y: -3) // level with the traffic lights
+                .padding(.top, TabStripMetrics.height - TabStripMetrics.tabHeight)
             }
             TabStrip(model: model)
             // On the tabs' centre line, which sits below the strip's own.
             filesToggle
                 .padding(.top, TabStripMetrics.height - TabStripMetrics.tabHeight)
         }
-        .padding(.leading, sidebarCollapsed ? 10 : 0)
-        .padding(.trailing, 10)
+        .padding(.leading, sidebarCollapsed ? ui(8) : 0)
+        .padding(.trailing, ui(12))
         .frame(height: TabStripMetrics.height)
         .windowTitlebarInteraction()
     }
@@ -449,7 +473,7 @@ struct DetailView: View {
                     sessionID: session.id,
                     device: session.device,
                     fontName: terminalFontName,
-                    fontSize: terminalFontSize,
+                    fontSize: ui(terminalFontSize),
                     thinStrokes: terminalThinStrokes,
                     fontWeight: terminalFontWeight,
                     lineSpacing: terminalLineSpacing,
@@ -464,8 +488,7 @@ struct DetailView: View {
                     onExit: { _ in model.closeShellSession(session.id) }
                 )
                     .id("shell-\(session.id)")
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 8)
+                    .terminalInsets()
                     .headed(by: PaneHeader(
                         kind: nil, name: ownShellName(session.device),
                         folder: session.device.isLocal
@@ -505,7 +528,7 @@ struct DetailView: View {
                     // Reserve a column for history so its marks cannot intercept
                     // selection at the beginning of a terminal line. Keep padding
                     // structural so the retained terminal views keep their identity.
-                    .padding(.leading, model.isClaudeHistorySelected ? ConversationHistoryOverlay.gutterWidth : 0)
+                    .padding(.leading, model.isClaudeHistorySelected ? ConversationHistoryOverlay.reservedWidth : 0)
                     .overlay {
                         if model.isClaudeHistorySelected {
                             ConversationHistoryOverlay(
@@ -525,7 +548,7 @@ struct DetailView: View {
             } second: {
                 ShellTerminalView(
                     fontName: terminalFontName,
-                    fontSize: terminalFontSize,
+                    fontSize: ui(terminalFontSize),
                     thinStrokes: terminalThinStrokes,
                     fontWeight: terminalFontWeight,
                     lineSpacing: terminalLineSpacing,
@@ -546,8 +569,7 @@ struct DetailView: View {
                     // was running in it, and unlike a herdr pane a local shell has no
                     // server-side state to reattach to. updateNSView re-themes it.
                     .id("shell")
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 8)
+                    .terminalInsets()
                     .headed(by: PaneHeader(
                         kind: nil, name: ownShellName(.local),
                         folder: AppModel.headerFolder(folders.ownShells[FolderFollower.splitShell], on: .local),
@@ -611,12 +633,12 @@ struct DetailView: View {
             // The .onReceive below only exists on the branch above, so a request armed
             // while no pane is selected would have no consumer and would be cashed in by
             // some later activation. Revealing a pane that has since gone away lands here.
-            VStack(spacing: 10) {
+            VStack(spacing: ui(10)) {
                 Image(systemName: "terminal")
-                    .font(.system(size: 28, weight: .light))
+                    .font(.system(size: ui(28), weight: .light))
                     .foregroundStyle(Theme.textGhost)
                 Text(placeholderText)
-                    .font(.system(size: 13))
+                    .font(.system(size: ui(13)))
                     .foregroundStyle(Theme.textTertiary)
                 if showsStartAgentShortcut {
                     Button("New Agent…") {
@@ -676,7 +698,7 @@ struct DetailView: View {
                         inTabLayout: solved != nil,
                         // The history column beside Claude starts below the header.
                         headerOutset: model.isClaudeHistorySelected && rect.minX == 0 && rect.minY == 0
-                            ? ConversationHistoryOverlay.gutterWidth : 0
+                            ? ConversationHistoryOverlay.reservedWidth : 0
                     )
                     .frame(width: rect.width, height: rect.height)
                     .offset(x: rect.minX, y: rect.minY)
@@ -737,7 +759,7 @@ struct DetailView: View {
                 attachmentCapabilities: attachmentCapabilities,
                 agentKind: { if case .agent(let agentEntry) = session { agentEntry.agent.agentKindRaw } else { nil } }(),
                 fontName: terminalFontName,
-                fontSize: terminalFontSize,
+                fontSize: ui(terminalFontSize),
                 thinStrokes: terminalThinStrokes,
                 fontWeight: terminalFontWeight,
                 lineSpacing: terminalLineSpacing,
@@ -759,8 +781,7 @@ struct DetailView: View {
                 // rebuilding here would tear down every kept-alive terminal at once and
                 // throw away the very content this keeps alive.
                 .id("attach-\(session.id)-\(attachRetry[session.id] ?? 0)")
-                .padding(.horizontal, 10)
-                .padding(.bottom, 8)
+                .terminalInsets()
             if isVisible, endedAttach[session.id] != nil {
                 attachEndedOverlay(session)
             }
@@ -783,7 +804,7 @@ struct DetailView: View {
             if inTabLayout, isSelected {
                 Rectangle()
                     .strokeBorder(Theme.accent.opacity(0.7), lineWidth: 1)
-                    .padding(2)
+                    .padding(ui(2))
                     .padding(.leading, -headerOutset)
                     .allowsHitTesting(false)
             }
@@ -800,17 +821,17 @@ struct DetailView: View {
     }
 
     private var uploadIndicator: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: ui(6)) {
             ProgressView().controlSize(.small)
             Text("Uploading…")
-                .font(.system(size: 11, weight: .medium))
+                .font(.system(size: ui(11), weight: .medium))
                 .foregroundStyle(Theme.textSecondary)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .padding(.horizontal, ui(10))
+        .padding(.vertical, ui(6))
         .background(.regularMaterial, in: Capsule())
-        .padding(.trailing, 20)
-        .padding(.bottom, 18)
+        .padding(.trailing, ui(20))
+        .padding(.bottom, ui(18))
     }
 
     private var showsStartAgentShortcut: Bool {
@@ -844,17 +865,17 @@ struct TerminalReconnectOverlay: View {
 
     var body: some View {
         let dropped = entry.device.sshTarget != nil && (endedAttach[entry.id] ?? nil) == 255
-        return VStack(spacing: 10) {
+        return VStack(spacing: ui(10)) {
             Image(systemName: dropped ? "bolt.horizontal.circle" : "rectangle.slash")
-                .font(.system(size: 28, weight: .light))
+                .font(.system(size: ui(28), weight: .light))
                 .foregroundStyle(Theme.textGhost)
             Text(dropped ? String(localized: "Connection to \(entry.device.name) dropped") : String(localized: "Terminal session ended"))
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: ui(13), weight: .medium))
                 .foregroundStyle(Theme.text)
             Text(dropped
                 ? String(localized: "The SSH connection behind this terminal went away.")
                 : String(localized: "Another client took this pane over, or the attach closed."))
-                .font(.system(size: 11.5))
+                .font(.system(size: ui(11.5)))
                 .foregroundStyle(Theme.textTertiary)
             Button(dropped ? String(localized: "Reconnect device terminals") : String(localized: "Reconnect")) {
                 let targets = dropped ? sessions.filter {
@@ -957,47 +978,47 @@ struct AddDeviceSheet: View {
             )
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: ui(8)) {
                 Picker("", selection: $transport) {
                     Text(String(localized: "SSH")).tag(Transport.ssh)
                     Text(String(localized: "Tailcat")).tag(Transport.tailcat)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                Spacer().frame(height: 4)
+                Spacer().frame(height: ui(4))
                 SheetSectionLabel("NAME")
                 TextField("mac-studio", text: $name)
                     .textFieldStyle(.roundedBorder)
-                Spacer().frame(height: 8)
+                Spacer().frame(height: ui(8))
                 if transport == .ssh {
                     SheetSectionLabel("SSH TARGET")
                     TextField("vincent@10.10.10.87", text: $target)
                         .textFieldStyle(.roundedBorder)
                     Text("user@host, a ~/.ssh/config alias, or user@host:port for a custom port.")
-                        .font(.system(size: 10.5))
+                        .font(.system(size: ui(10.5)))
                         .foregroundStyle(Theme.textTertiary)
-                    Spacer().frame(height: 8)
+                    Spacer().frame(height: ui(8))
                     SSHSessionField(session: $session)
                 } else {
                     SheetSectionLabel("TAILCAT TOKEN")
                     TextField("tcpGFwWCD…", text: $token)
                         .textFieldStyle(.roundedBorder)
-                        .font(.system(size: 11, design: .monospaced))
+                        .font(.system(size: ui(11), design: .monospaced))
                     Text("On the remote Mac: `herdr plugin install lbr77/herdr-plugin-tailcat`, then `herdr plugin action invoke herdr.tailcat.token` and paste the token here. The WireGuard tunnel is built in — no external tool. The token is stored in the Keychain. Standalone shells and the Files workspace need SSH.")
-                        .font(.system(size: 10.5))
+                        .font(.system(size: ui(10.5)))
                         .foregroundStyle(Theme.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer().frame(height: 8)
+                    Spacer().frame(height: ui(8))
                     SheetSectionLabel("CLIENT PUBLIC KEY")
                     TailcatClientKeyRow(publicKey: model.tailcatClientPublicKey)
                     Text("If the host uses an allow list, add this key to it so only this Mac can connect: one key per line in `allow.list` under `herdr plugin config-dir herdr.tailcat`, then `herdr plugin action invoke herdr.tailcat.restart`.")
-                        .font(.system(size: 10.5))
+                        .font(.system(size: ui(10.5)))
                         .foregroundStyle(Theme.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                         .onAppear { model.loadTailcatClientPublicKey() }
                 }
             }
-            .padding(16)
+            .padding(ui(16))
 
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
@@ -1029,10 +1050,10 @@ struct AddDeviceSheet: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(!canAdd)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, ui(16))
+            .padding(.vertical, ui(12))
         }
-        .frame(width: 400)
+        .frame(width: ui(400))
     }
 }
 
@@ -1049,9 +1070,9 @@ struct SSHSessionField: View {
     private var isValid: Bool { Device.isValidSessionName(session) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: ui(8)) {
             SheetSectionLabel("HERDR SESSION")
-            HStack(spacing: 8) {
+            HStack(spacing: ui(8)) {
                 TextField("default", text: $session)
                     .textFieldStyle(.roundedBorder)
                     .accessibilityLabel(String(localized: "herdr session"))
@@ -1085,20 +1106,20 @@ struct SSHSessionField: View {
             }
             if !isValid {
                 Text("Use letters, digits, dots, dashes and underscores only.")
-                    .font(.system(size: 10.5))
+                    .font(.system(size: ui(10.5)))
                     .foregroundStyle(.red)
             } else if let searchError {
                 Text(searchError)
-                    .font(.system(size: 10.5))
+                    .font(.system(size: ui(10.5)))
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
             } else if found?.isEmpty == true {
                 Text("No named sessions are running on this host.")
-                    .font(.system(size: 10.5))
+                    .font(.system(size: ui(10.5)))
                     .foregroundStyle(Theme.textTertiary)
             } else {
                 Text("Leave empty for the default session. A named session is one started with `herdr --session <name>`.")
-                    .font(.system(size: 10.5))
+                    .font(.system(size: ui(10.5)))
                     .foregroundStyle(Theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1113,9 +1134,9 @@ struct TailcatClientKeyRow: View {
     @State private var copied = false
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: ui(8)) {
             Text(publicKey ?? "—")
-                .font(.system(size: 11, design: .monospaced))
+                .font(.system(size: ui(11), design: .monospaced))
                 .textSelection(.enabled)
                 // A nodekey is wider than the sheet; wrap rather than truncate
                 // so the whole key stays visible and selectable.
@@ -1152,16 +1173,16 @@ struct SSHAuthenticationSheet: View {
             )
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: ui(8)) {
                 SheetSectionLabel("PASSWORD")
                 SecureField("SSH password", text: $password)
                     .textFieldStyle(.roundedBorder)
                     .focused($passwordFocused)
                 Label(String(localized: "Saved in your macOS login Keychain"), systemImage: "lock.fill")
-                    .font(.system(size: 11))
+                    .font(.system(size: ui(11)))
                     .foregroundStyle(Theme.textTertiary)
             }
-            .padding(16)
+            .padding(ui(16))
 
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
@@ -1179,10 +1200,10 @@ struct SSHAuthenticationSheet: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(password.isEmpty)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, ui(16))
+            .padding(.vertical, ui(12))
         }
-        .frame(width: 400)
+        .frame(width: ui(400))
         .onAppear { passwordFocused = true }
     }
 }
@@ -1194,23 +1215,23 @@ struct SheetHeader: View {
     let subtitle: String
 
     var body: some View {
-        HStack(spacing: 11) {
+        HStack(spacing: ui(11)) {
             Image(systemName: systemImage)
-                .font(.system(size: 15, weight: .medium))
+                .font(.system(size: ui(15), weight: .medium))
                 .foregroundStyle(Theme.accent)
-                .frame(width: 34, height: 34)
-                .background(Theme.accentWash, in: RoundedRectangle(cornerRadius: 9))
-            VStack(alignment: .leading, spacing: 2) {
+                .frame(width: ui(34), height: ui(34))
+                .background(Theme.accentWash, in: RoundedRectangle(cornerRadius: ui(9)))
+            VStack(alignment: .leading, spacing: ui(2)) {
                 Text(title)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: ui(15), weight: .semibold))
                     .foregroundStyle(Theme.text)
                 Text(subtitle)
-                    .font(.system(size: 11.5))
+                    .font(.system(size: ui(11.5)))
                     .foregroundStyle(Theme.textTertiary)
             }
             Spacer()
         }
-        .padding(16)
+        .padding(ui(16))
     }
 }
 
@@ -1221,7 +1242,7 @@ struct SheetSectionLabel: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 10.5, weight: .medium))
+            .font(.system(size: ui(10.5), weight: .medium))
             .kerning(0.4)
             .foregroundStyle(Theme.textTertiary)
     }
@@ -1248,7 +1269,7 @@ struct NewSpaceSheet: View {
             )
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: ui(8)) {
                 if model.showsDeviceBadges {
                     SheetSectionLabel("DEVICE")
                     Picker("", selection: $deviceID) {
@@ -1259,7 +1280,7 @@ struct NewSpaceSheet: View {
                     .labelsHidden()
                     .fixedSize()
 
-                    Spacer().frame(height: 8)
+                    Spacer().frame(height: ui(8))
                 }
 
                 SheetSectionLabel("DIRECTORY")
@@ -1269,22 +1290,22 @@ struct NewSpaceSheet: View {
                     // listing and no remote $HOME to expand "~" against. The path
                     // goes to herdr verbatim, so any host's syntax works (/…, C:\…).
                     Text(String(localized: "Full path on \(chosenDevice.name), e.g. /Users/me/project or C:\\project; folder browsing and ~ aren't available over a tailcat tunnel"))
-                        .font(.system(size: 10.5))
+                        .font(.system(size: ui(10.5)))
                         .foregroundStyle(Theme.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if !chosenDevice.isLocal {
                     Text(String(localized: "Path on \(chosenDevice.name); ~ expands to its home directory"))
-                        .font(.system(size: 10.5))
+                        .font(.system(size: ui(10.5)))
                         .foregroundStyle(Theme.textTertiary)
                 }
 
-                Spacer().frame(height: 8)
+                Spacer().frame(height: ui(8))
 
                 SheetSectionLabel("NAME")
                 TextField("Defaults to the folder name", text: $label)
                     .textFieldStyle(.roundedBorder)
             }
-            .padding(16)
+            .padding(ui(16))
 
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
@@ -1301,10 +1322,10 @@ struct NewSpaceSheet: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(!canCreate)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, ui(16))
+            .padding(.vertical, ui(12))
         }
-        .frame(width: 440)
+        .frame(width: ui(440))
         .onAppear {
             deviceID = model.deviceFilter ?? model.devices.first?.id ?? Device.local.id
         }
@@ -1346,8 +1367,8 @@ struct DirectoryPickerField: View {
     @State private var hoveredEntry: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: ui(6)) {
+            HStack(spacing: ui(6)) {
                 Button {
                     path = Self.parent(of: listedRoot.isEmpty ? path : listedRoot)
                 } label: {
@@ -1397,21 +1418,21 @@ struct DirectoryPickerField: View {
                         // folder instead of rewriting its name.
                         path = (listedRoot == "/" ? "/\(name)" : "\(listedRoot)/\(name)") + "/"
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: ui(6)) {
                             Image(systemName: "folder")
-                                .font(.system(size: 11))
+                                .font(.system(size: ui(11)))
                                 .foregroundStyle(Theme.textTertiary)
                             Text(name)
-                                .font(.system(size: 12.5))
+                                .font(.system(size: ui(12.5)))
                                 .foregroundStyle(Theme.text)
                                 .lineLimit(1)
                             Spacer(minLength: 0)
                         }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
+                        .padding(.horizontal, ui(8))
+                        .padding(.vertical, ui(4))
                         .contentShape(Rectangle())
                         .background(
-                            RoundedRectangle(cornerRadius: 5)
+                            RoundedRectangle(cornerRadius: ui(5))
                                 .fill(hoveredEntry == name ? Theme.itemWash : .clear)
                         )
                     }
@@ -1426,21 +1447,21 @@ struct DirectoryPickerField: View {
                 }
                 if visibleEntries.isEmpty && !isListing {
                     Text(entries.isEmpty ? String(localized: "No subfolders") : String(localized: "No folders match \"\(filter)\""))
-                        .font(.system(size: 11.5))
+                        .font(.system(size: ui(11.5)))
                         .foregroundStyle(Theme.textGhost)
-                        .padding(8)
+                        .padding(ui(8))
                 }
             }
-            .padding(4)
+            .padding(ui(4))
         }
-        .frame(height: 150)
-        .background(RoundedRectangle(cornerRadius: 7).fill(Theme.contentBackground))
-        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Theme.hairline, lineWidth: 1))
+        .frame(height: ui(150))
+        .background(RoundedRectangle(cornerRadius: ui(7)).fill(Theme.contentBackground))
+        .overlay(RoundedRectangle(cornerRadius: ui(7)).strokeBorder(Theme.hairline, lineWidth: 1))
         .overlay(alignment: .topTrailing) {
             if isListing {
                 ProgressView()
                     .controlSize(.small)
-                    .padding(6)
+                    .padding(ui(6))
             }
         }
     }
@@ -1566,7 +1587,7 @@ struct NewTerminalSheet: View {
             )
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: ui(8)) {
                 if model.showsDeviceBadges {
                     SheetSectionLabel("DEVICE")
                     Picker("DEVICE", selection: deviceSelection) {
@@ -1577,7 +1598,7 @@ struct NewTerminalSheet: View {
                     .labelsHidden()
                     .fixedSize()
 
-                    Spacer().frame(height: 8)
+                    Spacer().frame(height: ui(8))
                 }
 
                 SheetSectionLabel("SPACE")
@@ -1586,7 +1607,7 @@ struct NewTerminalSheet: View {
                 // or ssh) that needs no herdr on the device at all.
                 if !allowsStandalone && spaces.isEmpty {
                     Text(String(localized: "\(chosenDevice.name) has no spaces yet. Terminals over a tailcat tunnel need a space; create one first."))
-                        .font(.system(size: 11.5))
+                        .font(.system(size: ui(11.5)))
                         .foregroundStyle(Theme.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
@@ -1607,7 +1628,7 @@ struct NewTerminalSheet: View {
                         .foregroundStyle(Theme.textTertiary)
                 }
             }
-            .padding(16)
+            .padding(ui(16))
 
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
@@ -1628,10 +1649,10 @@ struct NewTerminalSheet: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(isStandalone && !allowsStandalone)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, ui(16))
+            .padding(.vertical, ui(12))
         }
-        .frame(width: 420)
+        .frame(width: ui(420))
         .onAppear {
             let space = model.takeNewItemSpace()
             deviceID = space?.deviceID
@@ -1743,20 +1764,20 @@ struct NewAgentSheet: View {
             )
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: ui(8)) {
                 if !recentLaunches.isEmpty {
                     SheetSectionLabel("RECENT")
                     ScrollView {
-                        VStack(spacing: 2) {
+                        VStack(spacing: ui(2)) {
                             ForEach(recentLaunches) { launch in
                                 recentRow(launch)
                             }
                         }
                     }
-                    .frame(maxHeight: 176)
+                    .frame(maxHeight: ui(176))
                     .fixedSize(horizontal: false, vertical: true)
 
-                    Spacer().frame(height: 8)
+                    Spacer().frame(height: ui(8))
                 }
 
                 if model.showsDeviceBadges {
@@ -1769,44 +1790,44 @@ struct NewAgentSheet: View {
                     .labelsHidden()
                     .fixedSize()
 
-                    Spacer().frame(height: 8)
+                    Spacer().frame(height: ui(8))
                 }
 
                 SheetSectionLabel("AGENT")
                 Group {
                     switch session.agentCatalog {
                     case .loading:
-                        HStack(spacing: 8) {
+                        HStack(spacing: ui(8)) {
                             ProgressView().controlSize(.small)
                             Text(String(localized: "Checking agents on \(chosenDevice.name)…"))
                                 .foregroundStyle(Theme.textSecondary)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: ui(58), alignment: .leading)
                     case .failed(let message):
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: ui(8)) {
                             Text(chosenDevice.isLocal
                                 ? String(localized: "Couldn’t check installed agent CLIs.")
                                 : String(localized: "Couldn’t load this server’s agent catalog."))
                                 .foregroundStyle(Theme.textSecondary)
                             Text(message)
-                                .font(.system(size: 10.5))
+                                .font(.system(size: ui(10.5)))
                                 .foregroundStyle(Theme.textTertiary)
                                 .lineLimit(2)
                             Button("Retry") { model.reloadAgentCatalog(deviceID: deviceID) }
                                 .controlSize(.small)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: ui(58), alignment: .leading)
                     case .loaded(let loadedKinds, _) where loadedKinds.isEmpty:
                         Text(chosenDevice.isLocal
                             ? String(localized: "No supported agent CLI was found on this Mac. Install one, or set a binary path in Settings → Agents.")
                             : String(localized: "No supported agent CLI was found on this server."))
                             .foregroundStyle(Theme.textSecondary)
-                            .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
+                            .frame(maxWidth: .infinity, minHeight: ui(58), alignment: .leading)
                     case .loaded(let loadedKinds, let paths):
                         ScrollView {
                             LazyVGrid(
-                                columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4),
-                                spacing: 8
+                                columns: Array(repeating: GridItem(.flexible(), spacing: ui(8)), count: 4),
+                                spacing: ui(8)
                             ) {
                                 ForEach(loadedKinds, id: \.self) { name in
                                     kindCell(name, path: paths[name])
@@ -1816,11 +1837,11 @@ struct NewAgentSheet: View {
                         }
                         // Four 58-point cards per row, 8-point gaps and 1-point
                         // padding. A max-height-only lazy grid can collapse.
-                        .frame(height: min(236, CGFloat((loadedKinds.count + 3) / 4) * 66 - 6))
+                        .frame(height: min(ui(236), ui(CGFloat((loadedKinds.count + 3) / 4) * 66 - 6)))
                     }
                 }
 
-                Spacer().frame(height: 8)
+                Spacer().frame(height: ui(8))
 
                 SheetSectionLabel("SPACE")
                 Picker("SPACE", selection: $workspaceID) {
@@ -1833,16 +1854,16 @@ struct NewAgentSheet: View {
                 .fixedSize()
 
                 if !kind.isEmpty {
-                    Spacer().frame(height: 8)
+                    Spacer().frame(height: ui(8))
 
                     SheetSectionLabel("ARGUMENTS")
                     TextField("", text: $arguments, prompt: Text("No extra arguments"))
                         .textFieldStyle(.roundedBorder)
-                        .font(.system(size: 12).monospaced())
+                        .font(.system(size: ui(12)).monospaced())
                     Text(parsedArguments == nil
                         ? String(localized: "Unterminated quote in arguments.")
                         : String(localized: "Appended to \(HerdrService.binaryName(for: kind)). Defaults live in Settings → Agents."))
-                        .font(.system(size: 10.5))
+                        .font(.system(size: ui(10.5)))
                         .foregroundStyle(parsedArguments == nil ? Color.red : Theme.textTertiary)
 
                     // shown only for agents with a verified YOLO flag
@@ -1850,20 +1871,20 @@ struct NewAgentSheet: View {
                         Toggle(isOn: yoloBinding) {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text("YOLO mode")
-                                    .font(.system(size: 12.5))
+                                    .font(.system(size: ui(12.5)))
                                     .foregroundStyle(Theme.text)
                                 Text(yolo)
-                                    .font(.system(size: 10.5).monospaced())
+                                    .font(.system(size: ui(10.5)).monospaced())
                                     .foregroundStyle(Theme.textTertiary)
                             }
                         }
                         .toggleStyle(.switch)
                         .controlSize(.small)
-                        .padding(.top, 4)
+                        .padding(.top, ui(4))
                     }
 
                     if let report = grazrReport {
-                        Spacer().frame(height: 8)
+                        Spacer().frame(height: ui(8))
 
                         SheetSectionLabel("ACCOUNT")
                         Picker("", selection: $grazrAccountID) {
@@ -1876,13 +1897,13 @@ struct NewAgentSheet: View {
                         .labelsHidden()
                         .fixedSize()
                         Text(grazrHint)
-                            .font(.system(size: 10.5))
+                            .font(.system(size: ui(10.5)))
                             .foregroundStyle(Theme.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
-            .padding(16)
+            .padding(ui(16))
 
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
@@ -1905,10 +1926,10 @@ struct NewAgentSheet: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(!kinds.contains(kind) || parsedArguments == nil)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, ui(16))
+            .padding(.vertical, ui(12))
         }
-        .frame(width: 480)
+        .frame(width: ui(480))
         .onAppear {
             let space = model.takeNewItemSpace()
             deviceID = space?.deviceID
@@ -1938,27 +1959,27 @@ struct NewAgentSheet: View {
     /// offer to continue the folder's last conversation.
     private func recentRow(_ launch: RecentAgentLaunch) -> some View {
         let deviceName = model.device(launch.deviceID)?.name ?? ""
-        return HStack(spacing: 8) {
+        return HStack(spacing: ui(8)) {
             Button {
                 model.startRecentLaunch(launch)
                 dismiss()
             } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: ui(8)) {
                     Group {
                         if let resource = BrandIconLoader.agentIcon(for: launch.kind) {
-                            BrandIcon(resource: resource, size: 14)
+                            BrandIcon(resource: resource, size: ui(14))
                         } else {
-                            Image(systemName: "terminal").font(.system(size: 12))
+                            Image(systemName: "terminal").font(.system(size: ui(12)))
                         }
                     }
-                    .frame(width: 16)
+                    .frame(width: ui(16))
                     .foregroundStyle(Theme.textSecondary)
                     Text(launch.spaceLabel)
-                        .font(.system(size: 12.5, weight: .medium))
+                        .font(.system(size: ui(12.5), weight: .medium))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
                     Text(model.showsDeviceBadges ? "\(launch.kind) · \(deviceName)" : launch.kind)
-                        .font(.system(size: 11))
+                        .font(.system(size: ui(11)))
                         .foregroundStyle(Theme.textTertiary)
                         .lineLimit(1)
                     Spacer(minLength: 0)
@@ -1974,16 +1995,16 @@ struct NewAgentSheet: View {
                     dismiss()
                 } label: {
                     Image(systemName: "arrow.uturn.forward")
-                        .font(.system(size: 11))
+                        .font(.system(size: ui(11)))
                         .foregroundStyle(Theme.textSecondary)
                 }
                 .buttonStyle(.borderless)
                 .help("Continue the last conversation in this folder (claude --continue)")
             }
         }
-        .padding(.horizontal, 8)
-        .frame(height: 28)
-        .background(RoundedRectangle(cornerRadius: 6).fill(Theme.itemWash))
+        .padding(.horizontal, ui(8))
+        .frame(height: ui(28))
+        .background(RoundedRectangle(cornerRadius: ui(6)).fill(Theme.itemWash))
         .contextMenu {
             Button("Remove from Recent") { model.forgetRecentLaunch(launch) }
         }
@@ -1994,33 +2015,33 @@ struct NewAgentSheet: View {
         return Button {
             kind = name
         } label: {
-            VStack(spacing: 6) {
+            VStack(spacing: ui(6)) {
                 Group {
                     if let resource = BrandIconLoader.agentIcon(for: name) {
-                        BrandIcon(resource: resource, size: 20)
+                        BrandIcon(resource: resource, size: ui(20))
                     } else {
                         Image(systemName: "terminal")
-                            .font(.system(size: 16))
+                            .font(.system(size: ui(16)))
                     }
                 }
                 .foregroundStyle(selected ? Theme.text : Theme.textSecondary)
                 Text(name)
-                    .font(.system(size: 11, weight: selected ? .medium : .regular))
+                    .font(.system(size: ui(11), weight: selected ? .medium : .regular))
                     .foregroundStyle(selected ? Theme.text : Theme.textSecondary)
                     .lineLimit(1)
             }
             .help(path ?? "")
             .frame(maxWidth: .infinity)
-            .frame(height: 58)
+            .frame(height: ui(58))
             .background(
-                RoundedRectangle(cornerRadius: 9)
+                RoundedRectangle(cornerRadius: ui(9))
                     .fill(selected ? AnyShapeStyle(Theme.accentWash) : AnyShapeStyle(Theme.itemWash))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 9)
+                RoundedRectangle(cornerRadius: ui(9))
                     .strokeBorder(selected ? Theme.accent : .clear, lineWidth: 1.5)
             )
-            .contentShape(RoundedRectangle(cornerRadius: 9))
+            .contentShape(RoundedRectangle(cornerRadius: ui(9)))
         }
         .buttonStyle(.plain)
     }
@@ -2045,12 +2066,12 @@ struct RenameSpaceSheet: View {
             )
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: ui(8)) {
                 SheetSectionLabel("NAME")
                 TextField("Space name", text: $name)
                     .textFieldStyle(.roundedBorder)
             }
-            .padding(16)
+            .padding(ui(16))
 
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
@@ -2067,10 +2088,10 @@ struct RenameSpaceSheet: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(trimmedName.isEmpty || trimmedName == entry.workspace.label)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, ui(16))
+            .padding(.vertical, ui(12))
         }
-        .frame(width: 400)
+        .frame(width: ui(400))
         .onAppear { name = entry.workspace.label }
     }
 }
@@ -2094,15 +2115,15 @@ struct RenameAgentSheet: View {
             )
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: ui(8)) {
                 SheetSectionLabel("NAME")
                 TextField("Agent name", text: $name)
                     .textFieldStyle(.roundedBorder)
                 Text("Chinese, spaces, and punctuation are allowed.")
-                    .font(.system(size: 11.5))
+                    .font(.system(size: ui(11.5)))
                     .foregroundStyle(Theme.textTertiary)
             }
-            .padding(16)
+            .padding(ui(16))
 
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
@@ -2119,10 +2140,10 @@ struct RenameAgentSheet: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(trimmedName.isEmpty || trimmedName == entry.title)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, ui(16))
+            .padding(.vertical, ui(12))
         }
-        .frame(width: 400)
+        .frame(width: ui(400))
         .onAppear { name = entry.title }
     }
 }
@@ -2146,15 +2167,15 @@ struct RenameTerminalSheet: View {
             )
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: ui(8)) {
                 SheetSectionLabel("NAME")
                 TextField("Terminal name", text: $name)
                     .textFieldStyle(.roundedBorder)
                 Text("Chinese, spaces, and punctuation are allowed.")
-                    .font(.system(size: 11.5))
+                    .font(.system(size: ui(11.5)))
                     .foregroundStyle(Theme.textTertiary)
             }
-            .padding(16)
+            .padding(ui(16))
 
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
@@ -2171,10 +2192,10 @@ struct RenameTerminalSheet: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(trimmedName.isEmpty || trimmedName == entry.title)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, ui(16))
+            .padding(.vertical, ui(12))
         }
-        .frame(width: 400)
+        .frame(width: ui(400))
         .onAppear { name = entry.title }
     }
 }
@@ -2214,25 +2235,25 @@ struct EditDeviceSheet: View {
             )
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: ui(8)) {
                 SheetSectionLabel("NAME")
                 TextField("Name", text: $name)
                     .textFieldStyle(.roundedBorder)
-                Spacer().frame(height: 8)
+                Spacer().frame(height: ui(8))
                 if device.isTailcat {
                     SheetSectionLabel("TAILCAT TOKEN")
                     TextField("tcpGFwWCD…", text: $token)
                         .textFieldStyle(.roundedBorder)
-                        .font(.system(size: 11, design: .monospaced))
+                        .font(.system(size: ui(11), design: .monospaced))
                 } else {
                     SheetSectionLabel("SSH TARGET")
                     TextField("SSH target", text: $target)
                         .textFieldStyle(.roundedBorder)
-                    Spacer().frame(height: 8)
+                    Spacer().frame(height: ui(8))
                     SSHSessionField(session: $session, findSessions: findSessions)
                 }
             }
-            .padding(16)
+            .padding(ui(16))
 
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
@@ -2264,10 +2285,10 @@ struct EditDeviceSheet: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(!canSave)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, ui(16))
+            .padding(.vertical, ui(12))
         }
-        .frame(width: 400)
+        .frame(width: ui(400))
         .onAppear {
             name = device.name
             target = device.sshTarget ?? ""

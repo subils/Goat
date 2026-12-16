@@ -28,13 +28,13 @@ struct ProgramMark: View {
         if let kind {
             AgentMark(kind: kind)
         } else {
-            Image(systemName: "terminal").font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
+            Image(systemName: "terminal").font(.system(size: ui(11))).foregroundStyle(Theme.textTertiary)
         }
     }
 }
 
 struct PaneHeader: View {
-    static let height: CGFloat = 30
+    static var height: CGFloat { ui(32) } // Herdr's pane header
 
     let kind: String?
     let name: String
@@ -50,27 +50,27 @@ struct PaneHeader: View {
         let text = TerminalThemeLibrary.selected.map { Color(nsColor: $0.foregroundColor) }
             ?? Theme.defaultTerminalForeground
         Button(action: onClick) {
-            HStack(spacing: 8) {
+            HStack(spacing: ui(8)) {
                 ProgramMark(kind: kind)
-                    .frame(width: 16)
+                    .frame(width: ui(14))
                     .opacity(focused ? 1 : 0.6)
                 Text(name)
-                    .font(.system(size: 12.5, weight: .medium))
+                    .font(.system(size: ui(12.5), weight: .medium))
                     .foregroundStyle(text.opacity(focused ? 1 : 0.65))
                     .lineLimit(1)
                     .layoutPriority(1)
                 if let folder {
                     Text(folder)
-                        .font(.system(size: 12.5))
+                        .font(.system(size: ui(12.5)))
                         .foregroundStyle(text.opacity(0.5))
                         .lineLimit(1)
                         .truncationMode(.head)
                         .help(folder)
                 }
-                Spacer(minLength: 8)
+                Spacer(minLength: ui(8))
                 statusMark
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, ui(14))
             .frame(height: Self.height)
             .contentShape(Rectangle())
         }
@@ -85,16 +85,16 @@ struct PaneHeader: View {
     private var statusMark: some View {
         switch AgentGroup(status: status, unread: unread) {
         case .working:
-            WorkingSpinner(color: AgentGroup.working.color).frame(width: 12, height: 12)
+            WorkingSpinner(color: AgentGroup.working.color).frame(width: ui(12), height: ui(12))
         case .needsInput:
             Text("Needs you")
-                .font(.system(size: 11, weight: .medium))
+                .font(.system(size: ui(11), weight: .medium))
                 .foregroundStyle(AgentGroup.needsInput.color)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 2)
+                .padding(.horizontal, ui(7))
+                .padding(.vertical, ui(2))
                 .background(Capsule().fill(AgentGroup.needsInput.color.opacity(0.15)))
         case .done:
-            Circle().fill(AgentGroup.done.color).frame(width: 7, height: 7)
+            Circle().fill(AgentGroup.done.color).frame(width: ui(7), height: ui(7))
         case .idle:
             EmptyView()
         }

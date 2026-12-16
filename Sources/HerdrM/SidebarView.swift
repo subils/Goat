@@ -50,8 +50,8 @@ struct SidebarView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // 28pt titlebar strip: traffic lights on the left, collapse toggle on the right
-            HStack(spacing: 2) {
+            // Traffic lights and the collapse toggle, on the tab labels' line.
+            HStack(spacing: ui(2)) {
                 Spacer()
                 if classicLists { TitlebarIconButton(
                     systemName: "list.bullet.indent",
@@ -65,13 +65,11 @@ struct SidebarView: View {
                     collapsed = true
                 }
             }
-            .padding(.horizontal, 10)
-            .frame(height: TitlebarMetrics.height)
+            .padding(.horizontal, ui(8))
+            .onTitlebarLine()
             .windowTitlebarInteraction()
             .onAppear { applyGrouping(groupBySpace, animated: false) }
             .onChange(of: groupBySpace) { _, grouped in applyGrouping(grouped, animated: true) }
-
-            Spacer().frame(height: 8)
 
             if classicLists {
                 classicSections
@@ -90,10 +88,10 @@ struct SidebarView: View {
                     device: device,
                     providers: UsageDefaults.providers(from: usageAgents)
                 )
-                .padding(.horizontal, 6)
+                .padding(.horizontal, ui(6))
                 // The row sizes to its content; without explicit clearance
                 // its edges would sit flush against the hairlines.
-                .padding(.vertical, 6)
+                .padding(.vertical, ui(6))
                 Rectangle().fill(Theme.hairline).frame(height: 1)
             }
             footer
@@ -125,9 +123,9 @@ struct SidebarView: View {
                     model.showSearch = true
                 }
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, ui(10))
 
-            Spacer().frame(height: 10)
+            Spacer().frame(height: ui(10))
 
             // Section headers pin at the top and hand off with a scroll-linked
             // fade (StickySectionHeaders). Each section = header + rows + gap.
@@ -164,7 +162,7 @@ struct SidebarView: View {
                                     }
                                 }
                             }
-                            Spacer().frame(height: 10)
+                            Spacer().frame(height: ui(10))
                         }
 
                         StickySection(background: { VisualEffectView(material: .sidebar) }) {
@@ -178,10 +176,10 @@ struct SidebarView: View {
                             if agentsExpanded {
                                 if model.visibleAgents.isEmpty {
                                     Text(emptyAgentsHint)
-                                        .font(.system(size: 11.5))
+                                        .font(.system(size: ui(11.5)))
                                         .foregroundStyle(Theme.textGhost)
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(8)
+                                        .padding(ui(8))
                                 }
                                 // Either kind: a shell split off an agent lists here, under it.
                                 ForEach(model.agentSectionRows) { row in
@@ -189,7 +187,7 @@ struct SidebarView: View {
                                 }
                             }
                             if terminalsSectionVisible {
-                                Spacer().frame(height: 10)
+                                Spacer().frame(height: ui(10))
                             }
                         }
 
@@ -218,7 +216,7 @@ struct SidebarView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, ui(10))
                     .stickySectionHeaders()
                 }
                 .clipped()
@@ -377,18 +375,18 @@ struct SidebarView: View {
 
     private func actionRow(icon: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 10) {
+            HStack(spacing: ui(10)) {
                 Image(systemName: icon)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: ui(13), weight: .medium))
                     .foregroundStyle(Theme.textSecondary)
-                    .frame(width: 20, height: 20)
+                    .frame(width: ui(20), height: ui(20))
                 Text(label)
-                    .font(.system(size: 13))
+                    .font(.system(size: ui(13)))
                     .foregroundStyle(Theme.textSecondary)
                 Spacer()
             }
-            .padding(.horizontal, 4)
-            .frame(height: 32)
+            .padding(.horizontal, ui(4))
+            .frame(height: ui(32))
             .contentShape(Rectangle())
         }
         .buttonStyle(SidebarRowButtonStyle())
@@ -403,18 +401,18 @@ struct SidebarView: View {
         expanded: Binding<Bool>,
         @ViewBuilder trailing: () -> Trailing
     ) -> some View {
-        HStack(spacing: 5) {
+        HStack(spacing: ui(5)) {
             Button {
                 withAnimation(.easeInOut(duration: 0.2)) {
                     expanded.wrappedValue.toggle()
                 }
             } label: {
-                HStack(spacing: 5) {
+                HStack(spacing: ui(5)) {
                     Text(title)
-                        .font(.system(size: 12.5, weight: .medium))
+                        .font(.system(size: ui(12.5), weight: .medium))
                         .foregroundStyle(Theme.textTertiary)
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(.system(size: ui(9), weight: .semibold))
                         .foregroundStyle(Theme.textGhost)
                         .rotationEffect(.degrees(expanded.wrappedValue ? 90 : 0))
                     Spacer(minLength: 0)
@@ -427,8 +425,8 @@ struct SidebarView: View {
 
             trailing()
         }
-        .padding(.horizontal, 8)
-        .frame(height: 28)
+        .padding(.horizontal, ui(8))
+        .frame(height: ui(28))
     }
 
     private var allSpacesRow: some View {
@@ -436,21 +434,21 @@ struct SidebarView: View {
         return Button {
             model.selectSpace(nil, revealInSidebar: false)
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: ui(8)) {
                 Image(systemName: "square.grid.2x2")
-                    .font(.system(size: 11.5))
+                    .font(.system(size: ui(11.5)))
                     .foregroundStyle(selected ? Theme.textSecondary : Theme.textTertiary)
                 Text("All Spaces")
-                    .font(.system(size: 13))
+                    .font(.system(size: ui(13)))
                     .foregroundStyle(selected ? Theme.text : Theme.textSecondary)
                 Spacer()
                 SpaceAttentionGlyph(attention: model.scopeAttention)
                 Text("\(model.scopeAgentCount)")
-                    .font(.system(size: 11))
+                    .font(.system(size: ui(11)))
                     .foregroundStyle(selected ? Theme.text : Theme.textSecondary) // the name's color
             }
-            .padding(.horizontal, 8)
-            .frame(height: 30)
+            .padding(.horizontal, ui(8))
+            .frame(height: ui(30))
             .contentShape(Rectangle())
         }
         .buttonStyle(SidebarRowButtonStyle(selected: selected))
@@ -482,7 +480,7 @@ struct SidebarView: View {
             }
             .contentShape(Rectangle())
             .background(
-                RoundedRectangle(cornerRadius: 7)
+                RoundedRectangle(cornerRadius: ui(7))
                     .fill(selected || hovered ? AnyShapeStyle(Theme.itemWashSelected) : AnyShapeStyle(.clear))
             )
             .onHover { hovered = $0 }
@@ -499,10 +497,10 @@ struct SidebarView: View {
         }
 
         private var titleLine: some View {
-            HStack(spacing: 6) {
+            HStack(spacing: ui(6)) {
                 if showsPaneGlyph { PaneChildGlyph() }
                 Image(systemName: "terminal")
-                    .font(.system(size: 11))
+                    .font(.system(size: ui(11)))
                     .foregroundStyle(Theme.textTertiary)
                 Text(entry.title)
                     .font(.system(size: compact ? 13 : 13.5))
@@ -518,20 +516,20 @@ struct SidebarView: View {
         private var compactBody: some View {
             titleLine
                 .padding(.leading, SidebarDefaults.treeInset + SidebarDefaults.indentWidth * CGFloat(max(0, indent - 1)))
-                .padding(.horizontal, 8)
+                .padding(.horizontal, ui(8))
                 .frame(height: SidebarDefaults.treeRowHeight)
         }
 
         private var cardBody: some View {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: ui(4)) {
                 titleLine
-                HStack(spacing: 5) {
+                HStack(spacing: ui(5)) {
                     if showsSpace {
                         Image(systemName: "folder")
-                            .font(.system(size: 9.5))
+                            .font(.system(size: ui(9.5)))
                             .foregroundStyle(Theme.textTertiary)
                         Text(model.spaceName(deviceID: entry.device.id, workspaceID: entry.pane.workspaceID))
-                            .font(.system(size: 11.5))
+                            .font(.system(size: ui(11.5)))
                             .foregroundStyle(Theme.textTertiary)
                             .lineLimit(1)
                     }
@@ -542,9 +540,9 @@ struct SidebarView: View {
                 }
             }
             .padding(.leading, SidebarDefaults.indentWidth * CGFloat(indent))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 7)
-            .frame(height: 51)
+            .padding(.horizontal, ui(8))
+            .padding(.vertical, ui(7))
+            .frame(height: ui(51))
         }
 
         private var dragHost: some View {
@@ -588,22 +586,22 @@ struct SidebarView: View {
         return Button {
             model.selectShell(session.id)
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: ui(6)) {
                 Image(systemName: "terminal")
-                    .font(.system(size: 11))
+                    .font(.system(size: ui(11)))
                     .foregroundStyle(Theme.textTertiary)
                 Text(session.title)
-                    .font(.system(size: 13.5))
+                    .font(.system(size: ui(13.5)))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 Text(session.device.name)
-                    .font(.system(size: 11))
+                    .font(.system(size: ui(11)))
                     .foregroundStyle(Theme.textGhost)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 7)
-            .frame(height: 34)
+            .padding(.horizontal, ui(8))
+            .padding(.vertical, ui(7))
+            .frame(height: ui(34))
             .contentShape(Rectangle())
         }
         .buttonStyle(SidebarRowButtonStyle(selected: selected))
@@ -646,10 +644,10 @@ struct SidebarView: View {
         let unread = model.isUnread(entry)
         Group {
             if compact {
-                HStack(spacing: 6) {
+                HStack(spacing: ui(6)) {
                     if showsPaneGlyph { PaneChildGlyph() }
                     Text(entry.title)
-                        .font(.system(size: 13))
+                        .font(.system(size: ui(13)))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
                     AgentKindBadge(kind: agent.agent)
@@ -661,73 +659,73 @@ struct SidebarView: View {
                     AgentStatusGlyph(status: agent.status, unreadDone: unread)
                 }
                 .padding(.leading, SidebarDefaults.treeInset + SidebarDefaults.indentWidth * CGFloat(max(0, indent - 1)))
-                .padding(.horizontal, 8)
+                .padding(.horizontal, ui(8))
                 .frame(height: SidebarDefaults.treeRowHeight)
             } else {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: ui(4)) {
+                HStack(spacing: ui(6)) {
                     if showsPaneGlyph { PaneChildGlyph() }
                     Text(entry.title)
-                        .font(.system(size: 13.5))
+                        .font(.system(size: ui(13.5)))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
                     Spacer(minLength: 0)
                     AgentStatusGlyph(status: agent.status, unreadDone: unread)
                 }
-                HStack(spacing: 5) {
+                HStack(spacing: ui(5)) {
                     AgentKindBadge(kind: agent.agent)
                         .lineLimit(1)
                     if showsSpace {
                         Text("·")
-                            .font(.system(size: 11.5))
+                            .font(.system(size: ui(11.5)))
                             .foregroundStyle(Theme.textGhost)
                         Image(systemName: "folder")
-                            .font(.system(size: 9.5))
+                            .font(.system(size: ui(9.5)))
                             .foregroundStyle(Theme.textTertiary)
                         Text(model.spaceName(deviceID: entry.device.id, workspaceID: agent.workspaceID))
-                            .font(.system(size: 11.5))
+                            .font(.system(size: ui(11.5)))
                             .foregroundStyle(Theme.textTertiary)
                             .lineLimit(1)
                     }
                     Spacer(minLength: 0)
                     if agent.status == .blocked {
                         Text("needs input")
-                            .font(.system(size: 11.5))
+                            .font(.system(size: ui(11.5)))
                             .foregroundStyle(Theme.warning)
                     }
                     if model.showsRowDeviceBadges {
                         DeviceChip(device: entry.device)
                     }
                 }
-                .padding(.trailing, supportsHistory && statsLines.isEmpty ? 24 : 0)
+                .padding(.trailing, supportsHistory && statsLines.isEmpty ? ui(24) : 0)
                 // Plugin stats (grazr account, Claude model / context / usage),
                 // one line each, only for the tokens the pane actually carries.
                 ForEach(statsLines, id: \.kind) { line in
-                    HStack(spacing: 3) {
+                    HStack(spacing: ui(3)) {
                         // An agent on an account of its own, not the shared rotation.
                         if line.isPinnedAccount {
                             Image(systemName: "pin.fill")
-                                .font(.system(size: 8.5))
+                                .font(.system(size: ui(8.5)))
                                 .help("Pinned to this account; grazr's rotation leaves it alone")
                         }
                         Text(line.displayText)
-                            .font(.system(size: 11, weight: line.kind == .model ? .semibold : .regular))
+                            .font(.system(size: ui(11), weight: line.kind == .model ? .semibold : .regular))
                             .lineLimit(1)
                             .truncationMode(.tail)
                     }
                     .foregroundStyle(AgentStatsStyle.color(for: line.kind))
-                    .padding(.trailing, supportsHistory && line.kind == statsLines.last?.kind ? 24 : 0)
+                    .padding(.trailing, supportsHistory && line.kind == statsLines.last?.kind ? ui(24) : 0)
                 }
             }
             .padding(.leading, SidebarDefaults.indentWidth * CGFloat(indent))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 7)
-            .frame(minHeight: 51)
+            .padding(.horizontal, ui(8))
+            .padding(.vertical, ui(7))
+            .frame(minHeight: ui(51))
             }
         }
         .contentShape(Rectangle())
         .background(
-            RoundedRectangle(cornerRadius: 7)
+            RoundedRectangle(cornerRadius: ui(7))
                 .fill(selected || hovered ? AnyShapeStyle(Theme.itemWashSelected) : AnyShapeStyle(.clear))
         )
         .onHover { hovered = $0 }
@@ -795,8 +793,8 @@ struct SidebarView: View {
             if supportsHistory, !compact {
                 Button { model.toggleConversationHistory(for: entry.ref, revealInSidebar: false) } label: {
                     Image(systemName: "text.bubble")
-                        .font(.system(size: 11.5))
-                        .frame(width: 20, height: 14)
+                        .font(.system(size: ui(11.5)))
+                        .frame(width: ui(20), height: ui(14))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -804,8 +802,8 @@ struct SidebarView: View {
                 .help("Read full conversation (⇧⌘H)")
                 .accessibilityLabel("Read full conversation")
                 .accessibilityIdentifier("sidebar.agent.history.\(entry.id)")
-                .padding(.trailing, 8)
-                .padding(.bottom, 7)
+                .padding(.trailing, ui(8))
+                .padding(.bottom, ui(7))
             }
         }
     }
@@ -832,48 +830,44 @@ struct SidebarView: View {
     /// The device card: the device's icon beside its name. Clicking switches
     /// devices. Settings sits beside it.
     private var footer: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: ui(6)) {
             Button {
                 model.showDevicePanel.toggle()
             } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: ui(8)) {
                     Group {
                         if let device = model.filteredDevice {
-                            DeviceIcon(osID: device.osID, isLocal: device.isLocal, size: 16)
+                            DeviceIcon(osID: device.osID, isLocal: device.isLocal, size: ui(15))
                         } else {
                             Image(systemName: "square.stack.3d.up")
-                                .font(.system(size: 15))
+                                .font(.system(size: ui(15)))
                         }
                     }
                     .foregroundStyle(Theme.textSecondary)
-                    .frame(width: 20)
+                    .frame(width: ui(20))
                     Text(model.filteredDevice?.name ?? "All Devices")
-                        .font(.system(size: 12.5, weight: .medium))
+                        .font(.system(size: ui(12.5), weight: .medium))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .layoutPriority(1)
                     Circle()
                         .fill(connectionDotColor)
-                        .frame(width: 6, height: 6)
+                        .frame(width: ui(6), height: ui(6))
                     Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 8.5, weight: .semibold))
+                        .font(.system(size: ui(8.5), weight: .semibold))
                         .foregroundStyle(Theme.textGhost)
                 }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 6)
-                .contentShape(RoundedRectangle(cornerRadius: 8))
+                .padding(.horizontal, ui(8))
+                .frame(height: ui(28))
+                .contentShape(RoundedRectangle(cornerRadius: ui(7)))
             }
             .buttonStyle(.plain)
             .background(
-                RoundedRectangle(cornerRadius: 8)
+                RoundedRectangle(cornerRadius: ui(7))
                     .fill(deviceButtonHovered || model.showDevicePanel
                           ? AnyShapeStyle(Theme.itemWashSelected)
-                          : AnyShapeStyle(Theme.itemWash))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(Theme.hairline, lineWidth: deviceButtonHovered ? 1 : 0)
+                          : AnyShapeStyle(.clear))
             )
             .animation(.easeOut(duration: 0.15), value: deviceButtonHovered)
             .onHover { deviceButtonHovered = $0 }
@@ -888,15 +882,15 @@ struct SidebarView: View {
 
             SettingsLink {
                 Image(systemName: "gearshape")
-                    .font(.system(size: 12.5))
+                    .font(.system(size: ui(12.5)))
                     .foregroundStyle(Theme.textTertiary)
-                    .frame(width: 26, height: 26)
+                    .frame(width: ui(26), height: ui(26))
             }
             .buttonStyle(.plain)
             .focusEffectDisabled()
             .accessibilityLabel(Text("Settings"))
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, ui(8))
         .frame(height: SidebarFooterMetrics.height)
     }
 
@@ -920,19 +914,19 @@ enum SidebarDefaults {
     /// spinner and unread dot.
     static let statusSymbolsKey = "sidebar.statusSymbols"
     /// Leading inset per level of the pane tree.
-    static let indentWidth: CGFloat = 14
+    static var indentWidth: CGFloat { ui(14) }
     /// A space's own panes start under its name: the chevron column (20),
     /// the folder icon (14) and the gap after it (8).
-    static let treeInset: CGFloat = 42
+    static var treeInset: CGFloat { ui(42) }
     /// One-line rows inside a space's tree, as tall as the space row itself.
-    static let treeRowHeight: CGFloat = 30
+    static var treeRowHeight: CGFloat { ui(30) }
 }
 
 /// Marks a row as a secondary pane of its tab, split off the pane above it.
 struct PaneChildGlyph: View {
     var body: some View {
         Image(systemName: "rectangle.split.2x1")
-            .font(.system(size: 10))
+            .font(.system(size: ui(10)))
             .foregroundStyle(Theme.textTertiary)
             .accessibilityLabel("Split pane")
     }
@@ -947,9 +941,9 @@ struct SidebarHeaderButton: View {
         Button(action: action) {
             // The section title's color: ghost gray was under 2.2:1 on the sidebar.
             Image(systemName: systemName)
-                .font(.system(size: 11.5))
+                .font(.system(size: ui(13)))
                 .foregroundStyle(Theme.textTertiary)
-                .frame(width: 20, height: 20)
+                .frame(width: ui(26), height: ui(26))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -959,7 +953,7 @@ struct SidebarHeaderButton: View {
     }
 }
 
-/// Small icon button that sits in the 28pt titlebar strip.
+/// Small icon button that sits in the titlebar strip.
 struct TitlebarIconButton: View {
     let systemName: String
     let help: LocalizedStringKey
@@ -971,11 +965,11 @@ struct TitlebarIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 12))
+                .font(.system(size: ui(13)))
                 .foregroundStyle(active ? Theme.accent : Theme.textTertiary)
-                .frame(width: 24, height: 22)
+                .frame(width: ui(26), height: ui(26))
                 .background(
-                    RoundedRectangle(cornerRadius: 5)
+                    RoundedRectangle(cornerRadius: ui(7))
                         .fill(hovered || active ? AnyShapeStyle(Theme.itemWash) : AnyShapeStyle(.clear))
                 )
                 .contentShape(Rectangle())
@@ -998,39 +992,39 @@ struct DevicePopover: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text("DEVICES")
-                .font(.system(size: 10.5, weight: .medium))
+                .font(.system(size: ui(10.5), weight: .medium))
                 .kerning(0.3)
                 .foregroundStyle(Theme.textTertiary)
-                .padding(.horizontal, 9)
-                .frame(height: 24, alignment: .leading)
+                .padding(.horizontal, ui(9))
+                .frame(height: ui(24), alignment: .leading)
 
             // aggregate view across every connected device
             Button {
                 isPresented = false
                 model.setDeviceFilter(nil)
             } label: {
-                HStack(spacing: 9) {
+                HStack(spacing: ui(9)) {
                     Image(systemName: "square.stack.3d.up")
-                        .font(.system(size: 13))
+                        .font(.system(size: ui(13)))
                         .foregroundStyle(model.deviceFilter == nil ? Theme.text : Theme.textSecondary)
-                        .frame(width: 16)
+                        .frame(width: ui(16))
                     VStack(alignment: .leading, spacing: 1) {
                         Text("All Devices")
-                            .font(.system(size: 13))
+                            .font(.system(size: ui(13)))
                             .foregroundStyle(Theme.text)
                         Text(String(localized: "\(model.devices.count) devices · \(connectedCount) connected"))
-                            .font(.system(size: 11))
+                            .font(.system(size: ui(11)))
                             .foregroundStyle(Theme.textTertiary)
                     }
                     Spacer(minLength: 0)
                     if model.deviceFilter == nil {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.system(size: ui(11), weight: .bold))
                             .foregroundStyle(Theme.text)
                     }
                 }
-                .padding(.horizontal, 9)
-                .frame(height: 42)
+                .padding(.horizontal, ui(9))
+                .frame(height: ui(42))
                 .contentShape(Rectangle())
             }
             .buttonStyle(SidebarRowButtonStyle(selected: model.deviceFilter == nil))
@@ -1061,22 +1055,22 @@ struct DevicePopover: View {
             Rectangle()
                 .fill(Theme.hairline)
                 .frame(height: 1)
-                .padding(.vertical, 4)
-                .padding(.horizontal, 6)
+                .padding(.vertical, ui(4))
+                .padding(.horizontal, ui(6))
 
             actionRow(icon: "plus", label: "Add Device…") {
                 isPresented = false
                 model.showAddDevice = true
             }
         }
-        .padding(5)
-        .frame(width: 252)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .padding(ui(5))
+        .frame(width: ui(252))
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: ui(10)))
         .overlay(
-            RoundedRectangle(cornerRadius: 10)
+            RoundedRectangle(cornerRadius: ui(10))
                 .strokeBorder(Theme.hairline, lineWidth: 1)
         )
-        .shadow(color: .black.opacity(0.25), radius: 18, y: 8)
+        .shadow(color: .black.opacity(0.25), radius: ui(18), y: 8)
     }
 
     private var connectedCount: Int {
@@ -1088,18 +1082,18 @@ struct DevicePopover: View {
 
     private func actionRow(icon: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 9) {
+            HStack(spacing: ui(9)) {
                 Image(systemName: icon)
-                    .font(.system(size: 11.5))
+                    .font(.system(size: ui(11.5)))
                     .foregroundStyle(Theme.textSecondary)
-                    .frame(width: 16)
+                    .frame(width: ui(16))
                 Text(label)
-                    .font(.system(size: 13))
+                    .font(.system(size: ui(13)))
                     .foregroundStyle(Theme.textSecondary)
                 Spacer()
             }
-            .padding(.horizontal, 9)
-            .frame(height: 30)
+            .padding(.horizontal, ui(9))
+            .frame(height: ui(30))
             .contentShape(Rectangle())
         }
         .buttonStyle(SidebarRowButtonStyle())
@@ -1124,38 +1118,38 @@ struct DevicePopoverRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 9) {
-                DeviceIcon(osID: device.osID, isLocal: device.isLocal, size: 13)
+            HStack(spacing: ui(9)) {
+                DeviceIcon(osID: device.osID, isLocal: device.isLocal, size: ui(13))
                     .foregroundStyle(isActive ? Theme.text : Theme.textSecondary)
-                    .frame(width: 16)
+                    .frame(width: ui(16))
                 VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: ui(6)) {
                         Text(device.name)
-                            .font(.system(size: 13))
+                            .font(.system(size: ui(13)))
                             .foregroundStyle(Theme.text)
                         Circle()
                             .fill(dotColor)
-                            .frame(width: 6, height: 6)
+                            .frame(width: ui(6), height: ui(6))
                     }
                     Text(device.localizedSubtitle)
-                        .font(.system(size: 11))
+                        .font(.system(size: ui(11)))
                         .foregroundStyle(Theme.textTertiary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if isActive {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.system(size: ui(11), weight: .bold))
                         .foregroundStyle(Theme.text)
                 }
             }
-            .padding(.horizontal, 9)
-            .frame(height: 42)
+            .padding(.horizontal, ui(9))
+            .frame(height: ui(42))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .background(
-            RoundedRectangle(cornerRadius: 6)
+            RoundedRectangle(cornerRadius: ui(6))
                 .fill(hovered || isActive ? AnyShapeStyle(Theme.itemWashSelected) : AnyShapeStyle(.clear))
         )
         .onHover { hovered = $0 }
@@ -1182,7 +1176,7 @@ private extension View {
                 if isTarget {
                     Rectangle()
                         .fill(Theme.accent)
-                        .frame(height: 2)
+                        .frame(height: ui(2))
                         .transaction { $0.animation = nil }
                 }
             }
@@ -1203,7 +1197,7 @@ struct SidebarRowButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(
-                RoundedRectangle(cornerRadius: 7)
+                RoundedRectangle(cornerRadius: ui(7))
                     .fill(selected || configuration.isPressed ? AnyShapeStyle(Theme.itemWashSelected) : AnyShapeStyle(.clear))
             )
     }
@@ -1232,11 +1226,11 @@ private struct SpaceRowView: View {
                     withAnimation(.easeInOut(duration: 0.2)) { model.toggleSpaceExpanded(entry) }
                 } label: {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(.system(size: ui(9), weight: .semibold))
                         .foregroundStyle(Theme.textGhost)
                         .rotationEffect(.degrees(expanded ? 90 : 0))
-                        .frame(width: 12)
-                        .padding(.leading, 8)
+                        .frame(width: ui(12))
+                        .padding(.leading, ui(8))
                         .frame(maxHeight: .infinity)
                         .contentShape(Rectangle())
                 }
@@ -1248,14 +1242,14 @@ private struct SpaceRowView: View {
                 // VoiceOver frame start where its title does.
                 Color.clear.frame(width: SidebarDefaults.indentWidth)
             }
-            HStack(spacing: 8) {
+            HStack(spacing: ui(8)) {
                 // A worktree sits one step in, under its main checkout.
                 Image(systemName: entry.indented ? "arrow.triangle.branch" : "folder")
-                    .font(.system(size: 11.5))
+                    .font(.system(size: ui(11.5)))
                     .foregroundStyle(selected ? Theme.textSecondary : Theme.textTertiary)
-                    .frame(width: 14)
+                    .frame(width: ui(14))
                 Text(entry.workspace.label)
-                    .font(.system(size: 13))
+                    .font(.system(size: ui(13)))
                     .foregroundStyle(selected ? Theme.text : Theme.textSecondary)
                     .lineLimit(1)
                 Spacer()
@@ -1264,10 +1258,10 @@ private struct SpaceRowView: View {
                     DeviceChip(device: entry.device)
                 }
                 Text("\(model.agentCount(in: entry))")
-                    .font(.system(size: 11))
+                    .font(.system(size: ui(11)))
                     .foregroundStyle(selected ? Theme.text : Theme.textSecondary) // the name's color (readable, #140)
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, ui(8))
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
             .overlay {
@@ -1308,9 +1302,9 @@ private struct SpaceRowView: View {
             .accessibilityLabel(accessibilityLabel)
             .accessibilityAddTraits(selected ? .isSelected : [])
         }
-        .frame(height: 30)
+        .frame(height: ui(30))
         .background(
-            RoundedRectangle(cornerRadius: 7)
+            RoundedRectangle(cornerRadius: ui(7))
                 .fill(selected || hovered ? AnyShapeStyle(Theme.itemWashSelected) : AnyShapeStyle(.clear))
         )
         .onHover { hovered = $0 }

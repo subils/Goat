@@ -108,9 +108,9 @@ struct AgentStatusGlyph: View {
         if symbols {
             let mark = Self.herdrSymbol(status, unreadDone: unreadDone)
             Text(verbatim: mark.symbol)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: ui(12), weight: .semibold))
                 .foregroundStyle(mark.color)
-                .frame(width: 12, height: 12)
+                .frame(width: ui(12), height: ui(12))
                 .accessibilityHidden(true)
         } else {
             codexMark
@@ -121,16 +121,16 @@ struct AgentStatusGlyph: View {
         switch status {
         case .working:
             SpinnerView(color: Theme.working)
-                .frame(width: 12, height: 12)
+                .frame(width: ui(12), height: ui(12))
         case .blocked:
             Image(systemName: "exclamationmark.circle")
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: ui(11), weight: .semibold))
                 .foregroundStyle(Theme.warning)
         case .done, .idle, .unknown:
             if unreadDone {
                 Circle()
                     .fill(Theme.working)
-                    .frame(width: 7, height: 7)
+                    .frame(width: ui(7), height: ui(7))
             }
         }
     }

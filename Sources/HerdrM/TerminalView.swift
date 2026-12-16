@@ -17,7 +17,8 @@ enum TerminalDefaults {
     static let tabLayoutKey = "terminal.tabLayout"
     /// Which Option keys act as Meta (`TerminalOptionAsAlt` raw value).
     static let optionAsAltKey = "terminal.optionAsAlt"
-    static let defaultFontSize: Double = 12.5
+    /// At 100 % of the interface size, which it is multiplied by. Herdr's.
+    static let defaultFontSize: Double = 14
     /// `NSFont.Weight` raw values. Medium by default, as in Herdr; a family without
     /// the chosen weight is drawn in its regular face.
     static let regularFontWeight: Double = 0
@@ -1966,7 +1967,7 @@ final class LineBreakTerminalView: AppTerminalView {
         }
         // Ghostty consumes its default bindings before AppKit reaches the menu.
         // Give HerdrM's commands priority over those standalone-terminal actions.
-        // ⌃1–⌃9 (spaces) too; the menu leaves them alone when there is no such space.
+        // ⌃1–⌃9 (spaces) too; the menu only has those there are.
         let opensSpace = modifiers == .control
             && (event.charactersIgnoringModifiers.flatMap { Int($0) }.map { (1...9).contains($0) } ?? false)
         if modifiers.contains(.command) || opensSpace, NSApp.mainMenu?.performKeyEquivalent(with: event) == true {
@@ -2973,5 +2974,17 @@ final class LinkCopyPopup: NSVisualEffectView {
         button.image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: nil)
         button.isEnabled = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: done)
+    }
+}
+
+enum TerminalInsets {
+    static var horizontal: CGFloat { ui(18) - 2 }
+}
+
+extension View {
+    /// Herdr's `terminal_padding`, 6 above and below and 18 at the sides, less the 2 pt
+    /// Ghostty leaves around its grid by itself.
+    func terminalInsets() -> some View {
+        padding(.horizontal, TerminalInsets.horizontal).padding(.vertical, ui(6) - 2)
     }
 }

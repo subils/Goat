@@ -276,18 +276,18 @@ struct TerminalThemeSwatch: View {
     }
 
     var body: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: ui(3)) {
             Text(verbatim: "Aa")
-                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                .font(.system(size: ui(10.5), weight: .semibold, design: .monospaced))
                 .foregroundStyle(foreground)
             ForEach(Array(hues.enumerated()), id: \.offset) { _, hue in
-                Circle().fill(hue).frame(width: 6, height: 6)
+                Circle().fill(hue).frame(width: ui(6), height: ui(6))
             }
         }
-        .padding(.horizontal, 6)
-        .frame(height: 20)
-        .background(background, in: RoundedRectangle(cornerRadius: 4))
-        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.hairline))
+        .padding(.horizontal, ui(6))
+        .frame(height: ui(20))
+        .background(background, in: RoundedRectangle(cornerRadius: ui(4)))
+        .overlay(RoundedRectangle(cornerRadius: ui(4)).stroke(Theme.hairline))
         .accessibilityHidden(true)
     }
 }
@@ -314,13 +314,13 @@ struct TerminalThemePickerSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
+            HStack(spacing: ui(8)) {
                 TextField(String(localized: "Search themes"), text: $query)
                     .textFieldStyle(.roundedBorder)
                 Button(String(localized: "Import…")) { importTheme() }
                     .help(String(localized: "Add a Ghostty theme file, such as one from iterm2colorschemes.com or ~/.config/ghostty/themes."))
             }
-            .padding(12)
+            .padding(ui(12))
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
             ScrollViewReader { proxy in
@@ -335,11 +335,11 @@ struct TerminalThemePickerSheet: View {
                             let group = filtered.filter { $0.source == source }
                             if !group.isEmpty {
                                 Text(title(for: source))
-                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .font(.system(size: ui(10.5), weight: .semibold))
                                     .foregroundStyle(Theme.textTertiary)
-                                    .padding(.horizontal, 8)
-                                    .padding(.top, 10)
-                                    .padding(.bottom, 2)
+                                    .padding(.horizontal, ui(8))
+                                    .padding(.top, ui(10))
+                                    .padding(.bottom, ui(2))
                                 ForEach(group) { entry in
                                     row(id: entry.id, name: entry.name, detail: nil,
                                         theme: entry.definition, removable: source == .custom)
@@ -347,7 +347,7 @@ struct TerminalThemePickerSheet: View {
                             }
                         }
                     }
-                    .padding(8)
+                    .padding(ui(8))
                 }
                 .onAppear {
                     entries = TerminalThemeLibrary.allEntries()
@@ -359,7 +359,7 @@ struct TerminalThemePickerSheet: View {
             HStack {
                 if let importError {
                     Text(importError)
-                        .font(.system(size: 10.5))
+                        .font(.system(size: ui(10.5)))
                         .foregroundStyle(.red)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -367,9 +367,9 @@ struct TerminalThemePickerSheet: View {
                 Button(String(localized: "Done")) { dismiss() }
                     .keyboardShortcut(.defaultAction)
             }
-            .padding(12)
+            .padding(ui(12))
         }
-        .frame(width: 440, height: 520)
+        .frame(width: ui(440), height: ui(520))
     }
 
     private func title(for source: TerminalThemeID.Source) -> String {
@@ -385,25 +385,25 @@ struct TerminalThemePickerSheet: View {
         return Button {
             selection = id
         } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: ui(10)) {
                 TerminalThemeSwatch(theme: theme)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: name).font(.system(size: 12))
+                    Text(verbatim: name).font(.system(size: ui(12)))
                     if let detail {
-                        Text(detail).font(.system(size: 10.5)).foregroundStyle(Theme.textTertiary)
+                        Text(detail).font(.system(size: ui(10.5))).foregroundStyle(Theme.textTertiary)
                     }
                 }
                 Spacer()
                 if selected {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: ui(11), weight: .semibold))
                         .foregroundStyle(Theme.accent)
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
+            .padding(.horizontal, ui(8))
+            .padding(.vertical, ui(4))
             .contentShape(Rectangle())
-            .background(selected ? Theme.itemWashSelected : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .background(selected ? Theme.itemWashSelected : .clear, in: RoundedRectangle(cornerRadius: ui(6)))
         }
         .buttonStyle(.plain)
         .id(id)

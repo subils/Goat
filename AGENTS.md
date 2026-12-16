@@ -45,6 +45,12 @@ distribution: the licence is PolyForm Noncommercial.
   by "[Request interrupted by user", and written to since the session's process started.
   FSEvents on `~/.claude/projects` triggers it. Read-only, metadata only; subagents of
   workflows (`subagents/workflows/`) carry no end mark, so they are left out.
+- **Interface scale** (`InterfaceScale.swift`): every size in a view goes through `ui(_:)`,
+  with Herdr's own measures at 100 %. The default, 130 %, is the zoom of the user's Herdr.
+  ⌘+ / ⌘− / ⌘0 and Settings → Appearance → *Interface size* change it, 80–180 %. New views
+  must use `ui(_:)` too, or they stay small. The terminal's font size is multiplied by it.
+- `TitlebarChrome.swift`: the traffic lights move to the line of the tab labels, and
+  `TitlebarMetrics.leading` is where content may start beside them.
 - ⌘T opens a persistent terminal in the current space, with no dialog.
 - Removed at the root, interface and code: Machine Stats (the CPU / RAM / disk line, its
   panel and sampler) and the Project panel (the cube, its probes, classifier and store).

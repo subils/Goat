@@ -15,7 +15,7 @@ struct GrazrAccountsLegend: View {
     private var rotation: [GrazrAccount] { report.dialOrder(now: now) }
     private var next: GrazrAccount? { report.predictedNext(now: now) }
     private var models: [String] { window == .week ? report.modelScopes : [] }
-    private let modelColumnWidth: CGFloat = 44
+    private var modelColumnWidth: CGFloat { ui(44) }
     /// Narrower beside model columns, so the account names keep their room.
     private var statusWidth: CGFloat { models.isEmpty ? 170 : 150 }
 
@@ -24,10 +24,10 @@ struct GrazrAccountsLegend: View {
         VStack(spacing: 0) {
             if !models.isEmpty {
                 // Names the columns once rather than repeating the model on every row.
-                HStack(spacing: 8) {
-                    Spacer(minLength: 8)
+                HStack(spacing: ui(8)) {
+                    Spacer(minLength: ui(8))
                     Text("All")
-                        .frame(width: 40, alignment: .trailing)
+                        .frame(width: ui(40), alignment: .trailing)
                     ForEach(models, id: \.self) { scope in
                         Text(scope)
                             .lineLimit(1)
@@ -35,7 +35,7 @@ struct GrazrAccountsLegend: View {
                     }
                     Color.clear.frame(width: statusWidth, height: 1)
                 }
-                .font(.system(size: 10, weight: .medium))
+                .font(.system(size: ui(10), weight: .medium))
                 .foregroundStyle(Theme.textTertiary)
             }
             ForEach(Array(rotation.enumerated()), id: \.element.id) { index, account in
@@ -45,7 +45,7 @@ struct GrazrAccountsLegend: View {
                 row(number: nil, account: account)
             }
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, ui(4))
     }
 
     private func row(number: Int?, account: GrazrAccount) -> some View {
@@ -53,17 +53,17 @@ struct GrazrAccountsLegend: View {
         let left = account.window(window)?.left(now: now)
         let (status, color) = status(of: account)
         let fill = dot.flatMap { $0(account) } ?? (isActive ? Theme.statsAccount : .clear)
-        return HStack(spacing: 8) {
+        return HStack(spacing: ui(8)) {
             Text(number.map { "\($0)" } ?? "–")
-                .font(.system(size: 10.5, weight: .bold).monospacedDigit())
+                .font(.system(size: ui(10.5), weight: .bold).monospacedDigit())
                 .foregroundStyle(Theme.textTertiary)
-                .frame(width: 14, alignment: .trailing)
+                .frame(width: ui(14), alignment: .trailing)
             Circle()
                 .fill(fill)
                 .overlay(Circle().stroke(fill == .clear ? Theme.textGhost : .clear, lineWidth: 1.2))
-                .frame(width: 8, height: 8)
+                .frame(width: ui(8), height: ui(8))
             Text(account.name)
-                .font(.system(size: 12, weight: isActive ? .semibold : .regular))
+                .font(.system(size: ui(12), weight: isActive ? .semibold : .regular))
                 .foregroundStyle(isActive ? Theme.statsAccount : Theme.text)
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -78,7 +78,7 @@ struct GrazrAccountsLegend: View {
                 } icon: {
                     Image(systemName: "pin.fill")
                 }
-                .font(.system(size: 10.5))
+                .font(.system(size: ui(10.5)))
                 .foregroundStyle(Theme.statsAccount)
                 .lineLimit(1)
                 .layoutPriority(-1)
@@ -86,26 +86,26 @@ struct GrazrAccountsLegend: View {
                     ? String(localized: "Pinned: \(agents.joined(separator: ", ")); also in grazr's shared rotation")
                     : String(localized: "Pinned: \(agents.joined(separator: ", ")); leaves the shared rotation once grazr swaps away"))
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: ui(8))
             Text(left.map { "\($0)%" } ?? "–")
-                .font(.system(size: 11.5).monospacedDigit())
+                .font(.system(size: ui(11.5)).monospacedDigit())
                 .foregroundStyle(left.map { GrazrStyle.tint(left: $0, threshold: account.window(window).flatMap(report.threshold(for:))) } ?? Theme.textTertiary)
-                .frame(width: 40, alignment: .trailing)
+                .frame(width: ui(40), alignment: .trailing)
             ForEach(models, id: \.self) { scope in
                 let model = account.modelWindow(scope)
                 let modelLeft = model?.left(now: now)
                 Text(modelLeft.map { "\($0)%" } ?? "–")
-                    .font(.system(size: 11.5).monospacedDigit())
+                    .font(.system(size: ui(11.5)).monospacedDigit())
                     .foregroundStyle(modelLeft.map { GrazrStyle.tint(left: $0, threshold: model.flatMap(report.threshold(for:))) } ?? Theme.textTertiary)
                     .frame(width: modelColumnWidth, alignment: .trailing)
             }
             Text(status)
-                .font(.system(size: 11, weight: account.id == next?.id ? .semibold : .regular))
+                .font(.system(size: ui(11), weight: account.id == next?.id ? .semibold : .regular))
                 .foregroundStyle(color)
                 .lineLimit(1)
                 .frame(width: statusWidth, alignment: .leading)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, ui(4))
     }
 
     private func pinnedAgents(of account: GrazrAccount) -> [String] {

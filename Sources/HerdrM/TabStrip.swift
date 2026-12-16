@@ -6,11 +6,12 @@ import SwiftUI
 // in the title bar. One tab per herdr tab, then the app-owned standalone shells.
 
 enum TabStripMetrics {
-    static let height: CGFloat = 38
-    static let tabHeight: CGFloat = 32
-    static let maxTabWidth: CGFloat = 210
-    static let minTabWidth: CGFloat = 64
-    static let flare: CGFloat = 8
+    // Herdr's tab row (mods/sheet-tabs) at zoom 1.
+    static var height: CGFloat { ui(46) }
+    static var tabHeight: CGFloat { ui(35) }
+    static var maxTabWidth: CGFloat { ui(210) }
+    static var minTabWidth: CGFloat { ui(64) }
+    static var flare: CGFloat { ui(9) }
 }
 
 /// One tab of the strip.
@@ -44,7 +45,7 @@ struct TabStrip: View {
         let tabs = model.stripTabs
         let selectedID = model.selectedStripTabID
         GeometryReader { geometry in
-            let plusWidth: CGFloat = 34
+            let plusWidth = ui(34)
             let available = max(0, geometry.size.width - plusWidth - TabStripMetrics.flare * 2)
             let width = min(TabStripMetrics.maxTabWidth,
                             max(TabStripMetrics.minTabWidth, available / CGFloat(max(1, tabs.count))))
@@ -88,37 +89,37 @@ struct TabStrip: View {
         let dragging = drag?.id == tab.id
         let nextSelected = index + 1 < tabs.count && tabs[index + 1].id == selectedID
         return ZStack(alignment: .trailing) {
-            HStack(spacing: 7) {
+            HStack(spacing: ui(7)) {
                 ProgramMark(kind: tab.agentKind)
-                    .frame(width: 16, height: 14)
+                    .frame(width: ui(14), height: ui(14))
                     .opacity(selected ? 1 : 0.6)
                 Text(tab.title)
-                    .font(.system(size: 12.5, weight: selected ? .medium : .regular))
+                    .font(.system(size: ui(12.5), weight: selected ? .medium : .regular))
                     .foregroundStyle(selected ? Theme.text : Theme.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 StripTabStatus(tab: tab)
             }
-            .padding(.leading, 11)
-            .padding(.trailing, selected || hovered ? 27 : 10)
+            .padding(.leading, ui(13))
+            .padding(.trailing, selected || hovered ? ui(27) : ui(10))
             .frame(width: width, height: TabStripMetrics.tabHeight)
             .background {
                 if selected {
-                    ChromeTabShape(radius: 9, flare: TabStripMetrics.flare)
+                    ChromeTabShape(radius: ui(9), flare: TabStripMetrics.flare)
                         .fill(Theme.terminalBackground)
                         .padding(.horizontal, -TabStripMetrics.flare)
                 } else if hovered {
-                    RoundedRectangle(cornerRadius: 8)
+                    RoundedRectangle(cornerRadius: ui(8))
                         .fill(Theme.itemWash)
-                        .padding(.horizontal, 2)
-                        .padding(.vertical, 3)
+                        .padding(.horizontal, ui(2))
+                        .padding(.vertical, ui(3))
                 }
             }
             .overlay(alignment: .trailing) {
                 // A thin divider between two resting tabs, as Chrome and Safari draw it.
                 if !selected, !nextSelected, !hovered, index + 1 < tabs.count {
-                    Rectangle().fill(Theme.hairline).frame(width: 1, height: 14)
+                    Rectangle().fill(Theme.hairline).frame(width: 1, height: ui(14))
                 }
             }
             .overlay {
@@ -140,7 +141,7 @@ struct TabStrip: View {
 
             if selected || hovered {
                 TabCloseButton { model.closeStripTab(tab) }
-                    .padding(.trailing, 7)
+                    .padding(.trailing, ui(7))
             }
         }
         .frame(width: width, height: TabStripMetrics.tabHeight)
@@ -174,13 +175,13 @@ private struct StripTabStatus: View {
     var body: some View {
         switch AgentGroup(status: tab.status, unread: tab.unread) {
         case .working:
-            WorkingSpinner(color: AgentGroup.working.color).frame(width: 12, height: 12)
+            WorkingSpinner(color: AgentGroup.working.color).frame(width: ui(12), height: ui(12))
         case .needsInput:
             Image(systemName: "exclamationmark.circle.fill")
-                .font(.system(size: 11.5))
+                .font(.system(size: ui(11.5)))
                 .foregroundStyle(AgentGroup.needsInput.color)
         case .done:
-            Circle().fill(AgentGroup.done.color).frame(width: 7, height: 7)
+            Circle().fill(AgentGroup.done.color).frame(width: ui(7), height: ui(7))
         case .idle:
             EmptyView()
         }
@@ -194,9 +195,9 @@ private struct TabCloseButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: "xmark")
-                .font(.system(size: 8.5, weight: .semibold))
+                .font(.system(size: ui(8.5), weight: .semibold))
                 .foregroundStyle(hovered ? Theme.text : Theme.textTertiary)
-                .frame(width: 17, height: 17)
+                .frame(width: ui(17), height: ui(17))
                 .background(Circle().fill(hovered ? AnyShapeStyle(Theme.itemWashSelected) : AnyShapeStyle(.clear)))
                 .contentShape(Circle())
         }

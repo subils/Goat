@@ -107,24 +107,22 @@ struct SubagentRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
+            HStack(spacing: ui(6)) {
                 TreeBranch(continues: !isLast)
                     .stroke(Theme.textGhost, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-                    .frame(width: 9)
-                    // Across the gap between rows, so the line reads as one.
-                    .padding(.vertical, -1)
+                    .frame(width: ui(9))
                 Text(verbatim: subagent.name)
-                    .font(.system(size: 12.5))
+                    .font(.system(size: ui(13)))
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
-                Spacer(minLength: 4)
-                WorkingSpinner(color: AgentGroup.working.color).frame(width: 12, height: 12)
+                Spacer(minLength: ui(4))
+                WorkingSpinner(color: AgentGroup.working.color).frame(width: ui(12), height: ui(12))
             }
-            .padding(.leading, 15)
-            .padding(.trailing, 8)
-            .frame(height: 26)
-            .background(RoundedRectangle(cornerRadius: 7).fill(hovered ? AnyShapeStyle(Theme.itemWash) : AnyShapeStyle(.clear)))
+            .padding(.leading, ui(15))
+            .padding(.trailing, ui(8))
+            .frame(height: ui(26))
+            .background(RoundedRectangle(cornerRadius: ui(7)).fill(hovered ? AnyShapeStyle(Theme.itemWash) : AnyShapeStyle(.clear)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

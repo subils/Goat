@@ -3,8 +3,8 @@ import SwiftUI
 
 /// Sidebar width limits and where the chosen width is remembered.
 enum SidebarWidth {
-    static let defaultWidth: Double = 260
-    /// 480 still leaves 500pt for the terminal at the window's 980pt minimum.
+    /// At 100 %, like the width stored; Herdr's. `RootView` keeps room for the terminal.
+    static let defaultWidth: Double = 268
     static let range: ClosedRange<Double> = 200...480
     static let storageKey = "sidebar.width"
 
@@ -86,7 +86,7 @@ final class SidebarResizeHandleView: NSView {
 
     private func follow(_ event: NSEvent) {
         guard let start = dragStart else { return }
-        setWidth(SidebarWidth.clamp(start.width + event.locationInWindow.x - start.x))
+        setWidth(SidebarWidth.clamp(start.width + (event.locationInWindow.x - start.x) / InterfaceScale.shared.factor))
     }
 }
 
@@ -112,7 +112,7 @@ struct SidebarSplit<Sidebar: View, Detail: View>: View {
     }
 
     var body: some View {
-        let width = SidebarWidth.clamp(storedWidth)
+        let width = ui(SidebarWidth.clamp(storedWidth))
         HStack(spacing: 0) {
             // Laid out at full width and clipped, so collapsing slides it out
             // instead of squeezing its rows.

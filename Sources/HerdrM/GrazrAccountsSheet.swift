@@ -62,12 +62,12 @@ struct GrazrAccountsSheet: View {
                 .labelsHidden()
                 .fixedSize()
                 .help("Show the accounts as a list, grazr's rotation dial, or a clock of who runs when")
-                .padding(.trailing, 16)
+                .padding(.trailing, ui(16))
             }
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
             content
-                .frame(maxWidth: .infinity, minHeight: 220, maxHeight: 520)
+                .frame(maxWidth: .infinity, minHeight: ui(220), maxHeight: ui(520))
 
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
@@ -100,7 +100,7 @@ struct GrazrAccountsSheet: View {
                     ProgressView().controlSize(.small)
                 } else if let refreshNote {
                     Text(refreshNote)
-                        .font(.system(size: 11))
+                        .font(.system(size: ui(11)))
                         .foregroundStyle(Theme.warning)
                         .lineLimit(2)
                         .help(refreshNote)
@@ -121,10 +121,10 @@ struct GrazrAccountsSheet: View {
                     .tint(Theme.accent)
                     .keyboardShortcut(adding ? nil : .defaultAction)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, ui(16))
+            .padding(.vertical, ui(12))
         }
-        .frame(width: 520)
+        .frame(width: ui(520))
         .task { if autoload { await load() } }
     }
 
@@ -132,10 +132,10 @@ struct GrazrAccountsSheet: View {
     /// Claude asks before it sends anything. This answers that question.
     private var modelSwitchToggle: some View {
         Toggle(isOn: $autoModelSwitch) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: ui(2)) {
                 Text("When Fable runs out, switch model and continue")
                 Text("Agents keep working on the fallback model. Never spends credits.")
-                    .font(.system(size: 10.5))
+                    .font(.system(size: ui(10.5)))
                     .foregroundStyle(.secondary)
             }
         }
@@ -167,15 +167,15 @@ struct GrazrAccountsSheet: View {
             } else if adding {
                 addForm
             } else if report.accounts.isEmpty {
-                VStack(spacing: 12) {
+                VStack(spacing: ui(12)) {
                     message(String(localized: "No accounts enrolled yet."), systemImage: "person.crop.circle.badge.plus")
                         .frame(maxHeight: .infinity)
                     Button("Add Account…") { showAddForm() }
-                        .padding(.bottom, 24)
+                        .padding(.bottom, ui(24))
                 }
             } else if view == .dial || view == .clock {
                 ScrollView {
-                    VStack(spacing: 6) {
+                    VStack(spacing: ui(6)) {
                         HStack {
                             Spacer()
                             Picker("Window", selection: $dialWindow) {
@@ -196,11 +196,11 @@ struct GrazrAccountsSheet: View {
                             }
                         }
                     }
-                    .padding(16)
+                    .padding(ui(16))
                 }
             } else {
                 ScrollView {
-                    VStack(spacing: 10) {
+                    VStack(spacing: ui(10)) {
                         ForEach(report.sortedAccounts) { account in
                             GrazrAccountCard(
                                 report: report,
@@ -214,7 +214,7 @@ struct GrazrAccountsSheet: View {
                             )
                         }
                     }
-                    .padding(16)
+                    .padding(ui(16))
                 }
             }
         } else {
@@ -239,15 +239,15 @@ struct GrazrAccountsSheet: View {
     /// grazr's enrol menu as a form: a name, which of its two ways to use,
     /// and whether the name goes into ACCOUNTS so grazr rotates to it.
     private var addForm: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: ui(12)) {
             Text("Add a Claude account")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: ui(13), weight: .semibold))
             TextField("Account name", text: $newName, prompt: Text("e.g. work"))
                 .textFieldStyle(.roundedBorder)
                 .onSubmit { add() }
             if let addError {
                 Text(addError)
-                    .font(.system(size: 11))
+                    .font(.system(size: ui(11)))
                     .foregroundStyle(Theme.danger)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -258,7 +258,7 @@ struct GrazrAccountsSheet: View {
             .pickerStyle(.radioGroup)
             .labelsHidden()
             Text(modeHint)
-                .font(.system(size: 11))
+                .font(.system(size: ui(11)))
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle("List it in ACCOUNTS, so grazr rotates to it", isOn: $newListed)
@@ -275,7 +275,7 @@ struct GrazrAccountsSheet: View {
                     .disabled(trimmedName.isEmpty || saving)
             }
         }
-        .padding(16)
+        .padding(ui(16))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
@@ -318,16 +318,16 @@ struct GrazrAccountsSheet: View {
     }
 
     private func message(_ text: String, systemImage: String) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: ui(8)) {
             Image(systemName: systemImage)
-                .font(.system(size: 22))
+                .font(.system(size: ui(22)))
                 .foregroundStyle(Theme.textTertiary)
             Text(text)
-                .font(.system(size: 12.5))
+                .font(.system(size: ui(12.5)))
                 .foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center)
         }
-        .padding(24)
+        .padding(ui(24))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -379,10 +379,10 @@ private struct GrazrAccountCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+        VStack(alignment: .leading, spacing: ui(8)) {
+            HStack(alignment: .firstTextBaseline, spacing: ui(6)) {
                 Text(account.name)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: ui(13), weight: .semibold))
                     .foregroundStyle(isActive ? Theme.statsAccount : Theme.text)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -407,11 +407,11 @@ private struct GrazrAccountCard: View {
             }
             if let organization = account.organization, organization != "\(account.name)'s Organization" {
                 Text(organization)
-                    .font(.system(size: 11.5))
+                    .font(.system(size: ui(11.5)))
                     .foregroundStyle(Theme.textTertiary)
             }
 
-            VStack(spacing: 5) {
+            VStack(spacing: ui(5)) {
                 ForEach(Array(account.sortedWindows.enumerated()), id: \.offset) { _, window in
                     windowRow(window)
                 }
@@ -419,21 +419,21 @@ private struct GrazrAccountCard: View {
 
             if let updated = account.updated {
                 Text("Reading from \(Self.relative(Date(timeIntervalSince1970: updated), now: now))")
-                    .font(.system(size: 11))
+                    .font(.system(size: ui(11)))
                     .foregroundStyle(Theme.textGhost)
             }
             if !pinnedAgents.isEmpty {
                 pinnedLine
             }
         }
-        .padding(12)
+        .padding(ui(12))
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: ui(8))
                 .fill(isActive ? Theme.itemWashSelected : Theme.itemWash)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: ui(8))
                 .stroke(isActive ? Theme.statsAccount.opacity(0.5) : .clear, lineWidth: 1)
         )
     }
@@ -442,7 +442,7 @@ private struct GrazrAccountCard: View {
     /// sign-in they run on is close to lapsing, a way to renew it.
     private var pinnedLine: some View {
         let days = account.tokenDaysLeft(now: now)
-        return HStack(spacing: 8) {
+        return HStack(spacing: ui(8)) {
             Label {
                 Text("Pinned: \(pinnedAgents.joined(separator: ", "))")
             } icon: {
@@ -460,29 +460,29 @@ private struct GrazrAccountCard: View {
                     .help("Sign in to this account again in a terminal on the device, for the agents pinned to it")
             }
         }
-        .font(.system(size: 11))
+        .font(.system(size: ui(11)))
     }
 
     private func windowRow(_ window: GrazrWindow) -> some View {
         let left = window.left(now: now)
         let color = GrazrStyle.tint(left: left, threshold: report.threshold(for: window))
-        return HStack(spacing: 8) {
+        return HStack(spacing: ui(8)) {
             Text(window.label)
-                .font(.system(size: 11.5, weight: .medium))
+                .font(.system(size: ui(11.5), weight: .medium))
                 .foregroundStyle(Theme.textSecondary)
-                .frame(width: 84, alignment: .leading)
+                .frame(width: ui(84), alignment: .leading)
                 .lineLimit(1)
             ProgressView(value: Double(left), total: 100)
                 .progressViewStyle(.linear)
                 .tint(color)
             Text("\(left)% left")
-                .font(.system(size: 11.5).monospacedDigit())
+                .font(.system(size: ui(11.5)).monospacedDigit())
                 .foregroundStyle(color)
-                .frame(width: 62, alignment: .trailing)
+                .frame(width: ui(62), alignment: .trailing)
             Text(resetText(window))
-                .font(.system(size: 11))
+                .font(.system(size: ui(11)))
                 .foregroundStyle(Theme.textTertiary)
-                .frame(width: 110, alignment: .trailing)
+                .frame(width: ui(110), alignment: .trailing)
                 .lineLimit(1)
         }
     }
@@ -495,9 +495,9 @@ private struct GrazrAccountCard: View {
 
     private func badge(_ text: String, color: Color) -> some View {
         Text(text)
-            .font(.system(size: 10.5, weight: .semibold))
+            .font(.system(size: ui(10.5), weight: .semibold))
             .foregroundStyle(color)
-            .padding(.horizontal, 6)
+            .padding(.horizontal, ui(6))
             .padding(.vertical, 1.5)
             .background(Capsule().fill(color.opacity(0.14)))
     }

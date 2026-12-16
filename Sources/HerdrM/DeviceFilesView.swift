@@ -184,15 +184,15 @@ struct DeviceFilesView: View {
     }
 
     private var deviceBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: ui(8)) {
             Image(systemName: "laptopcomputer")
                 .foregroundStyle(Theme.textTertiary)
             Text("Local")
-                .font(.system(size: 12.5, weight: .medium))
+                .font(.system(size: ui(12.5), weight: .medium))
                 .foregroundStyle(Theme.textSecondary)
             Spacer()
             Text("Transfer with")
-                .font(.system(size: 11.5))
+                .font(.system(size: ui(11.5)))
                 .foregroundStyle(Theme.textTertiary)
             Picker("", selection: $targetDeviceID) {
                 ForEach(transferDevices) { device in
@@ -200,27 +200,27 @@ struct DeviceFilesView: View {
                 }
             }
             .labelsHidden()
-            .frame(maxWidth: 220)
+            .frame(maxWidth: ui(220))
             .disabled(transfer.isTransferring)
             Spacer()
             Image(systemName: targetDevice.isLocal ? "laptopcomputer" : "network")
                 .foregroundStyle(Theme.deviceTint(targetDevice))
             Text(targetDevice.name)
-                .font(.system(size: 12.5, weight: .medium))
+                .font(.system(size: ui(12.5), weight: .medium))
                 .foregroundStyle(Theme.textSecondary)
         }
-        .padding(.horizontal, 14)
-        .frame(height: 42)
+        .padding(.horizontal, ui(14))
+        .frame(height: ui(42))
     }
 
     private var transferButtons: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: ui(10)) {
             Spacer()
             Button {
                 prepare(.upload)
             } label: {
                 Image(systemName: "arrow.right")
-                    .frame(width: 28, height: 24)
+                    .frame(width: ui(28), height: ui(24))
             }
             .buttonStyle(.bordered)
             .help("Copy selected local files to \(targetDevice.name)")
@@ -231,7 +231,7 @@ struct DeviceFilesView: View {
                 prepare(.download)
             } label: {
                 Image(systemName: "arrow.left")
-                    .frame(width: 28, height: 24)
+                    .frame(width: ui(28), height: ui(24))
             }
             .buttonStyle(.bordered)
             .help("Copy selected files from \(targetDevice.name) to Local")
@@ -239,8 +239,8 @@ struct DeviceFilesView: View {
             .disabled(!canDownload)
             Spacer()
         }
-        .padding(.horizontal, 8)
-        .frame(width: 58)
+        .padding(.horizontal, ui(8))
+        .frame(width: ui(58))
         .background(Theme.statusBarBackground.opacity(0.55))
         .overlay(
             HStack {
@@ -252,14 +252,14 @@ struct DeviceFilesView: View {
     }
 
     private var transferBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: ui(10)) {
             if transfer.isTransferring {
                 ProgressView(value: transfer.progress?.fractionCompleted ?? 0)
-                    .frame(maxWidth: 180)
+                    .frame(maxWidth: ui(180))
                     .accessibilityLabel("Batch transfer progress")
             }
             Text(transfer.label)
-                .font(.system(size: 11.5))
+                .font(.system(size: ui(11.5)))
                 .foregroundStyle(Theme.textSecondary)
                 .lineLimit(1)
             Spacer()
@@ -270,7 +270,7 @@ struct DeviceFilesView: View {
                         countStyle: .file
                     )
                 )
-                .font(.system(size: 11, design: .monospaced))
+                .font(.system(size: ui(11), design: .monospaced))
                 .foregroundStyle(Theme.textTertiary)
             }
             if transfer.isTransferring {
@@ -282,8 +282,8 @@ struct DeviceFilesView: View {
                     .accessibilityLabel("Dismiss transfer result")
             }
         }
-        .padding(.horizontal, 14)
-        .frame(height: 36)
+        .padding(.horizontal, ui(14))
+        .frame(height: ui(36))
         .background(Theme.statusBarBackground)
     }
 
@@ -349,12 +349,12 @@ struct DeviceFilePane: View {
     }
 
     private var paneHeader: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: ui(7)) {
             Image(systemName: device.isLocal ? "laptopcomputer" : "network")
-                .font(.system(size: 11.5, weight: .semibold))
+                .font(.system(size: ui(11.5), weight: .semibold))
                 .foregroundStyle(Theme.deviceTint(device))
             Text(title)
-                .font(.system(size: 12.5, weight: .semibold))
+                .font(.system(size: ui(12.5), weight: .semibold))
                 .foregroundStyle(Theme.text)
                 .lineLimit(1)
             Spacer()
@@ -378,12 +378,12 @@ struct DeviceFilePane: View {
             .foregroundStyle(Theme.textTertiary)
             .help("Refresh")
         }
-        .padding(.horizontal, 12)
-        .frame(height: 36)
+        .padding(.horizontal, ui(12))
+        .frame(height: ui(36))
     }
 
     private var pathBar: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: ui(6)) {
             Button {
                 Task { await browser.goUp() }
             } label: {
@@ -403,7 +403,7 @@ struct DeviceFilePane: View {
 
             TextField("Path", text: $browser.pathText)
                 .textFieldStyle(.roundedBorder)
-                .font(.system(size: 11.5, design: .monospaced))
+                .font(.system(size: ui(11.5), design: .monospaced))
                 .onSubmit {
                     Task { await browser.navigate(to: browser.pathText) }
                 }
@@ -418,23 +418,23 @@ struct DeviceFilePane: View {
                 .help("Choose folder")
             }
         }
-        .padding(.horizontal, 10)
-        .frame(height: 42)
+        .padding(.horizontal, ui(10))
+        .frame(height: ui(42))
     }
 
     private var columnHeader: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: ui(8)) {
             sortButton("Name", column: .name, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             sortButton("Size", column: .size, alignment: .trailing)
-                .frame(width: 72, alignment: .trailing)
+                .frame(width: ui(72), alignment: .trailing)
             sortButton("Modified", column: .modified, alignment: .leading)
-                .frame(width: 126, alignment: .leading)
+                .frame(width: ui(126), alignment: .leading)
         }
-        .font(.system(size: 10.5, weight: .medium))
+        .font(.system(size: ui(10.5), weight: .medium))
         .foregroundStyle(Theme.textTertiary)
-        .padding(.horizontal, 12)
-        .frame(height: 25)
+        .padding(.horizontal, ui(12))
+        .frame(height: ui(25))
         .background(Theme.statusBarBackground.opacity(0.7))
     }
 
@@ -448,15 +448,15 @@ struct DeviceFilePane: View {
         return Button {
             browser.sortBy(column)
         } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: ui(4)) {
                 Text(title)
                 if selected {
                     Image(systemName: browser.sort.ascending ? "arrow.up" : "arrow.down")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(.system(size: ui(9), weight: .semibold))
                         .accessibilityHidden(true)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 25, alignment: alignment)
+            .frame(maxWidth: .infinity, minHeight: ui(25), alignment: alignment)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -499,32 +499,32 @@ struct DeviceFilePane: View {
     }
 
     private func fileRow(_ entry: DeviceFileEntry) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: ui(8)) {
             Image(systemName: icon(for: entry))
-                .font(.system(size: 11.5))
+                .font(.system(size: ui(11.5)))
                 .foregroundStyle(entry.kind == .directory ? Theme.accent : Theme.textTertiary)
-                .frame(width: 16)
+                .frame(width: ui(16))
             Text(entry.name)
-                .font(.system(size: 12.5))
+                .font(.system(size: ui(12.5)))
                 .foregroundStyle(Theme.text)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(size(for: entry))
-                .font(.system(size: 10.5, design: .monospaced))
+                .font(.system(size: ui(10.5), design: .monospaced))
                 .foregroundStyle(Theme.textTertiary)
-                .frame(width: 72, alignment: .trailing)
+                .frame(width: ui(72), alignment: .trailing)
             Text(modified(for: entry))
-                .font(.system(size: 10.5))
+                .font(.system(size: ui(10.5)))
                 .foregroundStyle(Theme.textTertiary)
-                .frame(width: 126, alignment: .leading)
+                .frame(width: ui(126), alignment: .leading)
         }
-        .padding(.horizontal, 12)
-        .frame(height: 28)
+        .padding(.horizontal, ui(12))
+        .frame(height: ui(28))
         .contentShape(Rectangle())
     }
 
     private var footer: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: ui(8)) {
             if let error = browser.error {
                 Image(systemName: "exclamationmark.triangle")
                     .foregroundStyle(Theme.warning)
@@ -539,10 +539,10 @@ struct DeviceFilePane: View {
                 Text("Selected: \(browser.selectedEntries.count)")
             }
         }
-        .font(.system(size: 10.5))
+        .font(.system(size: ui(10.5)))
         .foregroundStyle(Theme.textTertiary)
-        .padding(.horizontal, 10)
-        .frame(height: 28)
+        .padding(.horizontal, ui(10))
+        .frame(height: ui(28))
         .background(Theme.statusBarBackground.opacity(0.7))
     }
 

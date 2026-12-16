@@ -186,13 +186,13 @@ struct SidebarUsageStats: View {
     var body: some View {
         // Top-aligned so every column's icon + value headline sits on
         // one line; shorter columns just leave space below.
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: ui(12)) {
             ForEach(meters) { meter in
                 UsageMeter(meter: meter)
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 7)
+        .padding(.horizontal, ui(8))
+        .padding(.vertical, ui(7))
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.spokenSummary(meters))
@@ -213,19 +213,19 @@ private struct UsageMeter: View {
     let meter: UsageMeterValue
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 4) {
+        VStack(alignment: .leading, spacing: ui(3)) {
+            HStack(spacing: ui(4)) {
                 if let resource = BrandIconLoader.agentIcon(for: meter.provider.rawValue) {
-                    BrandIcon(resource: resource, size: 11, fallbackSystemName: fallback)
+                    BrandIcon(resource: resource, size: ui(11), fallbackSystemName: fallback)
                         .foregroundStyle(Theme.textTertiary)
                 } else {
                     Image(systemName: fallback)
-                        .font(.system(size: 10))
+                        .font(.system(size: ui(10)))
                         .foregroundStyle(Theme.textTertiary)
                 }
-                Spacer(minLength: 2)
+                Spacer(minLength: ui(2))
                 Text(verbatim: header)
-                    .font(.system(size: 10).monospacedDigit())
+                    .font(.system(size: ui(10)).monospacedDigit())
                     .foregroundStyle(headerTint)
                     .lineLimit(1)
             }
@@ -235,12 +235,12 @@ private struct UsageMeter: View {
                 // honest: every tokens-only source reads a 7-day period.
                 VStack(alignment: .leading, spacing: 1) {
                     if let total = meter.tokenTotal {
-                        HStack(spacing: 3) {
+                        HStack(spacing: ui(3)) {
                             Text(verbatim: "7D")
-                                .font(.system(size: 8.5, weight: .semibold).monospacedDigit())
+                                .font(.system(size: ui(8.5), weight: .semibold).monospacedDigit())
                                 .foregroundStyle(Theme.textTertiary)
                             Text(verbatim: total)
-                                .font(.system(size: 9.5).monospacedDigit())
+                                .font(.system(size: ui(9.5)).monospacedDigit())
                                 .foregroundStyle(Theme.textSecondary)
                                 .lineLimit(1)
                             Spacer(minLength: 0)
@@ -251,12 +251,12 @@ private struct UsageMeter: View {
             } else {
                 ForEach(Array(meter.windows.enumerated()), id: \.offset) { _, window in
                     VStack(alignment: .leading, spacing: 1) {
-                        HStack(spacing: 3) {
+                        HStack(spacing: ui(3)) {
                             Text(verbatim: window.label)
-                                .font(.system(size: 8.5, weight: .semibold).monospacedDigit())
+                                .font(.system(size: ui(8.5), weight: .semibold).monospacedDigit())
                                 .foregroundStyle(Theme.textTertiary)
                             Text(verbatim: line(window))
-                                .font(.system(size: 9.5).monospacedDigit())
+                                .font(.system(size: ui(9.5)).monospacedDigit())
                                 .foregroundStyle(Self.levelColor(window.percentUsed))
                                 .lineLimit(1)
                             Spacer(minLength: 0)
@@ -292,10 +292,10 @@ private struct UsageMeter: View {
                 Capsule().fill(Theme.textGhost.opacity(0.22))
                 Capsule()
                     .fill(percent.map(Self.levelColor) ?? Theme.textGhost)
-                    .frame(width: max((percent ?? 0) > 0 ? 3 : 0, proxy.size.width * (percent ?? 0) / 100))
+                    .frame(width: max((percent ?? 0) > 0 ? ui(3) : 0, proxy.size.width * (percent ?? 0) / 100))
             }
         }
-        .frame(height: 4)
+        .frame(height: ui(4))
     }
 
     /// The machine row's own rule, percent used: calm until the window is

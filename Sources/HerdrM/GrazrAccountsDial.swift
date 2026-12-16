@@ -21,11 +21,11 @@ struct GrazrAccountsDial: View {
     /// Where the pointer rests over the dial, for the ring tip.
     @State private var pointer: CGPoint?
 
-    private let ringRadius: CGFloat = 116
-    private let ringWidth: CGFloat = 14
-    private let modelRingWidth: CGFloat = 6
+    private var ringRadius: CGFloat { ui(116) }
+    private var ringWidth: CGFloat { ui(14) }
+    private var modelRingWidth: CGFloat { ui(6) }
     /// Room between the main ring and the first model ring, clear of the needle.
-    private let modelRingGap: CGFloat = 7
+    private var modelRingGap: CGFloat { ui(7) }
 
     private var rotation: [GrazrAccount] { report.dialOrder(now: now) }
     private var active: GrazrAccount? { report.accounts.first { $0.id == report.active } }
@@ -45,12 +45,12 @@ struct GrazrAccountsDial: View {
     }
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: ui(14)) {
             if rotation.isEmpty {
                 Text("No account is listed in ACCOUNTS, so grazr has nothing to rotate through.")
-                    .font(.system(size: 12))
+                    .font(.system(size: ui(12)))
                     .foregroundStyle(Theme.textSecondary)
-                    .padding(.vertical, 40)
+                    .padding(.vertical, ui(40))
             } else {
                 dial
                     .frame(width: dialSide, height: dialSide)
@@ -83,7 +83,7 @@ struct GrazrAccountsDial: View {
                                 .foregroundStyle(Theme.danger)
                         }
                     }
-                    .font(.system(size: 10.5))
+                    .font(.system(size: ui(10.5)))
                 }
             }
             GrazrAccountsLegend(report: report, window: window, now: now, agentNames: agentNames)
@@ -110,7 +110,7 @@ struct GrazrAccountsDial: View {
             }
             ForEach(Array(rotation.enumerated()), id: \.element.id) { index, account in
                 badge(index: index, account: account)
-                    .offset(ringOffset(at: middle(index, count), radius: ringRadius + 26))
+                    .offset(ringOffset(at: middle(index, count), radius: ringRadius + ui(26)))
             }
             centre
                 .frame(width: innerEdge * 1.44)
@@ -191,12 +191,12 @@ struct GrazrAccountsDial: View {
     /// is. Drawn over the gap mark, which it meets when the account runs low.
     @ViewBuilder
     private func needle(at hand: Double) -> some View {
-        let inset: CGFloat = models.isEmpty ? 7 : 3
+        let inset: CGFloat = models.isEmpty ? ui(7) : ui(3)
         RadialTick(at: hand, from: ringRadius - ringWidth / 2 - inset, to: ringRadius + ringWidth / 2 + 6)
             .stroke(Theme.statsAccount, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
         Circle()
             .fill(Theme.statsAccount)
-            .frame(width: 7, height: 7)
+            .frame(width: ui(7), height: ui(7))
             .offset(ringOffset(at: hand, radius: ringRadius - ringWidth / 2 - inset))
     }
 
@@ -226,9 +226,9 @@ struct GrazrAccountsDial: View {
         let isActive = account.id == report.active
         let isNext = account.id == next?.id
         return Text("\(index + 1)")
-            .font(.system(size: 10.5, weight: .bold).monospacedDigit())
+            .font(.system(size: ui(10.5), weight: .bold).monospacedDigit())
             .foregroundStyle(isActive ? Color.white : isNext ? Theme.accent : Theme.textSecondary)
-            .frame(width: 18, height: 18)
+            .frame(width: ui(18), height: ui(18))
             .background(
                 Circle().fill(isActive ? Theme.statsAccount : Theme.itemWashSelected)
             )
@@ -237,36 +237,36 @@ struct GrazrAccountsDial: View {
     }
 
     private var centre: some View {
-        VStack(spacing: 3) {
+        VStack(spacing: ui(3)) {
             if let active {
                 Text(active.name)
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(.system(size: ui(11.5), weight: .semibold))
                     .foregroundStyle(Theme.statsAccount)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if let left = active.window(window)?.left(now: now) {
                     Text("\(left)% left")
-                        .font(.system(size: 22, weight: .semibold).monospacedDigit())
+                        .font(.system(size: ui(22), weight: .semibold).monospacedDigit())
                         .foregroundStyle(GrazrStyle.tint(left: left, threshold: active.window(window).flatMap(report.threshold(for:))))
                 } else {
                     Text("No reading yet")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: ui(13), weight: .medium))
                         .foregroundStyle(Theme.textTertiary)
                 }
                 ForEach(models, id: \.self) { scope in
                     if let model = active.modelWindow(scope) {
                         let left = model.left(now: now)
                         Text("\(scope) \(left)% left")
-                            .font(.system(size: 11.5, weight: .medium).monospacedDigit())
+                            .font(.system(size: ui(11.5), weight: .medium).monospacedDigit())
                             .foregroundStyle(GrazrStyle.tint(left: left, threshold: report.threshold(for: model)))
                     }
                 }
                 Text(swapText(for: active))
-                    .font(.system(size: 11))
+                    .font(.system(size: ui(11)))
                     .foregroundStyle(Theme.textSecondary)
             } else {
                 Text("Not logged in")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: ui(13), weight: .medium))
                     .foregroundStyle(Theme.textTertiary)
             }
             Group {
@@ -291,10 +291,10 @@ struct GrazrAccountsDial: View {
                     }
                 }
             }
-            .font(.system(size: 11))
+            .font(.system(size: ui(11)))
             .lineLimit(1)
             .truncationMode(.middle)
-            .padding(.top, 2)
+            .padding(.top, ui(2))
         }
         .multilineTextAlignment(.center)
     }
@@ -406,7 +406,7 @@ struct GrazrAccountsDial: View {
         let title = model ?? (window == .week ? String(localized: "All models") : String(localized: "5-hour window"))
         let left = reading?.left(now: now)
         return GrazrTipBox {
-            HStack(spacing: 6) {
+            HStack(spacing: ui(6)) {
                 Text(title)
                     .fontWeight(.semibold)
                     .foregroundStyle(Theme.text)

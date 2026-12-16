@@ -49,13 +49,13 @@ struct GrazrTipBox<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2, content: content)
-            .font(.system(size: 11))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Theme.contentBackground))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.sidebarBorder))
-            .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
+        VStack(alignment: .leading, spacing: ui(2), content: content)
+            .font(.system(size: ui(11)))
+            .padding(.horizontal, ui(8))
+            .padding(.vertical, ui(6))
+            .background(RoundedRectangle(cornerRadius: ui(6)).fill(Theme.contentBackground))
+            .overlay(RoundedRectangle(cornerRadius: ui(6)).stroke(Theme.sidebarBorder))
+            .shadow(color: .black.opacity(0.25), radius: ui(6), y: 2)
     }
 }
 

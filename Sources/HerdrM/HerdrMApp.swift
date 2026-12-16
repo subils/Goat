@@ -86,8 +86,8 @@ private struct TabLayoutActiveFocusedValueKey: FocusedValueKey {
     typealias Value = Bool
 }
 
-/// Same again: how many spaces ⌃1–⌃9 can open. The rest stay disabled, so those keys
-/// go on to the terminal.
+/// Same again: how many spaces ⌃1–⌃9 can open. The menu has no items for the rest, so
+/// those keys go on to the terminal.
 private struct SpaceCountFocusedValueKey: FocusedValueKey {
     typealias Value = Int
 }
@@ -207,6 +207,15 @@ struct HerdrMApp: App {
                 }
                 .keyboardShortcut("h", modifiers: [.command, .shift])
                 .disabled(claudeHistorySelected != true)
+                Divider()
+                // The whole interface, terminals included, as Herdr's zoom.
+                Button("Zoom In") { InterfaceScale.shared.step(1) }
+                    .keyboardShortcut("+", modifiers: .command)
+                Button("Zoom Out") { InterfaceScale.shared.step(-1) }
+                    .keyboardShortcut("-", modifiers: .command)
+                Button("Default Size") { InterfaceScale.shared.reset() }
+                    .keyboardShortcut("0", modifiers: .command)
+                Divider()
                 // Same key the sidebar's own button and Settings write.
                 Toggle("Group Sidebar by Space", isOn: $groupSidebarBySpace)
             }
@@ -240,10 +249,11 @@ struct HerdrMApp: App {
                     .keyboardShortcut("[", modifiers: .command)
                     .disabled(focusedModel == nil)
                 Divider()
-                ForEach(1..<10, id: \.self) { number in
+                // Only the spaces there are: a disabled item would still take its key
+                // from the terminal.
+                ForEach(1..<(min(spaceCount ?? 0, 9) + 1), id: \.self) { number in
                     Button("Space \(number)") { focusedModel?.openSpace(number: number) }
                         .keyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: .control)
-                        .disabled(number > spaceCount ?? 0)
                 }
             }
 
@@ -448,7 +458,8 @@ struct SettingsView: View {
             AboutSettingsView()
                 .tabItem { Label("About", systemImage: "info.circle") }
         }
-        .frame(width: 420)
+        .frame(width: ui(460))
+        .scaledControls()
     }
 }
 
@@ -477,7 +488,7 @@ struct AgentsSettingsView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("YOLO mode")
                         Text("Pre-fills each agent’s permission-bypass flag (for example droid --auto high) into its launch arguments. Turning it off removes those flags and keeps your other arguments.")
-                            .font(.system(size: 10.5))
+                            .font(.system(size: ui(10.5)))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -487,10 +498,10 @@ struct AgentsSettingsView: View {
             Section {
                 ForEach(kinds, id: \.kind) { row in
                     LabeledContent(row.label) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: ui(6)) {
                             TextField("", text: argBinding(row.kind), prompt: Text("No extra arguments"))
                                 .labelsHidden()
-                                .font(.system(size: 11.5).monospaced())
+                                .font(.system(size: ui(11.5)).monospaced())
                                 .help(String(localized: "Arguments appended to \(HerdrService.binaryName(for: row.kind)) when starting this agent."))
                             if AgentLaunchArgsStore.stored()[row.kind] != nil {
                                 Button {
@@ -509,7 +520,7 @@ struct AgentsSettingsView: View {
                 Text("Launch Arguments")
             } footer: {
                 Text("Shell-style: quote values with spaces. The New Agent sheet starts from these and lets you edit them for one launch.")
-                    .font(.system(size: 11))
+                    .font(.system(size: ui(11)))
                     .foregroundStyle(.secondary)
             }
 
@@ -518,7 +529,7 @@ struct AgentsSettingsView: View {
                     LabeledContent(row.label) {
                         TextField("", text: binding(row.kind), prompt: Text("Automatic"))
                             .labelsHidden()
-                            .font(.system(size: 11.5).monospaced())
+                            .font(.system(size: ui(11.5)).monospaced())
                             .help(String(localized: "Command or path for \(HerdrService.binaryName(for: row.kind)). Leave empty to detect."))
                     }
                 }
@@ -526,12 +537,12 @@ struct AgentsSettingsView: View {
                 Text("Binaries on This Mac")
             } footer: {
                 Text("Finder-launched apps don’t inherit your terminal PATH. Herdrm captures it once from a login + interactive shell, then looks up these names. A path here is an escape hatch when detection picks the wrong binary.")
-                    .font(.system(size: 11))
+                    .font(.system(size: ui(11)))
                     .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
-        .frame(height: 560)
+        .frame(height: ui(560))
         .onAppear {
             drafts = AgentBinaryOverrides.load()
             yoloMode = AgentLaunchArgsStore.yoloMode()
@@ -606,10 +617,10 @@ struct TerminalSettingsView: View {
     private let families = TerminalDefaults.monospacedFamilies()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: ui(14)) {
             Form {
                 LabeledContent("Theme") {
-                    HStack(spacing: 8) {
+                    HStack(spacing: ui(8)) {
                         TerminalThemeSwatch(theme: selectedTheme)
                         Text(verbatim: selectedTheme?.name ?? String(localized: "HerdrM Default"))
                             .lineLimit(1)
@@ -634,10 +645,10 @@ struct TerminalSettingsView: View {
                     Slider(value: $fontSize, in: 9...22, step: 0.5) {
                         Text("Size")
                     }
-                    Text(String(format: "%.1f pt", fontSize))
-                        .font(.system(size: 11.5).monospacedDigit())
+                    Text(String(format: "%.1f pt", ui(fontSize)))
+                        .font(.system(size: ui(11.5)).monospacedDigit())
                         .foregroundStyle(.secondary)
-                        .frame(width: 52, alignment: .trailing)
+                        .frame(width: ui(52), alignment: .trailing)
                     Stepper("", value: $fontSize, in: 9...22, step: 0.5)
                         .labelsHidden()
                 }
@@ -661,16 +672,16 @@ struct TerminalSettingsView: View {
                         Text("Line spacing")
                     }
                     Text(String(format: "%.0f%%", lineSpacing * 100))
-                        .font(.system(size: 11.5).monospacedDigit())
+                        .font(.system(size: ui(11.5)).monospacedDigit())
                         .foregroundStyle(.secondary)
-                        .frame(width: 52, alignment: .trailing)
+                        .frame(width: ui(52), alignment: .trailing)
                 }
 
                 Toggle(isOn: $thinStrokes) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Thin strokes")
                         Text("Turns off extra font thickening in the terminal, which can make agent output — especially Claude Code's bold text — look heavy and smudged.")
-                            .font(.system(size: 10.5))
+                            .font(.system(size: ui(10.5)))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -680,7 +691,7 @@ struct TerminalSettingsView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Mouse reporting")
                         Text("Forwards clicks to TUI apps that ask for them, while a drag still selects text. Turn off to keep clicks local too — Shift-drag selects either way.")
-                            .font(.system(size: 10.5))
+                            .font(.system(size: ui(10.5)))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -690,7 +701,7 @@ struct TerminalSettingsView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Copy on select")
                         Text("Copies text to the clipboard as soon as you finish selecting it with the mouse, like herdr's copy_on_select.")
-                            .font(.system(size: 10.5))
+                            .font(.system(size: ui(10.5)))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -703,7 +714,7 @@ struct TerminalSettingsView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Use Option as Meta key")
                         Text("Option chords like ⌥B and ⌥F reach the terminal as Esc sequences. Turn off if your keyboard layout types characters with Option, like ⌥L for @ on a German layout.")
-                            .font(.system(size: 10.5))
+                            .font(.system(size: ui(10.5)))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -713,13 +724,13 @@ struct TerminalSettingsView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Show every pane of the selected tab")
                         Text("When a herdr tab is split, lay its panes out like the herdr TUI does and attach to each one. Off shows one pane at a time.")
-                            .font(.system(size: 10.5))
+                            .font(.system(size: ui(10.5)))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
 
-                HStack(spacing: 10) {
+                HStack(spacing: ui(10)) {
                     Button("Reset to Defaults") {
                         fontName = TerminalDefaults.defaultFontName
                         fontSize = TerminalDefaults.defaultFontSize
@@ -738,7 +749,7 @@ struct TerminalSettingsView: View {
 
                 if let importMessage {
                     Text(importMessage)
-                        .font(.system(size: 10.5))
+                        .font(.system(size: ui(10.5)))
                         .foregroundStyle(importSucceeded ? Color.secondary : Color.red)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -746,20 +757,20 @@ struct TerminalSettingsView: View {
 
             // Outside the Form: its two-column layout has no label for these
             // rows and would indent them by the whole label column.
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: ui(6)) {
                 Text("Preview")
-                    .font(.system(size: 11))
+                    .font(.system(size: ui(11)))
                     .foregroundStyle(.secondary)
                 Text("❯ herdr agent attach w1:p1 — 中文 ABC 0123")
-                    .font(Font(TerminalDefaults.font(name: fontName, size: fontSize, weight: fontWeight)))
+                    .font(Font(TerminalDefaults.font(name: fontName, size: ui(fontSize), weight: fontWeight)))
                     .foregroundStyle(selectedTheme.map { Color(nsColor: $0.foregroundColor) } ?? Theme.defaultTerminalForeground)
                     .lineLimit(1)
-                    .padding(8)
+                    .padding(ui(8))
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.terminalBackground, in: RoundedRectangle(cornerRadius: 6))
+                    .background(Theme.terminalBackground, in: RoundedRectangle(cornerRadius: ui(6)))
             }
         }
-        .padding(20)
+        .padding(ui(20))
     }
 
     private func weightName(_ weight: Double) -> String {
@@ -844,8 +855,30 @@ struct AppearanceSettingsView: View {
                 Text(String(localized: "theme.dark", defaultValue: "Dark")).tag("dark")
             }
             .pickerStyle(.segmented)
+
+            LabeledContent("Interface size") {
+                HStack(spacing: ui(8)) {
+                    // Steps, not a slider: this window resizes with the setting, and a
+                    // slider would slide from under the pointer.
+                    Text(InterfaceScale.shared.factor, format: .percent.precision(.fractionLength(0)))
+                        .monospacedDigit()
+                    Stepper("Interface size", value: Binding(
+                        get: { InterfaceScale.shared.factor },
+                        set: { InterfaceScale.shared.set($0) }
+                    ), in: InterfaceScale.range, step: InterfaceScale.step)
+                        .labelsHidden()
+                    .accessibilityIdentifier("settings.interfaceSize")
+                    Button("Default") { InterfaceScale.shared.reset() }
+                        .disabled(InterfaceScale.shared.factor == InterfaceScale.defaultFactor)
+                }
+            }
+            Text("Sidebar, tabs, sheets and terminals together. ⌘+, ⌘− and ⌘0 change it too.")
+                .font(.system(size: ui(11)))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
             Text("The terminal's default theme follows the app theme. Pick another in Terminal settings.")
-                .font(.system(size: 11))
+                .font(.system(size: ui(11)))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -853,7 +886,7 @@ struct AppearanceSettingsView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Group sidebar by space")
                     Text("List each space's panes under it: a tab's first pane, then the panes split off it. Agents and Terminals stay as sections, collapsed.")
-                        .font(.system(size: 10.5))
+                        .font(.system(size: ui(10.5)))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -863,7 +896,7 @@ struct AppearanceSettingsView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Use herdr status symbols")
                     Text("Mark agents the way herdr's sidebar does: × needs input, ◐ working, ✓ done and not yet read, ○ idle, · unknown.")
-                        .font(.system(size: 10.5))
+                        .font(.system(size: ui(10.5)))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -871,7 +904,7 @@ struct AppearanceSettingsView: View {
             .accessibilityIdentifier("settings.statusSymbols")
 
             LabeledContent("Language") {
-                HStack(spacing: 8) {
+                HStack(spacing: ui(8)) {
                     Picker("Language", selection: $language) {
                         ForEach(AppLanguage.allCases) { option in
                             Text(verbatim: option.displayName).tag(option.rawValue)
@@ -890,7 +923,7 @@ struct AppearanceSettingsView: View {
                 }
             }
         }
-        .padding(20)
+        .padding(ui(20))
     }
 }
 
@@ -904,7 +937,7 @@ struct NotificationSettingsView: View {
             Toggle("Notify when an agent finishes or needs input", isOn: $enabled)
             Toggle("Play a sound", isOn: $sound)
             Text("Finished agents only notify while you're not watching them — herdr reports panes you have open as idle, not done.")
-                .font(.system(size: 11))
+                .font(.system(size: ui(11)))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -912,9 +945,9 @@ struct NotificationSettingsView: View {
 
             switch authorization {
             case .denied:
-                HStack(spacing: 8) {
+                HStack(spacing: ui(8)) {
                     Text("Notifications are disabled in System Settings.")
-                        .font(.system(size: 11.5))
+                        .font(.system(size: ui(11.5)))
                         .foregroundStyle(.secondary)
                     Button("Open System Settings…") {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.notifications") {
@@ -924,9 +957,9 @@ struct NotificationSettingsView: View {
                     .controlSize(.small)
                 }
             case .notDetermined:
-                HStack(spacing: 8) {
+                HStack(spacing: ui(8)) {
                     Text("Notification permission hasn't been granted yet.")
-                        .font(.system(size: 11.5))
+                        .font(.system(size: ui(11.5)))
                         .foregroundStyle(.secondary)
                     Button("Request Permission") {
                         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in
@@ -937,13 +970,13 @@ struct NotificationSettingsView: View {
                 }
             case .authorized, .provisional:
                 Text("Notification permission granted.")
-                    .font(.system(size: 11.5))
+                    .font(.system(size: ui(11.5)))
                     .foregroundStyle(.secondary)
             default:
                 EmptyView()
             }
         }
-        .padding(20)
+        .padding(ui(20))
         .onAppear { refreshAuthorization() }
     }
 
@@ -973,23 +1006,23 @@ struct TailcatSettingsView: View {
                 Text("Client Public Key")
             } footer: {
                 Text("Every tailcat device connects with this key. On a host that uses an allow list, add it as one line in `allow.list` under `herdr plugin config-dir herdr.tailcat`, then run `herdr plugin action invoke herdr.tailcat.restart`.")
-                    .font(.system(size: 11))
+                    .font(.system(size: ui(11)))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             Divider()
 
-            HStack(spacing: 8) {
+            HStack(spacing: ui(8)) {
                 Text("A new key locks this Mac out of every allowlisting host until you update it there.")
-                    .font(.system(size: 11.5))
+                    .font(.system(size: ui(11.5)))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Regenerate Key…") { confirmRegenerate = true }
                     .controlSize(.small)
             }
         }
-        .padding(20)
+        .padding(ui(20))
         // The key is a Keychain secret, created on first use: without a tailcat device,
         // only when asked for.
         .onAppear { if usesTailcat { model.loadTailcatClientPublicKey() } }
@@ -1009,11 +1042,11 @@ struct AboutSettingsView: View {
     var body: some View {
         Form {
             Text("Herdrm — a native macOS console for herdr.")
-                .font(.system(size: 12.5))
+                .font(.system(size: ui(12.5)))
             Text("Devices are managed from the switcher in the sidebar footer.")
-                .font(.system(size: 11.5))
+                .font(.system(size: ui(11.5)))
                 .foregroundStyle(.secondary)
         }
-        .padding(20)
+        .padding(ui(20))
     }
 }

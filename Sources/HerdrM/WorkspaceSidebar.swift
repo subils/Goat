@@ -59,13 +59,13 @@ enum SpaceTint {
 /// What an agent is: the Claude Code creature, or the kind's brand icon.
 struct AgentMark: View {
     let kind: String
-    var width: CGFloat = 16
+    var width: CGFloat = ui(15)
 
     var body: some View {
         if ["claude", "claude-code"].contains(kind.lowercased()) {
             ClaudeCreature().frame(width: width, height: width * 8 / 12)
         } else if let icon = BrandIconLoader.agentIcon(for: kind) {
-            BrandIcon(resource: icon, size: 13).foregroundStyle(Theme.textSecondary)
+            BrandIcon(resource: icon, size: ui(13)).foregroundStyle(Theme.textSecondary)
         } else {
             Image(systemName: "sparkle").font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
         }
@@ -106,21 +106,21 @@ extension SidebarView {
     var workspaceSections: some View {
         VStack(spacing: 0) {
             SidebarSearchField { model.showSearch = true }
-                .padding(.horizontal, 10)
-                .padding(.bottom, 10)
+                .padding(.horizontal, ui(8))
+                .padding(.bottom, ui(1))
 
             SidebarListHeader(title: "Spaces") {
                 SidebarHeaderButton(systemName: "plus", title: "New Space") { model.showNewSpace = true }
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, ui(8))
 
             ScrollView {
-                VStack(spacing: 1) {
+                VStack(spacing: 0) {
                     ForEach(model.visibleSpaces) { entry in
                         TintedSpaceRow(entry: entry, model: model)
                     }
                 }
-                .padding(.horizontal, 10)
+                .padding(.horizontal, ui(8))
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(maxHeight: .infinity)
@@ -140,15 +140,15 @@ private struct SidebarListHeader<Trailing: View>: View {
     @ViewBuilder let trailing: () -> Trailing
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: ui(6)) {
             Text(title).foregroundStyle(Theme.textTertiary)
             if let count { Text("\(count)").foregroundStyle(Theme.textGhost) }
             Spacer(minLength: 0)
             trailing()
         }
-        .font(.system(size: 12, weight: .medium))
-        .padding(.horizontal, 8)
-        .frame(height: 28)
+        .font(.system(size: ui(11.5), weight: .medium))
+        .padding(.horizontal, ui(8))
+        .frame(height: ui(30))
     }
 }
 
@@ -158,16 +158,16 @@ private struct SidebarSearchField: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 7) {
-                Image(systemName: "magnifyingglass").font(.system(size: 12))
-                Text("Search").font(.system(size: 13))
+            HStack(spacing: ui(7)) {
+                Image(systemName: "magnifyingglass").font(.system(size: ui(12)))
+                Text("Search").font(.system(size: ui(12.5)))
                 Spacer(minLength: 0)
-                Text(verbatim: "⌘K").font(.system(size: 11.5))
+                Text(verbatim: "⌘K").font(.system(size: ui(11)))
             }
             .foregroundStyle(Theme.textTertiary)
-            .padding(.horizontal, 9)
-            .frame(height: 30)
-            .background(RoundedRectangle(cornerRadius: 8).fill(hovered ? Theme.itemWashSelected : Theme.itemWash))
+            .padding(.horizontal, ui(9))
+            .frame(height: ui(28))
+            .background(RoundedRectangle(cornerRadius: ui(7)).fill(hovered ? Theme.itemWashSelected : Theme.itemWash))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -185,21 +185,22 @@ private struct TintedSpaceRow: View {
     var body: some View {
         let selected = model.currentSpace == entry.ref
         Button { model.openSpace(entry.ref) } label: {
-            HStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 3)
+            HStack(spacing: ui(9)) {
+                RoundedRectangle(cornerRadius: ui(3))
                     .fill(SpaceTint.color(entry.workspace.workspaceID))
-                    .frame(width: 10, height: 10)
+                    .frame(width: ui(9), height: ui(9))
+                    .frame(width: ui(15))
                 Text(entry.workspace.label)
-                    .font(.system(size: 13, weight: selected ? .medium : .regular))
+                    .font(.system(size: ui(13), weight: selected ? .medium : .regular))
                     .foregroundStyle(selected ? Theme.text : Theme.textSecondary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 if model.showsRowDeviceBadges { DeviceChip(device: entry.device) }
             }
             .padding(.leading, entry.indented ? SidebarDefaults.indentWidth : 0)
-            .padding(.horizontal, 9)
-            .frame(height: 30)
-            .background(RoundedRectangle(cornerRadius: 7)
+            .padding(.horizontal, ui(8))
+            .frame(height: ui(30))
+            .background(RoundedRectangle(cornerRadius: ui(7))
                 .fill(selected ? AnyShapeStyle(Theme.itemWashSelected)
                       : hovered ? AnyShapeStyle(Theme.itemWash) : AnyShapeStyle(.clear)))
             .contentShape(Rectangle())
@@ -240,19 +241,19 @@ private struct AgentGroupList: View {
             SidebarListHeader(title: "Agents", count: agents.count) {
                 SidebarHeaderButton(systemName: "plus", title: "New Agent") { model.showNewAgent = true }
             }
-            .padding(.horizontal, 10)
-            .padding(.top, 6)
+            .padding(.horizontal, ui(8))
+            .padding(.top, ui(6))
 
             ScrollView {
                 // Redraws the "2m" labels; state changes redraw on their own.
                 TimelineView(.periodic(from: .now, by: 20)) { context in
-                    VStack(spacing: 1) {
+                    VStack(spacing: 0) {
                         if agents.isEmpty {
                             Text("No agents")
-                                .font(.system(size: 12))
+                                .font(.system(size: ui(12)))
                                 .foregroundStyle(Theme.textGhost)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(8)
+                                .padding(ui(8))
                         }
                         let groups = model.agentsByGroup
                         ForEach(AgentGroup.allCases) { group in
@@ -273,8 +274,8 @@ private struct AgentGroupList: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 8)
+                    .padding(.horizontal, ui(8))
+                    .padding(.bottom, ui(8))
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -284,21 +285,22 @@ private struct AgentGroupList: View {
 
     @ViewBuilder
     private func groupHeader(_ group: AgentGroup, count: Int) -> some View {
-        let label = HStack(spacing: 6) {
+        let label = HStack(spacing: ui(6)) {
             Text(group.title).foregroundStyle(group.color)
             Text("\(count)").foregroundStyle(Theme.textGhost)
             Spacer(minLength: 0)
             if group == .idle {
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.system(size: ui(9), weight: .semibold))
                     .foregroundStyle(Theme.textGhost)
                     .rotationEffect(.degrees(idleCollapsed ? -90 : 0))
             }
         }
-        .font(.system(size: 11.5, weight: .medium))
-        .padding(.horizontal, 8)
-        .frame(height: 26)
+        .font(.system(size: ui(11.5), weight: .medium))
+        .padding(.horizontal, ui(8))
+        .frame(height: ui(26))
         .contentShape(Rectangle())
+        .padding(.top, ui(4))
 
         if group == .idle {
             Button { withAnimation(.easeInOut(duration: 0.2)) { idleCollapsed.toggle() } } label: { label }
@@ -323,24 +325,24 @@ private struct GroupedAgentRow: View {
         let selected = !model.isDetailCovered && model.selectedShellID == nil && model.selectedPane == entry.ref
         let space = model.spaceName(deviceID: entry.device.id, workspaceID: entry.agent.workspaceID)
         Button { model.selectAgent(entry.ref, revealInSidebar: false) } label: {
-            HStack(spacing: 8) {
-                ProgramMark(kind: entry.agent.agent).frame(width: 18)
+            HStack(spacing: ui(7)) {
+                ProgramMark(kind: entry.agent.agent).frame(width: ui(15))
                 (Text(space).foregroundStyle(selected || group != .idle ? Theme.text : Theme.textSecondary)
                     + Text(verbatim: " · \(entry.title)").foregroundStyle(Theme.textTertiary))
-                    .font(.system(size: 12.5))
+                    .font(.system(size: ui(13)))
                     .lineLimit(1)
                     .truncationMode(.tail)
-                Spacer(minLength: 4)
+                Spacer(minLength: ui(4))
                 if let since = model.statusSince[entry.ref] {
                     Text(verbatim: Self.elapsed(from: since, to: now))
-                        .font(.system(size: 11).monospacedDigit())
+                        .font(.system(size: ui(11.5)).monospacedDigit())
                         .foregroundStyle(Theme.textTertiary)
                 }
-                mark(group).frame(width: 12, height: 12)
+                mark(group).frame(width: ui(12), height: ui(12))
             }
-            .padding(.horizontal, 8)
-            .frame(height: 30)
-            .background(RoundedRectangle(cornerRadius: 7)
+            .padding(.horizontal, ui(8))
+            .frame(height: ui(30))
+            .background(RoundedRectangle(cornerRadius: ui(7))
                 .fill(selected ? AnyShapeStyle(Theme.itemWashSelected)
                       : hovered ? AnyShapeStyle(Theme.itemWash) : AnyShapeStyle(.clear)))
             .contentShape(Rectangle())
@@ -367,13 +369,13 @@ private struct GroupedAgentRow: View {
     private func mark(_ group: AgentGroup) -> some View {
         switch group {
         case .working:
-            WorkingSpinner(color: group.color).frame(width: 12, height: 12)
+            WorkingSpinner(color: group.color).frame(width: ui(12), height: ui(12))
         case .needsInput:
-            Image(systemName: "exclamationmark.circle.fill").font(.system(size: 11.5)).foregroundStyle(group.color)
+            Image(systemName: "exclamationmark.circle.fill").font(.system(size: ui(11.5))).foregroundStyle(group.color)
         case .done:
-            Circle().fill(group.color).frame(width: 7, height: 7)
+            Circle().fill(group.color).frame(width: ui(7), height: ui(7))
         case .idle:
-            Circle().strokeBorder(Theme.textGhost, lineWidth: 1.5).frame(width: 8, height: 8)
+            Circle().strokeBorder(Theme.textGhost, lineWidth: 1.5).frame(width: ui(8), height: ui(8))
         }
     }
 

@@ -1,0 +1,102 @@
+import AppKit
+import Observation
+import SwiftUI
+
+// Local addition (not upstream): the window's top row. Everything in it, the traffic
+// lights included, sits on the line through the middle of the tab labels.
+
+enum TitlebarMetrics {
+    /// Distance from the window's top to that line.
+    static var line: CGFloat { TabStripMetrics.height - TabStripMetrics.tabHeight / 2 }
+    static let lightsLeading: CGFloat = 18
+    /// Where content may start: past the traffic lights, or at the edge in full screen.
+    static var leading: CGFloat { WindowChrome.shared.isFullScreen ? ui(16) : lightsLeading + 60 + ui(12) }
+}
+
+@Observable
+final class WindowChrome {
+    static let shared = WindowChrome()
+    var isFullScreen = false
+}
+
+extension View {
+    /// A row as tall as the tab strip, with its content centred on the tabs' line.
+    func onTitlebarLine() -> some View {
+        frame(height: TabStripMetrics.tabHeight)
+            .frame(height: TabStripMetrics.height, alignment: .bottom)
+    }
+}
+
+/// Moves the traffic lights onto the line. AppKit puts them back whenever it lays out the
+/// title bar, so this follows that bar's frame and corrects it in the same pass.
+struct TrafficLightAligner: NSViewRepresentable {
+    let line: CGFloat
+    let height: CGFloat
+
+    func makeNSView(context: Context) -> AlignerView { AlignerView() }
+
+    func updateNSView(_ view: AlignerView, context: Context) {
+        view.line = line
+        view.height = height
+        view.align()
+    }
+
+    final class AlignerView: NSView {
+        var line: CGFloat = 0
+        var height: CGFloat = 0
+        private var aligning = false
+        private weak var bar: NSView?
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            NotificationCenter.default.removeObserver(self)
+            bar = nil
+            guard let window else { return }
+            for name in [
+                NSWindow.didResizeNotification, NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification,
+                NSWindow.willEnterFullScreenNotification, NSWindow.didExitFullScreenNotification,
+            ] {
+                NotificationCenter.default.addObserver(self, selector: #selector(windowChanged(_:)), name: name, object: window)
+            }
+            align()
+        }
+
+        deinit { NotificationCenter.default.removeObserver(self) }
+
+        @objc private func windowChanged(_ note: Notification) {
+            if note.name == NSWindow.willEnterFullScreenNotification { WindowChrome.shared.isFullScreen = true }
+            if note.name == NSWindow.didExitFullScreenNotification { WindowChrome.shared.isFullScreen = false }
+            align()
+        }
+
+        @objc private func barMoved() { align() }
+
+        func align() {
+            guard !aligning, height > 0, !WindowChrome.shared.isFullScreen,
+                  let window, !window.styleMask.contains(.fullScreen),
+                  let close = window.standardWindowButton(.closeButton),
+                  let bar = close.superview?.superview
+            else { return }
+            aligning = true
+            defer { aligning = false }
+            if self.bar !== bar {
+                self.bar = bar
+                bar.postsFrameChangedNotifications = true
+                NotificationCenter.default.addObserver(
+                    self, selector: #selector(barMoved), name: NSView.frameDidChangeNotification, object: bar)
+            }
+            let frame = NSRect(x: bar.frame.minX, y: window.frame.height - height, width: bar.frame.width, height: height)
+            if bar.frame != frame { bar.frame = frame }
+            let buttons = [.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }
+            let pitch = buttons.count > 1 ? max(20, buttons[1].frame.minX - buttons[0].frame.minX) : 20
+            for (index, button) in buttons.enumerated() {
+                button.setFrameOrigin(NSPoint(
+                    x: TitlebarMetrics.lightsLeading + CGFloat(index) * pitch,
+                    y: (height - line - button.frame.height / 2).rounded()
+                ))
+            }
+        }
+    }
+}

@@ -129,10 +129,10 @@ struct RelaySettingsView: View {
         Form {
             Section {
                 Toggle(isOn: $controller.enabled) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: ui(2)) {
                         Text("Allow Herdrm on iPhone")
                         Text("Your iPhone reaches this Mac from any network, even without a public IP. The connection goes through Herdrm's relay and is end-to-end encrypted: the relay can't read it.")
-                            .font(.system(size: 11))
+                            .font(.system(size: ui(11)))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -144,11 +144,11 @@ struct RelaySettingsView: View {
 
             if controller.enabled, !controller.remoteLoginOn {
                 Section {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: ui(6)) {
                         Label("Remote Login is off", systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orange)
                         Text("Herdrm on iPhone signs in to this Mac over SSH. Turn on Remote Login in System Settings → General → Sharing.")
-                            .font(.system(size: 11))
+                            .font(.system(size: ui(11)))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         HStack {
@@ -174,7 +174,7 @@ struct RelaySettingsView: View {
                     .disabled(controller.status != .online)
                 } footer: {
                     Text("Shows a code to scan with Herdrm on iPhone. It works once and expires after 10 minutes.")
-                        .font(.system(size: 11))
+                        .font(.system(size: ui(11)))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -194,7 +194,7 @@ struct RelaySettingsView: View {
                     Text(controller.directAddress.isEmpty
                          ? "If this Mac has a public IP or hostname that reaches its SSH port, enter it: the iPhone then connects directly and uses the relay only when that fails."
                          : "The iPhone connects to this address first and falls back to the relay. Paired iPhones' keys may sign in from any address, as direct SSH requires.")
-                        .font(.system(size: 11))
+                        .font(.system(size: ui(11)))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -211,7 +211,7 @@ struct RelaySettingsView: View {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(phone.name)
                                 Text("Paired \(phone.pairedAt.formatted(date: .abbreviated, time: .shortened))")
-                                    .font(.system(size: 11))
+                                    .font(.system(size: ui(11)))
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
@@ -227,7 +227,7 @@ struct RelaySettingsView: View {
                     HStack {
                         TextField("Relay", text: $editingURL)
                             .textFieldStyle(.roundedBorder)
-                            .font(.system(size: 11.5, design: .monospaced))
+                            .font(.system(size: ui(11.5), design: .monospaced))
                             .onSubmit(applyURL)
                         Button("Apply", action: applyURL)
                             .disabled(editingURL == controller.relayURL)
@@ -236,7 +236,7 @@ struct RelaySettingsView: View {
                     if controller.enabled {
                         LabeledContent("Mac ID") {
                             Text(controller.hostID)
-                                .font(.system(size: 11, design: .monospaced))
+                                .font(.system(size: ui(11), design: .monospaced))
                                 .textSelection(.enabled)
                         }
                     }
@@ -244,7 +244,7 @@ struct RelaySettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(minHeight: 420)
+        .frame(minHeight: ui(420))
         .onAppear {
             editingURL = controller.relayURL
             editingDirect = controller.directAddress
@@ -267,12 +267,12 @@ struct RelaySettingsView: View {
     }
 
     private var statusRow: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: ui(6)) {
             Circle()
                 .fill(statusColor)
-                .frame(width: 7, height: 7)
+                .frame(width: ui(7), height: ui(7))
             Text(statusText)
-                .font(.system(size: 12))
+                .font(.system(size: ui(12)))
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
         }
@@ -305,10 +305,10 @@ struct RelayPairingSheet: View {
     @State private var copied = false
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: ui(16)) {
             if let phone = controller.justPaired {
                 Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 56))
+                    .font(.system(size: ui(56)))
                     .foregroundStyle(.green)
                     .accessibilityHidden(true)
                 Text("Paired with \(phone.name)")
@@ -321,7 +321,7 @@ struct RelayPairingSheet: View {
                 Text("Scan with Herdrm on iPhone")
                     .font(.title3.weight(.semibold))
                 Text("In Herdrm on your iPhone, tap Add Device → Pair with Mac → Scan. The iPhone Camera app works too.")
-                    .font(.system(size: 12))
+                    .font(.system(size: ui(12)))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -329,9 +329,9 @@ struct RelayPairingSheet: View {
                     Image(nsImage: image)
                         .interpolation(.none)
                         .resizable()
-                        .frame(width: 230, height: 230)
-                        .padding(12)
-                        .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
+                        .frame(width: ui(230), height: ui(230))
+                        .padding(ui(12))
+                        .background(Color.white, in: RoundedRectangle(cornerRadius: ui(12)))
                         .accessibilityLabel(Text("Pairing code for \(pairing.link.hostName)"))
                 }
                 TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -339,7 +339,7 @@ struct RelayPairingSheet: View {
                     Text(left > 0
                          ? String(localized: "Expires in \(left / 60):\(String(format: "%02d", left % 60))")
                          : String(localized: "This code has expired."))
-                        .font(.system(size: 11).monospacedDigit())
+                        .font(.system(size: ui(11)).monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
                 HStack {
@@ -356,15 +356,15 @@ struct RelayPairingSheet: View {
                         .keyboardShortcut(.cancelAction)
                 }
                 Text("Anyone with this code can pair once, so only show it to your own phone.")
-                    .font(.system(size: 10.5))
+                    .font(.system(size: ui(10.5)))
                     .foregroundStyle(.tertiary)
             } else {
                 ProgressView()
                 Button("Cancel") { dismiss() }
             }
         }
-        .padding(24)
-        .frame(width: 360)
+        .padding(ui(24))
+        .frame(width: ui(360))
     }
 
     static func qrImage(_ text: String) -> NSImage? {

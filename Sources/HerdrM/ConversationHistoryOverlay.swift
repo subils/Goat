@@ -4,7 +4,9 @@ import SwiftUI
 /// The rail uses a reserved leading column; opening the drawer keeps the retained
 /// terminal's frame and surface identity stable.
 struct ConversationHistoryOverlay: View {
-    static let gutterWidth: CGFloat = 36
+    static var gutterWidth: CGFloat { ui(36) }
+    /// What the rail takes from the terminals: it also covers their leading inset.
+    static var reservedWidth: CGFloat { gutterWidth - TerminalInsets.horizontal }
     @ObservedObject var controller: ConversationHistoryController
     var onClose: (() -> Void)? = nil
     var onJump: ((String) -> Void)? = nil
@@ -31,10 +33,10 @@ private struct ConversationOverlayContent: View {
             ZStack(alignment: .topTrailing) {
                 JumpCover(active: controller.isJumping)
                 HStack(spacing: 0) {
-                    VStack(spacing: 6) {
-                        ConversationTimelineRail(controller: controller, previewWidth: min(320, max(0, geometry.size.width - 76)), onJump: onJump)
+                    VStack(spacing: ui(6)) {
+                        ConversationTimelineRail(controller: controller, previewWidth: min(ui(320), max(0, geometry.size.width - ui(76))), onJump: onJump)
                             .frame(height: railViewport.height)
-                        ProgressView().controlSize(.mini).frame(height: 18)
+                        ProgressView().controlSize(.mini).frame(height: ui(18))
                             .opacity(controller.isJumping ? 1 : 0)
                             .allowsHitTesting(false).accessibilityHidden(!controller.isJumping)
                         Button { onReturnToLive?() } label: { Image(systemName: "arrow.down.to.line") }
@@ -46,30 +48,30 @@ private struct ConversationOverlayContent: View {
                     }
                     .frame(width: ConversationHistoryOverlay.gutterWidth)
                     .padding(.top, railViewport.topInset)
-                    .padding(.bottom, 12)
+                    .padding(.bottom, ui(12))
                     .frame(maxHeight: .infinity, alignment: .top)
                     Spacer(minLength: 0)
                 }
                 if controller.isPresented {
                     ConversationHistoryDrawer(controller: controller)
-                        .frame(width: min(460, max(0, geometry.size.width - 24)), height: geometry.size.height)
-                        .shadow(color: .black.opacity(0.18), radius: 12, x: -3)
+                        .frame(width: min(ui(460), max(0, geometry.size.width - ui(24))), height: geometry.size.height)
+                        .shadow(color: .black.opacity(0.18), radius: ui(12), x: -3)
                 }
                 if let notice = controller.jumpNotice, !noticeDismissed {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: ui(6)) {
                         HStack {
-                            Text("Terminal jump unavailable").font(.system(size: 12, weight: .semibold))
+                            Text("Terminal jump unavailable").font(.system(size: ui(12), weight: .semibold))
                             Spacer()
                             Button { noticeDismissed = true } label: { Image(systemName: "xmark") }
                                 .buttonStyle(.plain).accessibilityLabel("Dismiss notice")
                         }
-                        Text(LocalizedStringKey(notice.message)).font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+                        Text(LocalizedStringKey(notice.message)).font(.system(size: ui(12))).foregroundStyle(Theme.textSecondary)
                     }
-                    .padding(10).frame(width: min(320, max(0, geometry.size.width - 76)), alignment: .leading)
-                    .background(Theme.historyPreviewBackground, in: RoundedRectangle(cornerRadius: 10))
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.sidebarBorder))
+                    .padding(ui(10)).frame(width: min(ui(320), max(0, geometry.size.width - ui(76))), alignment: .leading)
+                    .background(Theme.historyPreviewBackground, in: RoundedRectangle(cornerRadius: ui(10)))
+                    .overlay(RoundedRectangle(cornerRadius: ui(10)).stroke(Theme.sidebarBorder))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    .padding(.leading, 40).padding(.bottom, 40)
+                    .padding(.leading, ui(40)).padding(.bottom, ui(40))
                     .accessibilityIdentifier("history.jumpNotice")
                 }
             }
@@ -86,9 +88,9 @@ private struct JumpCover: View {
     var body: some View {
         ZStack {
             Theme.terminalBackground.opacity(0.94)
-            HStack(spacing: 8) {
+            HStack(spacing: ui(8)) {
                 ProgressView().controlSize(.small)
-                Text("Finding the prompt…").font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+                Text("Finding the prompt…").font(.system(size: ui(12))).foregroundStyle(Theme.textSecondary)
             }
         }
         .opacity(active ? 1 : 0)

@@ -149,7 +149,7 @@ struct ConversationRailPreview {
 
 struct ConversationTimelineRail: View {
     @ObservedObject var controller: ConversationHistoryController
-    var previewWidth: CGFloat = 320
+    var previewWidth: CGFloat = ui(320)
     var onJump: ((String) -> Void)? = nil
     @State private var previewIndex: Int?
     @State private var hoverAnchorIndex: Int?
@@ -220,41 +220,41 @@ struct ConversationTimelineRail: View {
                 if let index = previewIndex, controller.turns.indices.contains(index), previewWidth >= 100 {
                     let turn = controller.turns[index]
                     let preview = ConversationRailPreview(turn: turn, messages: controller.messages)
-                    VStack(alignment: .leading, spacing: 5) {
+                    VStack(alignment: .leading, spacing: ui(5)) {
                         if preview.title.isEmpty {
-                            Text("Turn \(turn.ordinal)").font(.system(size: 13, weight: .semibold))
+                            Text("Turn \(turn.ordinal)").font(.system(size: ui(13), weight: .semibold))
                         } else {
-                            Text(verbatim: preview.title).font(.system(size: 13, weight: .semibold)).lineLimit(2)
+                            Text(verbatim: preview.title).font(.system(size: ui(13), weight: .semibold)).lineLimit(2)
                         }
                         if !preview.body.isEmpty {
-                            Text(verbatim: preview.body).font(.system(size: 12)).foregroundStyle(Theme.textSecondary).lineLimit(3)
+                            Text(verbatim: preview.body).font(.system(size: ui(12))).foregroundStyle(Theme.textSecondary).lineLimit(3)
                         }
-                        HStack(spacing: 8) {
+                        HStack(spacing: ui(8)) {
                             Text("Turn \(turn.ordinal)")
                             if let timestamp = turn.timestamp { Text(verbatim: timestamp).lineLimit(1) }
                         }
-                        .font(.system(size: 10)).foregroundStyle(Theme.textTertiary)
+                        .font(.system(size: ui(10))).foregroundStyle(Theme.textTertiary)
                     }
                     .foregroundStyle(Theme.text)
-                    .padding(10)
+                    .padding(ui(10))
                     .frame(width: previewWidth, alignment: .leading)
-                    .background(Theme.historyPreviewBackground, in: RoundedRectangle(cornerRadius: 10))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.sidebarBorder))
-                    .shadow(color: .black.opacity(0.14), radius: 8, y: 3)
+                    .background(Theme.historyPreviewBackground, in: RoundedRectangle(cornerRadius: ui(10)))
+                    .overlay(RoundedRectangle(cornerRadius: ui(8)).stroke(Theme.sidebarBorder))
+                    .shadow(color: .black.opacity(0.14), radius: ui(8), y: 3)
                     .background(GeometryReader { card in Color.clear.preference(key: ConversationPreviewHeightKey.self, value: card.size.height) })
                     .onPreferenceChange(ConversationPreviewHeightKey.self) { previewHeight = $0 }
-                    .offset(x: 40, y: max(0, min(geometry.position(of: index) - 24, proxy.size.height - previewHeight)))
+                    .offset(x: ui(40), y: max(0, min(geometry.position(of: index) - ui(24), proxy.size.height - previewHeight)))
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 } else if isHovered, controller.turns.isEmpty, previewWidth >= 100 {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Conversation timeline").font(.system(size: 13, weight: .semibold))
-                        Text(unavailableText).font(.system(size: 12)).foregroundStyle(Theme.textSecondary).lineLimit(4)
+                    VStack(alignment: .leading, spacing: ui(6)) {
+                        Text("Conversation timeline").font(.system(size: ui(13), weight: .semibold))
+                        Text(unavailableText).font(.system(size: ui(12))).foregroundStyle(Theme.textSecondary).lineLimit(4)
                     }
-                    .padding(10).frame(width: previewWidth, alignment: .leading)
-                    .background(Theme.historyPreviewBackground, in: RoundedRectangle(cornerRadius: 10))
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.sidebarBorder))
-                    .offset(x: 40, y: max(0, proxy.size.height - 150))
+                    .padding(ui(10)).frame(width: previewWidth, alignment: .leading)
+                    .background(Theme.historyPreviewBackground, in: RoundedRectangle(cornerRadius: ui(10)))
+                    .overlay(RoundedRectangle(cornerRadius: ui(10)).stroke(Theme.sidebarBorder))
+                    .offset(x: ui(40), y: max(0, proxy.size.height - ui(150)))
                     .allowsHitTesting(false).accessibilityHidden(true)
                 }
             }

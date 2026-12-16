@@ -6,7 +6,7 @@ import SwiftUI
 /// as a template image so it tints like SF Symbols.
 struct BrandIcon: View {
     let resource: String
-    var size: CGFloat = 12
+    var size: CGFloat = ui(12)
     var fallbackSystemName: String = "terminal"
 
     var body: some View {
@@ -115,12 +115,12 @@ enum BrandIconLoader {
 /// Agent-kind icon + label, used in sidebar rows and the detail header.
 struct AgentKindBadge: View {
     let kind: String
-    var iconSize: CGFloat = 11
-    var fontSize: CGFloat = 11.5
+    var iconSize: CGFloat = ui(11)
+    var fontSize: CGFloat = ui(11.5)
     var color: Color = Theme.textTertiary
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: ui(4)) {
             if let resource = BrandIconLoader.agentIcon(for: kind) {
                 BrandIcon(resource: resource, size: iconSize)
                     .foregroundStyle(color)
@@ -143,15 +143,15 @@ struct DeviceChip: View {
 
     var body: some View {
         let tint = Theme.deviceTint(device)
-        HStack(spacing: 3) {
-            DeviceIcon(osID: device.osID, isLocal: device.isLocal, size: 8)
+        HStack(spacing: ui(3)) {
+            DeviceIcon(osID: device.osID, isLocal: device.isLocal, size: ui(8))
             Text(shortName)
-                .font(.system(size: 9, weight: .medium))
+                .font(.system(size: ui(9), weight: .medium))
         }
         .foregroundStyle(tint)
-        .padding(.horizontal, 4)
-        .frame(height: 15)
-        .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 4))
+        .padding(.horizontal, ui(4))
+        .frame(height: ui(15))
+        .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: ui(4)))
         .fixedSize()
         .help(device.name)
     }
@@ -161,7 +161,7 @@ struct DeviceChip: View {
 struct DeviceIcon: View {
     let osID: String?
     let isLocal: Bool
-    var size: CGFloat = 12
+    var size: CGFloat = ui(12)
 
     var body: some View {
         if let resource = BrandIconLoader.osIcon(for: osID) {

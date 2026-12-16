@@ -37,7 +37,7 @@ private struct PaneSwitcherPanel: View {
     @ObservedObject var model: AppModel
     let switcher: RecentSwitcher<PaneRef>
 
-    private static let rowHeight: CGFloat = 36
+    private static var rowHeight: CGFloat { ui(36) }
 
     private var entries: [AppModel.AttachedEntry] {
         switcher.items.compactMap { model.attachedEntry(for: $0) }
@@ -54,9 +54,9 @@ private struct PaneSwitcherPanel: View {
                                 .id(entry.ref)
                         }
                     }
-                    .padding(8)
+                    .padding(ui(8))
                 }
-                .frame(height: min(CGFloat(entries.count) * (Self.rowHeight + 1) + 15, 380))
+                .frame(height: min(CGFloat(entries.count) * (Self.rowHeight + 1) + ui(15), ui(380)))
                 .onChange(of: switcher.highlighted) { _, _ in
                     proxy.scrollTo(switcher.selection, anchor: nil)
                 }
@@ -65,23 +65,23 @@ private struct PaneSwitcherPanel: View {
 
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
-            HStack(spacing: 12) {
+            HStack(spacing: ui(12)) {
                 KeyHint(key: "⇥", label: "older")
                 KeyHint(key: "⇧⇥", label: "newer")
                 KeyHint(key: "⌃", label: "release to open")
                 Spacer()
                 KeyHint(key: "esc", label: "cancel")
             }
-            .padding(.horizontal, 14)
-            .frame(height: 28)
+            .padding(.horizontal, ui(14))
+            .frame(height: ui(28))
         }
-        .frame(width: 460)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .frame(width: ui(460))
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: ui(12)))
         .overlay(
-            RoundedRectangle(cornerRadius: 12)
+            RoundedRectangle(cornerRadius: ui(12))
                 .strokeBorder(Theme.hairline, lineWidth: 1)
         )
-        .shadow(color: .black.opacity(0.25), radius: 18, y: 8)
+        .shadow(color: .black.opacity(0.25), radius: ui(18), y: 8)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Recent agents and terminals")
         .accessibilityIdentifier("paneSwitcher")
@@ -93,10 +93,10 @@ private struct PaneSwitcherPanel: View {
         return Button { model.choosePaneSwitch(entry.ref) } label: {
             PaneRowLabel(model: model, entry: entry)
                 .opacity(connected ? 1 : 0.45)
-                .padding(.horizontal, 10)
+                .padding(.horizontal, ui(10))
                 .frame(height: Self.rowHeight)
                 .background(
-                    RoundedRectangle(cornerRadius: 7)
+                    RoundedRectangle(cornerRadius: ui(7))
                         .fill(isHighlighted ? AnyShapeStyle(Theme.itemWashSelected) : AnyShapeStyle(.clear))
                 )
                 .contentShape(Rectangle())
@@ -139,19 +139,19 @@ struct PaneRowLabel: View {
     let entry: AppModel.AttachedEntry
 
     var body: some View {
-        HStack(spacing: 9) {
+        HStack(spacing: ui(9)) {
             switch entry {
             case .agent(let entry):
-                ProgramMark(kind: entry.agent.agent).frame(width: 16)
+                ProgramMark(kind: entry.agent.agent).frame(width: ui(16))
                 Text(entry.title)
-                    .font(.system(size: 13))
+                    .font(.system(size: ui(13)))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
                 AgentStatusGlyph(status: entry.agent.status, unreadDone: model.isUnread(entry))
-                Spacer(minLength: 8)
+                Spacer(minLength: ui(8))
                 if entry.agent.status == .blocked {
                     Text("needs input")
-                        .font(.system(size: 11.5))
+                        .font(.system(size: ui(11.5)))
                         .foregroundStyle(Theme.warning)
                 }
                 RowTrailing(
@@ -161,14 +161,14 @@ struct PaneRowLabel: View {
                 )
             case .terminal(let entry):
                 Image(systemName: "terminal")
-                    .font(.system(size: 12))
+                    .font(.system(size: ui(12)))
                     .foregroundStyle(Theme.textSecondary)
-                    .frame(width: 16)
+                    .frame(width: ui(16))
                 Text(entry.title)
-                    .font(.system(size: 13))
+                    .font(.system(size: ui(13)))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
-                Spacer(minLength: 8)
+                Spacer(minLength: ui(8))
                 RowTrailing(
                     model: model,
                     text: String(localized: "Terminal · \(model.spaceName(deviceID: entry.device.id, workspaceID: entry.pane.workspaceID))"),
@@ -186,9 +186,9 @@ struct RowTrailing: View {
     let device: Device
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: ui(5)) {
             Text(text)
-                .font(.system(size: 11.5))
+                .font(.system(size: ui(11.5)))
                 .foregroundStyle(Theme.textTertiary)
                 .lineLimit(1)
             if model.showsDeviceBadges {
@@ -204,15 +204,15 @@ struct KeyHint: View {
     let label: LocalizedStringKey
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: ui(4)) {
             Text(key)
-                .font(.system(size: 10, weight: .medium))
+                .font(.system(size: ui(10), weight: .medium))
                 .foregroundStyle(Theme.textTertiary)
-                .padding(.horizontal, 4)
-                .frame(height: 16)
-                .background(Theme.itemWash, in: RoundedRectangle(cornerRadius: 4))
+                .padding(.horizontal, ui(4))
+                .frame(height: ui(16))
+                .background(Theme.itemWash, in: RoundedRectangle(cornerRadius: ui(4)))
             Text(label)
-                .font(.system(size: 10.5))
+                .font(.system(size: ui(10.5)))
                 .foregroundStyle(Theme.textGhost)
         }
     }

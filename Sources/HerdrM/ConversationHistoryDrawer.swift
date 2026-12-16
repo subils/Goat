@@ -21,19 +21,19 @@ struct ConversationHistoryDrawer: View {
             Divider()
             if let error = copyError {
                 HStack {
-                    Text(error).font(.system(size: 11)).foregroundStyle(Theme.danger)
+                    Text(error).font(.system(size: ui(11))).foregroundStyle(Theme.danger)
                     Spacer()
                     Button("Dismiss") { copyError = nil }.buttonStyle(.plain)
-                }.padding(10)
+                }.padding(ui(10))
             }
             if copyingMessageID != nil || readingMessageID != nil {
-                HStack(spacing: 8) {
+                HStack(spacing: ui(8)) {
                     ProgressView().controlSize(.small)
-                    Text("Loading complete message…").font(.system(size: 11))
+                    Text("Loading complete message…").font(.system(size: ui(11)))
                     Spacer()
                     Button("Cancel") { cancelCopy(); cancelRead() }.controlSize(.small)
                         .accessibilityIdentifier("history.cancelLoading")
-                }.padding(10)
+                }.padding(ui(10))
             }
             if showingTurns {
                 turnIndex
@@ -41,13 +41,13 @@ struct ConversationHistoryDrawer: View {
                 conversation
             }
             Divider()
-            HStack(spacing: 12) {
+            HStack(spacing: ui(12)) {
                 Button { controller.previousTurn() } label: { Label("Previous turn", systemImage: "arrow.up") }
                     .accessibilityIdentifier("history.previousTurn")
                 Button { controller.nextTurn() } label: { Label("Next turn", systemImage: "arrow.down") }
                     .accessibilityIdentifier("history.nextTurn")
                 Spacer(minLength: 0)
-            }.buttonStyle(.plain).font(.system(size: 11)).padding(10)
+            }.buttonStyle(.plain).font(.system(size: ui(11))).padding(ui(10))
         }
         .background(Theme.contentBackground)
         .foregroundStyle(Theme.text)
@@ -71,21 +71,21 @@ struct ConversationHistoryDrawer: View {
                     Spacer()
                     Button("Close") { fullMessage = nil }
                         .accessibilityIdentifier("history.fullMessage.close")
-                }.padding(14)
+                }.padding(ui(14))
                 Divider()
                 if copyingMessageID != nil {
                     HStack {
                         ProgressView().controlSize(.small)
-                        Text("Loading complete message…").font(.system(size: 11))
+                        Text("Loading complete message…").font(.system(size: ui(11)))
                         Spacer()
                         Button("Cancel") { cancelCopy() }
-                    }.padding(12)
+                    }.padding(ui(12))
                 }
                 ScrollView {
-                    ConversationMessageView(message: message) { copy(message.id) }.padding(14)
+                    ConversationMessageView(message: message) { copy(message.id) }.padding(ui(14))
                 }
             }
-            .frame(minWidth: 360, idealWidth: 560, maxWidth: 720, minHeight: 300, idealHeight: 560)
+            .frame(minWidth: ui(360), idealWidth: ui(560), maxWidth: ui(720), minHeight: ui(300), idealHeight: ui(560))
             .background(Theme.contentBackground)
             .onExitCommand { fullMessage = nil }
             .accessibilityElement(children: .contain)
@@ -96,8 +96,8 @@ struct ConversationHistoryDrawer: View {
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
-            Text("Conversation history").font(.system(size: 13, weight: .semibold))
+        HStack(spacing: ui(8)) {
+            Text("Conversation history").font(.system(size: ui(13), weight: .semibold))
             Spacer(minLength: 0)
             Button { showingTurns.toggle() } label: { Image(systemName: showingTurns ? "text.bubble" : "list.number") }
                 .help(showingTurns ? String(localized: "Conversation") : String(localized: "All turns"))
@@ -109,12 +109,12 @@ struct ConversationHistoryDrawer: View {
             Button { controller.close() } label: { Image(systemName: "xmark") }
                 .help("Close history").accessibilityLabel("Close history")
                 .accessibilityIdentifier("history.close")
-        }.buttonStyle(.plain).padding(12)
+        }.buttonStyle(.plain).padding(ui(12))
     }
 
     private var searchBar: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: ui(6)) {
+            HStack(spacing: ui(6)) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.textTertiary)
                 TextField("Search saved conversation…", text: $controller.searchQuery)
                     .textFieldStyle(.plain).focused($searchFocused)
@@ -137,32 +137,32 @@ struct ConversationHistoryDrawer: View {
                         .accessibilityLabel("Next match")
                 }.buttonStyle(.plain).disabled(controller.matchedMessageIDs.isEmpty)
             }
-        }.font(.system(size: 11)).padding(.horizontal, 12).padding(.bottom, 10)
+        }.font(.system(size: ui(11))).padding(.horizontal, ui(12)).padding(.bottom, ui(10))
     }
 
     private var turnIndex: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 2) {
+            LazyVStack(alignment: .leading, spacing: ui(2)) {
                 if controller.turns.isEmpty {
-                    Text("No saved user turns").foregroundStyle(Theme.textTertiary).padding(12)
+                    Text("No saved user turns").foregroundStyle(Theme.textTertiary).padding(ui(12))
                 }
                 ForEach(controller.turns, id: \.id) { turn in
                     Button {
                         showingTurns = false
                         controller.open(turnID: turn.id)
                     } label: {
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: ui(4)) {
                             HStack {
-                                Text("Turn \(turn.ordinal)").font(.system(size: 11, weight: .medium))
-                                if let timestamp = turn.timestamp { Text(timestamp).font(.system(size: 10)).foregroundStyle(Theme.textTertiary) }
+                                Text("Turn \(turn.ordinal)").font(.system(size: ui(11), weight: .medium))
+                                if let timestamp = turn.timestamp { Text(timestamp).font(.system(size: ui(10))).foregroundStyle(Theme.textTertiary) }
                             }
-                            Text(verbatim: turn.preview).font(.system(size: 12)).lineLimit(3)
-                        }.frame(maxWidth: .infinity, alignment: .leading).padding(10)
-                            .background(controller.selectedMessageID == turn.messageID ? Theme.accentWash : .clear, in: RoundedRectangle(cornerRadius: 6))
+                            Text(verbatim: turn.preview).font(.system(size: ui(12))).lineLimit(3)
+                        }.frame(maxWidth: .infinity, alignment: .leading).padding(ui(10))
+                            .background(controller.selectedMessageID == turn.messageID ? Theme.accentWash : .clear, in: RoundedRectangle(cornerRadius: ui(6)))
                             .contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityIdentifier("history.turn.\(turn.id)")
                 }
-            }.padding(8)
+            }.padding(ui(8))
         }
     }
 
@@ -182,8 +182,8 @@ struct ConversationHistoryDrawer: View {
                     lastScrolledID = nil
                     controller.showLatest()
                 } label: { Label("New messages", systemImage: "arrow.down.circle.fill") }
-                    .buttonStyle(.plain).font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Theme.accent).padding(10)
+                    .buttonStyle(.plain).font(.system(size: ui(12), weight: .medium))
+                    .foregroundStyle(Theme.accent).padding(ui(10))
                     .accessibilityIdentifier("history.newMessages")
             }
             if controller.messages.isEmpty {
@@ -191,7 +191,7 @@ struct ConversationHistoryDrawer: View {
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
-                        LazyVStack(spacing: 12) {
+                        LazyVStack(spacing: ui(12)) {
                             if controller.canLoadOlder {
                                 Button { controller.loadOlder() } label: {
                                     HStack {
@@ -203,7 +203,7 @@ struct ConversationHistoryDrawer: View {
                             ForEach(controller.messages, id: \.id) { message in
                                 ConversationMessageView(message: message, readFullAction: { readComplete(message.id) }) { copy(message.id) }
                                     .disabled(controller.copyInProgress)
-                                    .overlay(RoundedRectangle(cornerRadius: 9).stroke(controller.selectedMessageID == message.id ? Theme.accent : .clear, lineWidth: 1))
+                                    .overlay(RoundedRectangle(cornerRadius: ui(9)).stroke(controller.selectedMessageID == message.id ? Theme.accent : .clear, lineWidth: 1))
                                     .id(message.id)
                             }
                             if controller.canLoadNewer {
@@ -214,7 +214,7 @@ struct ConversationHistoryDrawer: View {
                                     }
                                 }.disabled(controller.isLoadingNewer).accessibilityIdentifier("history.newer")
                             }
-                        }.padding(12)
+                        }.padding(ui(12))
                     }
                     .background(ConversationScrollObserver {
                         // User scrolling opts out of automatic latest-message selection.
@@ -239,9 +239,9 @@ struct ConversationHistoryDrawer: View {
     @ViewBuilder private var emptyState: some View {
         switch controller.state {
         case .idle, .loading:
-            VStack(spacing: 10) {
+            VStack(spacing: ui(10)) {
                 ProgressView().controlSize(.small)
-                Text("Loading saved conversation…").font(.system(size: 12)).foregroundStyle(Theme.textTertiary)
+                Text("Loading saved conversation…").font(.system(size: ui(12))).foregroundStyle(Theme.textTertiary)
             }
         case .ready:
             stateNotice(String(localized: "No saved messages yet"), symbol: "text.bubble")
@@ -256,8 +256,8 @@ struct ConversationHistoryDrawer: View {
     }
 
     private func stateNotice(_ text: String, symbol: String) -> some View {
-        Label(ConversationHistoryNotice.text(for: text), systemImage: symbol).font(.system(size: 12)).foregroundStyle(Theme.textTertiary)
-            .fixedSize(horizontal: false, vertical: true).padding(16)
+        Label(ConversationHistoryNotice.text(for: text), systemImage: symbol).font(.system(size: ui(12))).foregroundStyle(Theme.textTertiary)
+            .fixedSize(horizontal: false, vertical: true).padding(ui(16))
     }
 
     private func scrollSelection(_ proxy: ScrollViewProxy) {

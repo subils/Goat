@@ -15,8 +15,8 @@ struct GrazrAccountsClock: View {
 
     @State private var pointer: CGPoint?
 
-    private let ringRadius: CGFloat = 112
-    private let ringWidth: CGFloat = 16
+    private var ringRadius: CGFloat { ui(112) }
+    private var ringWidth: CGFloat { ui(16) }
     private var side: CGFloat { (ringRadius + 48) * 2 }
     private var horizon: TimeInterval { span == .week ? 7 * 86_400 : 86_400 }
     private var projection: GrazrTimeline { report.timeline(now: now, horizon: horizon) }
@@ -24,7 +24,7 @@ struct GrazrAccountsClock: View {
 
     var body: some View {
         let timeline = projection
-        VStack(spacing: 14) {
+        VStack(spacing: ui(14)) {
             ZStack {
                 face
                 ForEach(Array(timeline.stretches.enumerated()), id: \.offset) { _, stretch in
@@ -37,7 +37,7 @@ struct GrazrAccountsClock: View {
                 RadialTick(at: turn(now), from: ringRadius - ringWidth / 2 - 8, to: ringRadius + ringWidth / 2 + 8)
                     .stroke(Theme.text, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 centre(timeline)
-                    .frame(width: (ringRadius - ringWidth / 2 - 10) * 1.45)
+                    .frame(width: (ringRadius - ringWidth / 2 - ui(10)) * 1.45)
             }
             .frame(width: side, height: side)
             .contentShape(Rectangle())
@@ -56,7 +56,7 @@ struct GrazrAccountsClock: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(summary(timeline))
             Text("Projected at the current pace")
-                .font(.system(size: 10.5))
+                .font(.system(size: ui(10.5)))
                 .foregroundStyle(Theme.textTertiary)
             GrazrAccountsLegend(report: report, window: span, now: now, agentNames: agentNames) { color(for: $0) }
         }
@@ -110,9 +110,9 @@ struct GrazrAccountsClock: View {
             }
             ForEach(labels, id: \.0) { label, fraction in
                 Text(label)
-                    .font(.system(size: 10, weight: .medium).monospacedDigit())
+                    .font(.system(size: ui(10), weight: .medium).monospacedDigit())
                     .foregroundStyle(Theme.textTertiary)
-                    .offset(ringOffset(at: fraction, radius: ringRadius + ringWidth / 2 + 30))
+                    .offset(ringOffset(at: fraction, radius: ringRadius + ringWidth / 2 + ui(30)))
             }
         }
     }
@@ -138,11 +138,11 @@ struct GrazrAccountsClock: View {
         case .refill(let at, let account, _):
             let number = order.firstIndex { $0.id == account.id }.map { $0 + 1 }
             Text(number.map(String.init) ?? "·")
-                .font(.system(size: 8, weight: .bold).monospacedDigit())
+                .font(.system(size: ui(8), weight: .bold).monospacedDigit())
                 .foregroundStyle(Color.white)
-                .frame(width: 13, height: 13)
+                .frame(width: ui(13), height: ui(13))
                 .background(Circle().fill(color(for: account) ?? Theme.textGhost))
-                .offset(ringOffset(at: turn(at), radius: ringRadius + ringWidth / 2 + 12))
+                .offset(ringOffset(at: turn(at), radius: ringRadius + ringWidth / 2 + ui(12)))
         }
     }
 
@@ -152,13 +152,13 @@ struct GrazrAccountsClock: View {
         let first = timeline.stretches.first
         let following = timeline.stretches.dropFirst().first
         let end = now.addingTimeInterval(horizon)
-        return VStack(spacing: 3) {
+        return VStack(spacing: ui(3)) {
             Text(now.formatted(date: .omitted, time: .shortened))
-                .font(.system(size: 22, weight: .semibold).monospacedDigit())
+                .font(.system(size: ui(22), weight: .semibold).monospacedDigit())
                 .foregroundStyle(Theme.text)
             if span == .week {
                 Text(now.formatted(.dateTime.weekday(.wide)))
-                    .font(.system(size: 11))
+                    .font(.system(size: ui(11)))
                     .foregroundStyle(Theme.textTertiary)
             }
             Group {
@@ -182,7 +182,7 @@ struct GrazrAccountsClock: View {
                         .foregroundStyle(Theme.textTertiary)
                 }
             }
-            .font(.system(size: 11))
+            .font(.system(size: ui(11)))
             .lineLimit(1)
             .truncationMode(.middle)
         }

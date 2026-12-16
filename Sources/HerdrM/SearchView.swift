@@ -82,13 +82,13 @@ struct SearchSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
+            HStack(spacing: ui(8)) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 13))
+                    .font(.system(size: ui(13)))
                     .foregroundStyle(Theme.textTertiary)
                 TextField("Search agents, terminals, and spaces…", text: $query)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 14))
+                    .font(.system(size: ui(14)))
                     .focused($fieldFocused)
                     .onSubmit { chooseHighlighted() }
                     .onKeyPress(.downArrow) {
@@ -104,17 +104,17 @@ struct SearchSheet: View {
                         return .handled
                     }
             }
-            .padding(.horizontal, 14)
-            .frame(height: 44)
+            .padding(.horizontal, ui(14))
+            .frame(height: ui(44))
 
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
             if results.isEmpty {
                 Text("No matches")
-                    .font(.system(size: 12.5))
+                    .font(.system(size: ui(12.5)))
                     .foregroundStyle(Theme.textTertiary)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 24)
+                    .padding(.vertical, ui(24))
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -125,9 +125,9 @@ struct SearchSheet: View {
                                     .onHover { if $0 { highlighted = index } }
                             }
                         }
-                        .padding(8)
+                        .padding(ui(8))
                     }
-                    .frame(maxHeight: 320)
+                    .frame(maxHeight: ui(320))
                     // anchor: nil moves the minimum to reveal the row — a no-op when it
                     // is already visible, so hovering never yanks the scroll position.
                     .onChange(of: highlighted) { _, index in
@@ -144,23 +144,23 @@ struct SearchSheet: View {
 
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
-            HStack(spacing: 12) {
+            HStack(spacing: ui(12)) {
                 KeyHint(key: "↑↓", label: "navigate")
                 KeyHint(key: "↩", label: "open")
                 Spacer()
                 KeyHint(key: "esc", label: "cancel")
             }
-            .padding(.horizontal, 14)
-            .frame(height: 28)
+            .padding(.horizontal, ui(14))
+            .frame(height: ui(28))
         }
-        .frame(width: 440)
+        .frame(width: ui(440))
         .onAppear { fieldFocused = true }
         .onChange(of: query) { _, _ in highlighted = 0 }
     }
 
     @ViewBuilder
     private func row(_ result: Result, isHighlighted: Bool) -> some View {
-        HStack(spacing: 9) {
+        HStack(spacing: ui(9)) {
             switch result {
             case .agent(let entry):
                 PaneRowLabel(model: model, entry: .agent(entry))
@@ -168,14 +168,14 @@ struct SearchSheet: View {
                 PaneRowLabel(model: model, entry: .terminal(entry))
             case .space(let entry):
                 Image(systemName: "folder")
-                    .font(.system(size: 12))
+                    .font(.system(size: ui(12)))
                     .foregroundStyle(Theme.textSecondary)
-                    .frame(width: 16)
+                    .frame(width: ui(16))
                 Text(entry.workspace.label)
-                    .font(.system(size: 13))
+                    .font(.system(size: ui(13)))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
-                Spacer(minLength: 8)
+                Spacer(minLength: ui(8))
                 RowTrailing(
                     model: model,
                     text: String(localized: "Space · \(model.agentCount(in: entry)) agents"),
@@ -183,10 +183,10 @@ struct SearchSheet: View {
                 )
             }
         }
-        .padding(.horizontal, 10)
-        .frame(height: 36)
+        .padding(.horizontal, ui(10))
+        .frame(height: ui(36))
         .background(
-            RoundedRectangle(cornerRadius: 7)
+            RoundedRectangle(cornerRadius: ui(7))
                 .fill(isHighlighted ? AnyShapeStyle(Theme.itemWashSelected) : AnyShapeStyle(.clear))
         )
         .contentShape(Rectangle())

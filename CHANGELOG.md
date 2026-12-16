@@ -9,6 +9,8 @@ the Sparkle update description — a release without a section here fails CI.
 
 ### Added
 
+- **Interface size** (local fork only). Sidebar, tabs, headers, sheets and terminals grow together, 80–180 %: ⌘+, ⌘−, ⌘0, or Settings → Appearance. The default is Herdr's proportions at the size they were used at, 130 %.
+
 - **A header over each terminal** (local fork only): the program's icon and name, the folder it is in, following `cd`, and a loader while the agent works. Tabs keep their icon and show the status after the title.
 
 - **JetBrains Mono, bundled and the default** (local fork only), in Medium as Herdr uses it. *Weight* now works with any font and offers only the weights that font has.
@@ -22,6 +24,10 @@ the Sparkle update description — a release without a section here fails CI.
 ### Fixed
 
 - **No Keychain question at launch** (local fork only). The relay's keys are read when iPhone access is turned on, and the tailcat key when a tailcat device or *Show Key* needs it, not at every start.
+
+### Changed
+
+- **The title bar is one line.** The traffic lights, the sidebar button and the tabs sit level at every size.
 
 ### Removed
 
