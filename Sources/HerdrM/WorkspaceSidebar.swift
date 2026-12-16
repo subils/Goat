@@ -261,7 +261,13 @@ private struct AgentGroupList: View {
                                 groupHeader(group, count: members.count)
                                 if group != .idle || !idleCollapsed {
                                     ForEach(members) { entry in
-                                        GroupedAgentRow(entry: entry, group: group, now: context.date, model: model)
+                                        GroupedAgentRow(entry: entry, now: context.date, model: model)
+                                        let subagents = model.subagents(of: entry)
+                                        ForEach(subagents) { subagent in
+                                            SubagentRow(subagent: subagent, isLast: subagent == subagents.last) {
+                                                model.selectAgent(entry.ref, revealInSidebar: false)
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -273,6 +279,7 @@ private struct AgentGroupList: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
+        .onChange(of: model.localClaudeSessions, initial: true) { _, sessions in model.watchSubagents(sessions) }
     }
 
     @ViewBuilder
@@ -306,12 +313,13 @@ private struct AgentGroupList: View {
 
 private struct GroupedAgentRow: View {
     let entry: AppModel.AgentEntry
-    let group: AgentGroup
     let now: Date
     @ObservedObject var model: AppModel
     @State private var hovered = false
 
     var body: some View {
+        // Its own state: an idle agent whose subagents work is listed under Working.
+        let group = AgentGroup(status: entry.agent.status, unread: model.isUnread(entry))
         let selected = !model.isDetailCovered && model.selectedShellID == nil && model.selectedPane == entry.ref
         let space = model.spaceName(deviceID: entry.device.id, workspaceID: entry.agent.workspaceID)
         Button { model.selectAgent(entry.ref, revealInSidebar: false) } label: {
@@ -328,7 +336,7 @@ private struct GroupedAgentRow: View {
                         .font(.system(size: 11).monospacedDigit())
                         .foregroundStyle(Theme.textTertiary)
                 }
-                mark.frame(width: 12, height: 12)
+                mark(group).frame(width: 12, height: 12)
             }
             .padding(.horizontal, 8)
             .frame(height: 30)
@@ -356,7 +364,7 @@ private struct GroupedAgentRow: View {
     }
 
     @ViewBuilder
-    private var mark: some View {
+    private func mark(_ group: AgentGroup) -> some View {
         switch group {
         case .working:
             WorkingSpinner(color: group.color).frame(width: 12, height: 12)
@@ -397,7 +405,11 @@ extension AppModel {
     }
 
     var agentsByGroup: [AgentGroup: [AgentEntry]] {
-        Dictionary(grouping: allAgents) { AgentGroup(status: $0.agent.status, unread: isUnread($0)) }
+        Dictionary(grouping: allAgents) { entry in
+            let group = AgentGroup(status: entry.agent.status, unread: isUnread(entry))
+            // As Herdr does with helpers: an agent waiting on its subagents isn't idle.
+            return group == .idle && !subagents(of: entry).isEmpty ? .working : group
+        }
     }
 
     /// The next or previous agent down the sidebar's list, whatever space it is in. As in

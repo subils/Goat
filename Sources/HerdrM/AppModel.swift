@@ -377,6 +377,9 @@ final class AppModel: ObservableObject {
     /// The install's tailcat client public key ("nodekey:…") for hosts' allow
     /// lists. Loaded on demand, so users without tailcat devices never create one.
     @Published var tailcatClientPublicKey: String?
+    /// Local addition: working Claude Code subagents by session id (Subagents.swift).
+    @Published var subagents: [String: [ClaudeSubagent]] = [:]
+    let subagentWatcher = SubagentWatcher()
     /// Transient action failures: shown as an alert, never by tearing down sessions.
     @Published var actionError: String?
 

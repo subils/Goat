@@ -40,6 +40,11 @@ distribution: the licence is PolyForm Noncommercial.
   them (`PaneVeil`). It replaces upstream's whole-pane opacity.
 - No Keychain secret is read at launch or on opening Settings: an ad-hoc build is a new
   app to macOS each time, so every read asks. Keep new reads behind what needs them.
+- `Sources/HerdrM/Subagents.swift` lists a local Claude Code agent's working subagents
+  under it. `ClaudeSubagentReader` (HerdrKit) says which work: not `finished`, not ended
+  by "[Request interrupted by user", and written to since the session's process started.
+  FSEvents on `~/.claude/projects` triggers it. Read-only, metadata only; subagents of
+  workflows (`subagents/workflows/`) carry no end mark, so they are left out.
 - ⌘T opens a persistent terminal in the current space, with no dialog.
 - Removed at the root, interface and code: Machine Stats (the CPU / RAM / disk line, its
   panel and sampler) and the Project panel (the cube, its probes, classifier and store).
