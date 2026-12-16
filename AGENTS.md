@@ -8,6 +8,27 @@ embedded terminal running `herdr agent attach` — no chat composer.
 Design canvas (waku-style sidebar, light/dark): `design/` — published as the
 "Herdr for Mac" artifact. `design/canvas.json` notes carry the design tokens and specs.
 
+## Local fork (this Mac only)
+
+Personal copy of v0.7.4 (tag `v0.7.4` is the untouched upstream source). Not for
+distribution: the licence is PolyForm Noncommercial.
+
+- `Sources/HerdrM/TabStrip.swift`: Chrome-style tabs of the current space in the title
+  bar (click, close, middle-click, rename by double click, drag to reorder), plus the
+  standalone shells. ⌘1–⌘9, ⇧⌘[ and ⇧⌘] switch tabs; ⌘W closes the tab, with the app's
+  own confirmation.
+- `Sources/HerdrM/WorkspaceSidebar.swift`: search, spaces with a colour, agents of every
+  space grouped as Needs input / Done / Working / Idle with the time in that state. Times
+  are only known from when the app opened. Upstream's lists are still there:
+  `defaults write sb.moe.herdrm sidebar.classicLists -bool true`.
+- ⌘T opens a persistent terminal in the current space, with no dialog.
+- Small hooks for these in `AppModel`, `ContentView`, `SidebarView` and `HerdrMApp`
+  (`git diff v0.7.4`). Upstream's UI tests for the old sidebar lists were not updated.
+- Build with `scripts/local-build.sh` from a normal terminal (XcodeGen lives in
+  `build-tools/`, ignored by git), then replace `/Applications/herdrm.app`. The build
+  number is 99999 so Sparkle does not replace it with the published app; to update, merge
+  the new upstream source and rebuild.
+
 ## Layout
 
 - `Packages/HerdrKit` — SPM library (macOS + iOS): NDJSON-over-Unix-socket RPC

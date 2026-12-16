@@ -127,9 +127,9 @@ extension SidebarView {
 
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
+            // Half each, as in Herdr: agents stay in the same place however many spaces there are.
             AgentGroupList(model: model)
                 .frame(maxHeight: .infinity)
-                .layoutPriority(1)
         }
     }
 }
@@ -328,7 +328,7 @@ private struct GroupedAgentRow: View {
                 if let since = model.statusSince[entry.ref] {
                     Text(verbatim: Self.elapsed(from: since, to: now))
                         .font(.system(size: 11).monospacedDigit())
-                        .foregroundStyle(Theme.textGhost)
+                        .foregroundStyle(Theme.textTertiary)
                 }
                 mark.frame(width: 12, height: 12)
             }

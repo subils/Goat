@@ -473,10 +473,15 @@ struct DetailView: View {
                 TitlebarIconButton(systemName: "sidebar.left", help: "Show Sidebar (⌘B)") {
                     sidebarCollapsed = false
                 }
+                .offset(y: -3) // level with the traffic lights
             }
             TabStrip(model: model)
-            filesToggle
-            projectToggle
+            // On the tabs' centre line, which sits below the strip's own.
+            HStack(spacing: 4) {
+                filesToggle
+                projectToggle
+            }
+            .padding(.top, TabStripMetrics.height - TabStripMetrics.tabHeight)
         }
         .padding(.leading, sidebarCollapsed ? 10 : 0)
         .padding(.trailing, 10)

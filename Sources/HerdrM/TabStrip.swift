@@ -95,7 +95,7 @@ struct TabStrip: View {
                     .foregroundStyle(selected ? Theme.text : Theme.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
-                Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.leading, 11)
             .padding(.trailing, selected || hovered ? 27 : 10)

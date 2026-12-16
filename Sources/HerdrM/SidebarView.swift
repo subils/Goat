@@ -74,7 +74,12 @@ struct SidebarView: View {
 
             Spacer().frame(height: 8)
 
-            if classicLists { classicSections } else { workspaceSections }
+            if classicLists {
+                classicSections
+            } else {
+                workspaceSections
+                Rectangle().fill(Theme.hairline).frame(height: 1)
+            }
 
             Spacer(minLength: 0)
             if showsUsageStats, let device = model.statsDevice {
