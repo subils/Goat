@@ -2,7 +2,6 @@ import AppKit
 import Darwin
 import GhosttyTheme
 import HerdrKit
-import Sparkle
 import SwiftUI
 import UserNotifications
 
@@ -33,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { RelayHostController.shared.startIfEnabled() }
         }
 
-        // `pkill herdrm` (and launchd) send SIGTERM, whose default action ends the
+        // `pkill Goat` (and launchd) send SIGTERM, whose default action ends the
         // process on the spot: this delegate never hears of it and every ssh child
         // survives. Route it through the normal quit; a second SIGTERM still ends a
         // quit that hangs.
@@ -127,7 +126,10 @@ extension FocusedValues {
 struct HerdrMApp: App {
     /// First, before the delegate (and its AppModel) reads any setting:
     /// stored properties initialize in declaration order.
-    private let legacyDefaults: Void = LegacyDefaults.migrate()
+    private let legacyDefaults: Void = {
+        LegacyDefaults.migrateToGoat()
+        LegacyDefaults.migrate()
+    }()
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @AppStorage("app.theme") private var themePreference = "system"
     /// Read here as well as in DetailView and Settings: an @AppStorage on the App
@@ -143,8 +145,6 @@ struct HerdrMApp: App {
     @FocusedValue(\.claudeHistorySelected) private var claudeHistorySelected
     private var tabLayoutActive: Bool { focusedTabLayoutActive == true }
 
-    private let updaterController: SPUStandardUpdaterController
-
     init() {
         if ProcessInfo.processInfo.environment[SSHCredentialStore.askPassModeEnvironmentKey] == "1" {
             Self.runSSHAskPass()
@@ -153,11 +153,6 @@ struct HerdrMApp: App {
         // Not in the test host, whose ad-hoc build the Keychain would ask about.
         if !LaunchEnvironment.isTestHost { SSHCredentialStore.purgeAuthorizations() }
         TerminalDefaults.registerBundledFonts()
-        updaterController = SPUStandardUpdaterController(
-            startingUpdater: true,
-            updaterDelegate: nil,
-            userDriverDelegate: nil
-        )
     }
 
     var body: some Scene {
@@ -220,10 +215,9 @@ struct HerdrMApp: App {
                 Toggle("Group Sidebar by Space", isOn: $groupSidebarBySpace)
             }
 
-            CommandGroup(after: .appInfo) {
-                Button("Check for Updates…") {
-                    updaterController.checkForUpdates(nil)
-                }
+            // No updater: upstream's would install HerdrM over this app.
+            CommandGroup(replacing: .appInfo) {
+                Button("About Goat") { AboutGoat.show() }
             }
 
             CommandMenu("Tabs") {
@@ -536,7 +530,7 @@ struct AgentsSettingsView: View {
             } header: {
                 Text("Binaries on This Mac")
             } footer: {
-                Text("Finder-launched apps don’t inherit your terminal PATH. Herdrm captures it once from a login + interactive shell, then looks up these names. A path here is an escape hatch when detection picks the wrong binary.")
+                Text("Finder-launched apps don’t inherit your terminal PATH. Goat captures it once from a login + interactive shell, then looks up these names. A path here is an escape hatch when detection picks the wrong binary.")
                     .font(.system(size: ui(11)))
                     .foregroundStyle(.secondary)
             }
@@ -622,7 +616,7 @@ struct TerminalSettingsView: View {
                 LabeledContent("Theme") {
                     HStack(spacing: ui(8)) {
                         TerminalThemeSwatch(theme: selectedTheme)
-                        Text(verbatim: selectedTheme?.name ?? String(localized: "HerdrM Default"))
+                        Text(verbatim: selectedTheme?.name ?? String(localized: "Goat Default"))
                             .lineLimit(1)
                         Spacer(minLength: 0)
                         Button(String(localized: "Choose…")) { showingThemes = true }
@@ -744,7 +738,7 @@ struct TerminalSettingsView: View {
                         importMessage = nil
                     }
                     Button("Import from Ghostty…") { importFromGhostty() }
-                        .help("Reads font-family, font-size and theme from ~/.config/ghostty/config. A one-time copy — Herdrm's settings stay in charge afterward.")
+                        .help("Reads font-family, font-size and theme from ~/.config/ghostty/config. A one-time copy — Goat's settings stay in charge afterward.")
                 }
 
                 if let importMessage {
@@ -918,7 +912,7 @@ struct AppearanceSettingsView: View {
                         Button("Relaunch") {
                             AppLanguage.relaunch()
                         }
-                        .help("Quit and reopen Herdrm so the new language takes effect.")
+                        .help("Quit and reopen Goat so the new language takes effect.")
                     }
                 }
             }
@@ -1041,11 +1035,23 @@ struct TailcatSettingsView: View {
 struct AboutSettingsView: View {
     var body: some View {
         Form {
-            Text("Herdrm — a native macOS console for herdr.")
-                .font(.system(size: ui(12.5)))
-            Text("Devices are managed from the switcher in the sidebar footer.")
+            HStack(spacing: ui(12)) {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable().interpolation(.high)
+                    .frame(width: ui(64), height: ui(64))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: ui(2)) {
+                    Text(verbatim: "Goat").font(.system(size: ui(20), weight: .semibold))
+                    Text("Version \(AboutGoat.version)")
+                        .font(.system(size: ui(11.5)))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Text(AboutGoat.credits)
                 .font(.system(size: ui(11.5)))
                 .foregroundStyle(.secondary)
+                .tint(Theme.accent)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(ui(20))
     }

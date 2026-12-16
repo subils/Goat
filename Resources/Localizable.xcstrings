@@ -1,6 +1,150 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "A modified version of HerdrM 0.7.4, by missuo, with a design inspired by Herdr. Free for noncommercial use under the PolyForm Noncommercial License 1.0.0.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A modified version of HerdrM 0.7.4, by missuo, with a design inspired by Herdr. Free for noncommercial use under the PolyForm Noncommercial License 1.0.0."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "基于 missuo 的 HerdrM 0.7.4 修改，设计受 Herdr 启发。依据 PolyForm Noncommercial License 1.0.0，可免费用于非商业用途。"
+          }
+        }
+      }
+    },
+    "Sidebar, tabs, sheets and terminals together. ⌘+, ⌘− and ⌘0 change it too.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidebar, tabs, sheets and terminals together. ⌘+, ⌘− and ⌘0 change it too."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "边栏、标签页、面板和终端一起缩放。也可用 ⌘+、⌘− 和 ⌘0。"
+          }
+        }
+      }
+    },
+    "Zoom Out": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom Out"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缩小"
+          }
+        }
+      }
+    },
+    "Zoom In": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom In"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放大"
+          }
+        }
+      }
+    },
+    "Default Size": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default Size"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认大小"
+          }
+        }
+      }
+    },
+    "Default": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认"
+          }
+        }
+      }
+    },
+    "Interface size": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interface size"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "界面大小"
+          }
+        }
+      }
+    },
+    "Version %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "版本 %@"
+          }
+        }
+      }
+    },
+    "About Goat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About Goat"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关于 Goat"
+          }
+        }
+      }
+    },
     "Show Key": {
       "localizations": {
         "en": {
@@ -705,18 +849,18 @@
         }
       }
     },
-    "The Mac isn't connected to the relay. Open Herdrm on the Mac and make sure iPhone access is on." : {
+    "The Mac isn't connected to the relay. Open Goat on the Mac and make sure iPhone access is on." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac isn't connected to the relay. Open Herdrm on the Mac and make sure iPhone access is on."
+            "value" : "The Mac isn't connected to the relay. Open Goat on the Mac and make sure iPhone access is on."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这台 Mac 没有连到中继。请在 Mac 上打开 Herdrm，并确认已允许 iPhone 连接。"
+            "value" : "这台 Mac 没有连到中继。请在 Mac 上打开 Goat，并确认已允许 iPhone 连接。"
           }
         }
       }
@@ -769,18 +913,18 @@
         }
       }
     },
-    "Another copy of Herdrm on this Mac took over the relay connection." : {
+    "Another copy of Goat on this Mac took over the relay connection." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Another copy of Herdrm on this Mac took over the relay connection."
+            "value" : "Another copy of Goat on this Mac took over the relay connection."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这台 Mac 上的另一个 Herdrm 接管了中继连接。"
+            "value" : "这台 Mac 上的另一个 Goat 接管了中继连接。"
           }
         }
       }
@@ -1905,22 +2049,6 @@
         }
       }
     },
-    "Check for Updates…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check for Updates…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "检查更新…"
-          }
-        }
-      }
-    },
     "Terminal": {
       "localizations": {
         "en": {
@@ -2209,18 +2337,18 @@
         }
       }
     },
-    "Finder-launched apps don’t inherit your terminal PATH. Herdrm captures it once from a login + interactive shell, then looks up these names. A path here is an escape hatch when detection picks the wrong binary.": {
+    "Finder-launched apps don’t inherit your terminal PATH. Goat captures it once from a login + interactive shell, then looks up these names. A path here is an escape hatch when detection picks the wrong binary.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finder-launched apps don’t inherit your terminal PATH. Herdrm captures it once from a login + interactive shell, then looks up these names. A path here is an escape hatch when detection picks the wrong binary."
+            "value": "Finder-launched apps don’t inherit your terminal PATH. Goat captures it once from a login + interactive shell, then looks up these names. A path here is an escape hatch when detection picks the wrong binary."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "通过 Finder 启动的应用不会继承终端 PATH。Herdrm 会从登录 + 交互式 shell 捕获一次，再按这些名称查找。检测结果不对时，可在此填写路径作为兜底。"
+            "value": "通过 Finder 启动的应用不会继承终端 PATH。Goat 会从登录 + 交互式 shell 捕获一次，再按这些名称查找。检测结果不对时，可在此填写路径作为兜底。"
           }
         }
       }
@@ -2465,18 +2593,18 @@
         }
       }
     },
-    "HerdrM Default": {
+    "Goat Default": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "HerdrM Default"
+            "value": "Goat Default"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "HerdrM 默认"
+            "value": "Goat 默认"
           }
         }
       }
@@ -2657,18 +2785,18 @@
         }
       }
     },
-    "Reads font-family, font-size and theme from ~/.config/ghostty/config. A one-time copy — Herdrm's settings stay in charge afterward.": {
+    "Reads font-family, font-size and theme from ~/.config/ghostty/config. A one-time copy — Goat's settings stay in charge afterward.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reads font-family, font-size and theme from ~/.config/ghostty/config. A one-time copy — Herdrm's settings stay in charge afterward."
+            "value": "Reads font-family, font-size and theme from ~/.config/ghostty/config. A one-time copy — Goat's settings stay in charge afterward."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从 ~/.config/ghostty/config 读取 font-family、font-size 和 theme。只复制一次，之后以 Herdrm 自己的设置为准。"
+            "value": "从 ~/.config/ghostty/config 读取 font-family、font-size 和 theme。只复制一次，之后以 Goat 自己的设置为准。"
           }
         }
       }
@@ -2849,18 +2977,18 @@
         }
       }
     },
-    "Quit and reopen Herdrm so the new language takes effect.": {
+    "Quit and reopen Goat so the new language takes effect.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quit and reopen Herdrm so the new language takes effect."
+            "value": "Quit and reopen Goat so the new language takes effect."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "退出并重新打开 Herdrm，新语言才会生效。"
+            "value": "退出并重新打开 Goat，新语言才会生效。"
           }
         }
       }
@@ -2989,38 +3117,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已授予通知权限。"
-          }
-        }
-      }
-    },
-    "Herdrm — a native macOS console for herdr.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Herdrm — a native macOS console for herdr."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Herdrm — 面向 herdr 的原生 macOS 控制台。"
-          }
-        }
-      }
-    },
-    "Devices are managed from the switcher in the sidebar footer.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Devices are managed from the switcher in the sidebar footer."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设备可在侧边栏底部的切换器中管理。"
           }
         }
       }
@@ -4785,18 +4881,18 @@
         }
       }
     },
-    "Runs in this app only; closing Herdrm ends the shell.": {
+    "Runs in this app only; closing Goat ends the shell.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Runs in this app only; closing Herdrm ends the shell."
+            "value": "Runs in this app only; closing Goat ends the shell."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅在本应用内运行；退出 Herdrm 时该 Shell 会结束。"
+            "value": "仅在本应用内运行；退出 Goat 时该 Shell 会结束。"
           }
         }
       }
@@ -6413,19 +6509,19 @@
         }
       }
     },
-    "Herdrm does not have permission to read this saved conversation.": {
+    "Goat does not have permission to read this saved conversation.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Herdrm does not have permission to read this saved conversation."
+            "value": "Goat does not have permission to read this saved conversation."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Herdrm 没有权限读取此已保存的对话。"
+            "value": "Goat 没有权限读取此已保存的对话。"
           }
         }
       }
@@ -7235,18 +7331,18 @@
         }
       }
     },
-    "When an account’s weekly Fable allowance is spent and usage credits are off, Claude stops and asks. Herdrm answers “Switch to … and continue”. Applies to every device with grazr, while Herdrm is open.": {
+    "When an account’s weekly Fable allowance is spent and usage credits are off, Claude stops and asks. Goat answers “Switch to … and continue”. Applies to every device with grazr, while Goat is open.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When an account’s weekly Fable allowance is spent and usage credits are off, Claude stops and asks. Herdrm answers “Switch to … and continue”. Applies to every device with grazr, while Herdrm is open."
+            "value": "When an account’s weekly Fable allowance is spent and usage credits are off, Claude stops and asks. Goat answers “Switch to … and continue”. Applies to every device with grazr, while Goat is open."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当某个账号本周的 Fable 额度用完且未开启使用额度时，Claude 会停下来询问。Herdrm 会选择“Switch to … and continue”。对所有运行 grazr 的设备生效，前提是 Herdrm 处于打开状态。"
+            "value": "当某个账号本周的 Fable 额度用完且未开启使用额度时，Claude 会停下来询问。Goat 会选择“Switch to … and continue”。对所有运行 grazr 的设备生效，前提是 Goat 处于打开状态。"
           }
         }
       }

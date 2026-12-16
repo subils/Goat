@@ -67,7 +67,7 @@ struct AgentMark: View {
         } else if let icon = BrandIconLoader.agentIcon(for: kind) {
             BrandIcon(resource: icon, size: ui(13)).foregroundStyle(Theme.textSecondary)
         } else {
-            Image(systemName: "sparkle").font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
+            Image(systemName: "sparkle").font(.system(size: ui(11))).foregroundStyle(Theme.textTertiary)
         }
     }
 }

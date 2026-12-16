@@ -1,29 +1,30 @@
 # Changelog
 
-All notable changes to herdrm are documented in this file. The format is based
-on [Keep a Changelog](https://keepachangelog.com); versions follow semver.
-Release automation extracts the matching section for GitHub release notes and
-the Sparkle update description — a release without a section here fails CI.
+All notable changes to Goat are documented in this file, and below them those of
+HerdrM up to 0.7.4, the version it comes from. The format is based on
+[Keep a Changelog](https://keepachangelog.com); versions follow semver.
 
 ## [Unreleased]
 
 ### Added
 
-- **Interface size** (local fork only). Sidebar, tabs, headers, sheets and terminals grow together, 80–180 %: ⌘+, ⌘−, ⌘0, or Settings → Appearance. The default is Herdr's proportions at the size they were used at, 130 %.
+- **Goat.** The app has its own name, icon, id (`com.gsubils.goat`) and *About* window, which credits HerdrM and Herdr. It starts from HerdrM's settings, copied once.
 
-- **A header over each terminal** (local fork only): the program's icon and name, the folder it is in, following `cd`, and a loader while the agent works. Tabs keep their icon and show the status after the title.
+- **Interface size.** Sidebar, tabs, headers, sheets and terminals grow together, 80–180 %: ⌘+, ⌘−, ⌘0, or Settings → Appearance. The default is Herdr's proportions at the size they were used at, 130 %.
 
-- **JetBrains Mono, bundled and the default** (local fork only), in Medium as Herdr uses it. *Weight* now works with any font and offers only the weights that font has.
+- **A header over each terminal**: the program's icon and name, the folder it is in, following `cd`, and a loader while the agent works. Tabs keep their icon and show the status after the title.
 
-- **Keys for agents and spaces** (local fork only): ⌘] and ⌘[ go to the next and previous agent in the sidebar's order, ⌃1–⌃9 open a space.
+- **JetBrains Mono, bundled and the default**, in Medium as Herdr uses it. *Weight* now works with any font and offers only the weights that font has.
 
-- **Inactive split panes fade** (local fork only), after Herdr's `veil`, in split tabs and beside a local shell.
+- **Keys for agents and spaces**: ⌘] and ⌘[ go to the next and previous agent in the sidebar's order, ⌃1–⌃9 open a space.
 
-- **Claude Code's subagents in the sidebar** (local fork only): the ones at work, each under its agent with a loader. A click opens the agent.
+- **Inactive split panes fade**, after Herdr's `veil`, in split tabs and beside a local shell.
+
+- **Claude Code's subagents in the sidebar**: the ones at work, each under its agent with a loader. A click opens the agent.
 
 ### Fixed
 
-- **No Keychain question at launch** (local fork only). The relay's keys are read when iPhone access is turned on, and the tailcat key when a tailcat device or *Show Key* needs it, not at every start.
+- **No Keychain question at launch**. The relay's keys are read when iPhone access is turned on, and the tailcat key when a tailcat device or *Show Key* needs it, not at every start.
 
 ### Changed
 
@@ -31,7 +32,9 @@ the Sparkle update description — a release without a section here fails CI.
 
 ### Removed
 
-- **Machine Stats and the Project panel** (local fork only). The sidebar no longer samples CPU, RAM and disk, and the titlebar and menus no longer open a project inspector.
+- **Automatic updates.** They would have installed HerdrM over Goat.
+
+- **Machine Stats and the Project panel**. The sidebar no longer samples CPU, RAM and disk, and the titlebar and menus no longer open a project inspector.
 
 ## [0.7.4] - 2026-11-13
 

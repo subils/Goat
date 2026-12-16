@@ -309,7 +309,7 @@ struct TerminalThemePickerSheet: View {
 
     private var showsDefault: Bool {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
-        return trimmed.isEmpty || String(localized: "HerdrM Default").localizedCaseInsensitiveContains(trimmed)
+        return trimmed.isEmpty || String(localized: "Goat Default").localizedCaseInsensitiveContains(trimmed)
     }
 
     var body: some View {
@@ -327,7 +327,7 @@ struct TerminalThemePickerSheet: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 1) {
                         if showsDefault {
-                            row(id: TerminalThemeID.default, name: String(localized: "HerdrM Default"),
+                            row(id: TerminalThemeID.default, name: String(localized: "Goat Default"),
                                 detail: String(localized: "Follows the app's light or dark appearance"),
                                 theme: nil, removable: false)
                         }

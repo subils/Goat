@@ -141,9 +141,9 @@ struct GrazrAccountsSheet: View {
         }
         .toggleStyle(.checkbox)
         .controlSize(.small)
-        .help("When an account’s weekly Fable allowance is spent and usage credits are off, Claude stops and asks. Herdrm answers “Switch to … and continue”. Applies to every device with grazr, while Herdrm is open.")
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .help("When an account’s weekly Fable allowance is spent and usage credits are off, Claude stops and asks. Goat answers “Switch to … and continue”. Applies to every device with grazr, while Goat is open.")
+        .padding(.horizontal, ui(16))
+        .padding(.vertical, ui(10))
     }
 
     private var subtitle: String {

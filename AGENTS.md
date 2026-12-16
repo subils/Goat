@@ -8,10 +8,31 @@ embedded terminal running `herdr agent attach` — no chat composer.
 Design canvas (waku-style sidebar, light/dark): `design/` — published as the
 "Herdr for Mac" artifact. `design/canvas.json` notes carry the design tokens and specs.
 
-## Local fork (this Mac only)
+## Goat, a local fork (this Mac only)
 
-Personal copy of v0.7.4 (tag `v0.7.4` is the untouched upstream source). Not for
-distribution: the licence is PolyForm Noncommercial.
+**Goat** is a modified HerdrM 0.7.4 (tag `v0.7.4` is the untouched upstream source):
+`/Applications/Goat.app`, id `com.gsubils.goat`, version 1.0.0. The licence is PolyForm
+Noncommercial: keep `LICENSE.md` as it is, and the credit to HerdrM (missuo/herdrm) and
+Herdr in the README and in About. Not published.
+
+- Only what is seen is called Goat. Code, module, `Packages`, the Application Support
+  folder (`HerdrM`) and the Keychain items (`sb.moe.herdrm.*`) keep their names: upstream
+  still merges, and devices and passwords need no copying. "Herdrm on iPhone" is the
+  author's own app and keeps its name.
+- `LegacyDefaults.migrateToGoat` copies the settings of `sb.moe.herdrm` once and leaves
+  the originals. Font size 15 and sidebar width 268 were not the user's choice, so they
+  are skipped; other values are divided by 1.3, as they are now sizes at 100 %.
+- There is no updater: Sparkle, its feed and menu item are out, since upstream's update
+  would install HerdrM over this app. Keep them out when merging.
+- The icon is `Sources/HerdrM/AppIcon.icon`: a solid #007AFF and one white layer,
+  `goat.svg`, made from the drawing the user chose (`Resources/AppIcon/Goat.svg`). Don't
+  redesign it.
+- **Interface scale** (`InterfaceScale.swift`): every size in a view goes through `ui(_:)`,
+  with Herdr's own measures at 100 %. The default, 130 %, is the zoom of the user's Herdr.
+  ⌘+ / ⌘− / ⌘0 and Settings → Appearance → *Interface size* change it, 80–180 %. New views
+  must use `ui(_:)` too, or they stay small. The terminal's font size is multiplied by it.
+- `TitlebarChrome.swift`: the traffic lights move to the line of the tab labels, and
+  `TitlebarMetrics.leading` is where content may start beside them.
 
 - `Sources/HerdrM/TabStrip.swift`: Chrome-style tabs of the current space in the title
   bar (click, close, middle-click, rename by double click, drag to reorder), plus the
@@ -30,12 +51,13 @@ distribution: the licence is PolyForm Noncommercial.
 - `Sources/HerdrM/WorkspaceSidebar.swift`: search, spaces with a colour, agents of every
   space grouped as Needs input / Done / Working / Idle with the time in that state. Times
   are only known from when the app opened. Upstream's lists are still there:
-  `defaults write sb.moe.herdrm sidebar.classicLists -bool true`.
+  `defaults write com.gsubils.goat sidebar.classicLists -bool true`.
 - The terminal font is JetBrains Mono Medium, as in Herdr. Its TTFs and OFL are in
   `Resources/Fonts`; `registerBundledFonts` registers every bundled TTF. A named family
   takes the chosen weight by style name (`TerminalDefaults.face`) when it has it.
 - Menu Go: ⌘] / ⌘[ next and previous agent in the sidebar's order (`selectAgent(offset:)`),
-  ⌃1–⌃9 spaces. A ⌃ number with no space reaches the terminal.
+  ⌃1–⌃9 spaces. A ⌃ number with no space has no menu item, so it reaches the terminal.
+  On a Spanish keyboard macOS turns ⌘] / ⌘[ into ⌘´ / ⌘ñ, as the menu shows.
 - Split panes without the keyboard are `veiled`: the terminal's background at 30 % over
   them (`PaneVeil`). It replaces upstream's whole-pane opacity.
 - No Keychain secret is read at launch or on opening Settings: an ad-hoc build is a new
@@ -45,12 +67,6 @@ distribution: the licence is PolyForm Noncommercial.
   by "[Request interrupted by user", and written to since the session's process started.
   FSEvents on `~/.claude/projects` triggers it. Read-only, metadata only; subagents of
   workflows (`subagents/workflows/`) carry no end mark, so they are left out.
-- **Interface scale** (`InterfaceScale.swift`): every size in a view goes through `ui(_:)`,
-  with Herdr's own measures at 100 %. The default, 130 %, is the zoom of the user's Herdr.
-  ⌘+ / ⌘− / ⌘0 and Settings → Appearance → *Interface size* change it, 80–180 %. New views
-  must use `ui(_:)` too, or they stay small. The terminal's font size is multiplied by it.
-- `TitlebarChrome.swift`: the traffic lights move to the line of the tab labels, and
-  `TitlebarMetrics.leading` is where content may start beside them.
 - ⌘T opens a persistent terminal in the current space, with no dialog.
 - Removed at the root, interface and code: Machine Stats (the CPU / RAM / disk line, its
   panel and sampler) and the Project panel (the cube, its probes, classifier and store).
@@ -61,9 +77,10 @@ distribution: the licence is PolyForm Noncommercial.
 - Small hooks for these in `AppModel`, `ContentView`, `SidebarView` and `HerdrMApp`
   (`git diff v0.7.4`). Upstream's UI tests for the old sidebar lists were not updated.
 - Build with `scripts/local-build.sh` from a normal terminal (XcodeGen lives in
-  `build-tools/`, ignored by git), then replace `/Applications/herdrm.app`. The build
-  number is 99999 so Sparkle does not replace it with the published app; to update, merge
-  the new upstream source and rebuild.
+  `build-tools/`, ignored by git), then replace `/Applications/Goat.app` with Goat closed. Its output,
+  `build.noindex/`, is hidden from Spotlight. Don't rebuild over a copy that is running.
+  To update, merge the new upstream source and rebuild. Never open Goat and HerdrM at
+  once: they would fight over the same terminals.
 
 ## Layout
 
@@ -95,7 +112,7 @@ distribution: the licence is PolyForm Noncommercial.
 ## Build & test
 
 ```sh
-make build      # xcodegen + xcodebuild → build/Build/Products/Debug/HerdrM.app
+make build      # xcodegen + xcodebuild → build/Build/Products/Debug/Goat.app
 make run
 make kit-test   # HerdrKit integration tests (need a running local herdr)
 HERDRM_E2E_SSH_TARGET=vincent@10.10.10.87 make kit-test   # + remote SSH E2E
@@ -119,24 +136,13 @@ has its own VoiceOver name, and click tests go through real hit-testing.
 
 ## Release
 
-Repo: github.com/missuo/herdrm. Push a `v*` tag → `.github/workflows/release.yml`
-builds Release (Developer ID: MOE AI LLC, hardened runtime), notarizes via
-notarytool, staples, Sparkle-signs the zip, generates `appcast.xml`, and
-publishes both as a GitHub release. Secrets: MACOS_CERTIFICATE_P12/_PASSWORD,
-APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD, SPARKLE_PRIVATE_KEY (EdDSA private
-key also lives in the local login Keychain; public key is pinned in project.yml).
-Sparkle feed: the release asset `appcast.xml` at `releases/latest/download/`.
-Versioning: MARKETING_VERSION from the tag, CFBundleVersion = CI run number.
-CHANGELOG.md is mandatory: CI extracts the `## [x.y.z]` section for the GitHub
-release notes and the Sparkle update description, and fails if it's missing —
-add the section before tagging. The cask in OwO-Network/homebrew-brew is
-auto-bumped after each release.
+None. Upstream's release workflow (notarizing, Sparkle, Homebrew) was removed with the
+updater; `git show v0.7.4:AGENTS.md` describes it.
 
 ## Reviewing contributions
 
 Read these paths line by line in any PR; `.github/CODEOWNERS` routes them to the owner.
-- `.github/workflows/`: `release.yml` holds the Developer ID certificate, the notary
-  password and the Sparkle key. A leaked Sparkle key can push an update to every install.
+- `.github/workflows/`.
 - `Packages/HerdrSSH/Artifacts/`: prebuilt binaries. `SHA256SUMS` sits beside them, so a
   PR can change both; `verify-native.sh` (run by CI) checks slices, targets and the
   OpenSSL signature, but only a rebuild from `Sources.lock` proves where a binary came from.

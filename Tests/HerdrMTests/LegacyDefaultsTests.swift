@@ -37,4 +37,25 @@ final class LegacyDefaultsTests: XCTestCase {
         LegacyDefaults.migrate(defaults, bundleID: oldDomain, from: oldDomain)
         XCTAssertFalse(defaults.bool(forKey: LegacyDefaults.migratedKey))
     }
+
+    func testGoatStartsFromHerdrMsSettingsOnce() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: newDomain))
+        let old: [String: Any] = [
+            "terminal.fontSize": 15, "sidebar.width": 325.0, "terminal.fontName": "JetBrains Mono",
+            "SULastCheckTime": "x", "app.language": "en",
+        ]
+        UserDefaults.standard.setPersistentDomain(old, forName: oldDomain)
+
+        LegacyDefaults.migrateToGoat(defaults, bundleID: newDomain, from: oldDomain)
+
+        XCTAssertNil(defaults.object(forKey: "terminal.fontSize"))
+        XCTAssertEqual(defaults.double(forKey: "sidebar.width"), 250, accuracy: 0.001)
+        XCTAssertEqual(defaults.string(forKey: "terminal.fontName"), "JetBrains Mono")
+        XCTAssertNil(defaults.object(forKey: "SULastCheckTime"))
+        XCTAssertEqual(UserDefaults.standard.persistentDomain(forName: oldDomain)?.count, old.count)
+
+        UserDefaults.standard.setPersistentDomain(["app.language": "es"], forName: oldDomain)
+        LegacyDefaults.migrateToGoat(defaults, bundleID: newDomain, from: oldDomain)
+        XCTAssertEqual(defaults.string(forKey: "app.language"), "en")
+    }
 }

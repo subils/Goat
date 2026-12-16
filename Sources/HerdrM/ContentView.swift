@@ -1623,8 +1623,8 @@ struct NewTerminalSheet: View {
                     .fixedSize()
                 }
                 if isStandalone && allowsStandalone {
-                    Text("Runs in this app only; closing Herdrm ends the shell.")
-                        .font(.system(size: 11.5))
+                    Text("Runs in this app only; closing Goat ends the shell.")
+                        .font(.system(size: ui(11.5)))
                         .foregroundStyle(Theme.textTertiary)
                 }
             }

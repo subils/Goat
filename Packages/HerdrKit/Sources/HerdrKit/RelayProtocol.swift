@@ -186,11 +186,11 @@ public enum RelayError: LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .hostOffline: return String(localized: "The Mac isn't connected to the relay. Open Herdrm on the Mac and make sure iPhone access is on.")
+        case .hostOffline: return String(localized: "The Mac isn't connected to the relay. Open Goat on the Mac and make sure iPhone access is on.")
         case .hostDidNotAnswer: return String(localized: "The Mac didn't answer through the relay.")
         case .busy: return String(localized: "The Mac has too many phones connected.")
         case .authenticationFailed: return String(localized: "The relay couldn't verify this Mac.")
-        case .replaced: return String(localized: "Another copy of Herdrm on this Mac took over the relay connection.")
+        case .replaced: return String(localized: "Another copy of Goat on this Mac took over the relay connection.")
         case .protocolViolation(let what): return String(localized: "Relay protocol error: \(what)")
         case .refused(let message): return message
         case .closed: return String(localized: "The relay connection closed.")

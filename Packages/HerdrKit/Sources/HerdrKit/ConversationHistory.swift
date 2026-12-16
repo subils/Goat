@@ -374,7 +374,7 @@ public enum ConversationJumpNotice: Error, LocalizedError, Sendable, Equatable {
         case .scanLimit: return "The retained terminal history is too large to locate this message safely."
         case .sourceChanged: return "Saved conversation history changed. Refresh and try again."
         case .sourceMissing: return "The saved conversation file is unavailable on this device."
-        case .accessDenied: return "HerdrM cannot read the saved conversation file on this device."
+        case .accessDenied: return "Goat cannot read the saved conversation file on this device."
         case .disconnected: return "Reconnect this device before jumping to history."
         case .other: return "The terminal could not jump to this message. Try again."
         }

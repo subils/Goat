@@ -1,6 +1,5 @@
-# Changes here can reach every user's machine through a signed release or
-# Sparkle auto-update, or ship binaries that can't be reviewed by reading the
-# diff. They need the owner's review.
+# Changes here can ship binaries that can't be reviewed by reading the diff.
+# They need the owner's review.
 /.github/                            @missuo
 /project.yml                         @missuo
 /Makefile                            @missuo
