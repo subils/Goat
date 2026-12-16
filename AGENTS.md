@@ -8,12 +8,14 @@ embedded terminal running `herdr agent attach` — no chat composer.
 Design canvas (waku-style sidebar, light/dark): `design/` — published as the
 "Herdr for Mac" artifact. `design/canvas.json` notes carry the design tokens and specs.
 
-## Goat, a local fork (this Mac only)
+## Goat, a fork of HerdrM
 
 **Goat** is a modified HerdrM 0.7.4 (tag `v0.7.4` is the untouched upstream source):
 `/Applications/Goat.app`, id `com.gsubils.goat`, version 1.0.0. The licence is PolyForm
 Noncommercial: keep `LICENSE.md` as it is, and the credit to HerdrM (missuo/herdrm) and
-Herdr in the README and in About. Not published.
+Herdr in the README and in About. Public at
+github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`, and
+`upstream` is missuo/herdrm. Actions are off there, and there are no releases or tags.
 
 - Only what is seen is called Goat. Code, module, `Packages`, the Application Support
   folder (`HerdrM`) and the Keychain items (`sb.moe.herdrm.*`) keep their names: upstream
@@ -28,7 +30,7 @@ Herdr in the README and in About. Not published.
   `goat.svg`, made from the drawing the user chose (`Resources/AppIcon/Goat.svg`). Don't
   redesign it.
 - **Interface scale** (`InterfaceScale.swift`): every size in a view goes through `ui(_:)`,
-  with Herdr's own measures at 100 %. The default, 130 %, is the zoom of the user's Herdr.
+  with Herdr's own measures at 100 %. The default, 130 %, is the zoom of the author's Herdr.
   ⌘+ / ⌘− / ⌘0 and Settings → Appearance → *Interface size* change it, 80–180 %. New views
   must use `ui(_:)` too, or they stay small. The terminal's font size is multiplied by it.
 - `TitlebarChrome.swift`: the traffic lights move to the line of the tab labels, and
@@ -45,8 +47,7 @@ Herdr in the README and in About. Not published.
 - herdr sends no event on `cd`, so `FolderFollower` asks for the folder (`pane.get`) after
   Return is pressed in a terminal and when another pane is shown; there is no polling. A
   folder changed by anything else shows at the next snapshot or pane switch.
-- The accent is the blue of macOS's default buttons, #007AFF (`Theme.accent`), not upstream's terracotta. Claude's
-  creature, brand icons and status colours keep theirs.
+- The accent is the blue of macOS's default buttons, #007AFF (`Theme.accent`), not upstream's terracotta. Brand icons and status colours keep theirs.
 - Closing tabs, agents and spaces never asks (`AppModel.closeRequest` runs at once).
 - `Sources/HerdrM/WorkspaceSidebar.swift`: search, spaces with a colour, agents of every
   space grouped as Needs input / Done / Working / Idle with the time in that state. Times
@@ -115,7 +116,7 @@ Herdr in the README and in About. Not published.
 make build      # xcodegen + xcodebuild → build/Build/Products/Debug/Goat.app
 make run
 make kit-test   # HerdrKit integration tests (need a running local herdr)
-HERDRM_E2E_SSH_TARGET=vincent@10.10.10.87 make kit-test   # + remote SSH E2E
+HERDRM_E2E_SSH_TARGET=user@host make kit-test   # + remote SSH E2E
 make mobile-build  # HerdrMobile + HerdrSSH compile (arm64 Simulator)
 make ssh-test      # HerdrSSH Swift Testing on iOS Simulator
 ```
@@ -126,8 +127,7 @@ shader): `xcodebuild -downloadComponent MetalToolchain` once.
 
 ## Contributing
 
-What every PR needs (tests first, all green, CHANGELOG, fake-data demos,
-owner review for sensitive paths): [CONTRIBUTING.md](CONTRIBUTING.md).
+What every PR needs (tests first, all green, CHANGELOG, fake-data demos): [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Accessibility
 
@@ -141,10 +141,10 @@ updater; `git show v0.7.4:AGENTS.md` describes it.
 
 ## Reviewing contributions
 
-Read these paths line by line in any PR; `.github/CODEOWNERS` routes them to the owner.
+Read these paths line by line in any PR:
 - `.github/workflows/`.
 - `Packages/HerdrSSH/Artifacts/`: prebuilt binaries. `SHA256SUMS` sits beside them, so a
-  PR can change both; `verify-native.sh` (run by CI) checks slices, targets and the
+  PR can change both; `verify-native.sh` checks slices, targets and the
   OpenSSL signature, but only a rebuild from `Sources.lock` proves where a binary came from.
 - `project.yml`, `Package.swift`, `Makefile`: new dependencies, build scripts, or signing changes.
 - Third-party Actions and downloads in workflows are pinned by commit SHA or checksum; keep them pinned.
@@ -164,6 +164,3 @@ Read these paths line by line in any PR; `.github/CODEOWNERS` routes them to the
   clients). Remote devices run it through `ssh -tt` with PATH prepended
   (`sshd` exec is not a login shell; herdr lives in `/opt/homebrew/bin` on macOS hosts).
 - Agent status buckets sort Blocked > Done > Working > Idle (matches Heeler).
-
-Reference repos: `~/Projects/herdr` (server source), `~/Projects/Heeler` (iOS client,
-same domain model), `~/Projects/waku` (sidebar design reference).
