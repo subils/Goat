@@ -41,7 +41,6 @@ struct SidebarView: View {
     @State private var spacesExpanded = true
     @State private var agentsExpanded = true
     @State private var terminalsExpanded = true
-    @AppStorage(MachineStatsDefaults.showKey) private var showsMachineStats = true
     /// Grouped mode: the Spaces section lists each space's panes as a tree.
     /// Turning it on collapses Agents and Terminals (they stay available),
     /// turning it off expands them again.
@@ -82,7 +81,7 @@ struct SidebarView: View {
             }
 
             Spacer(minLength: 0)
-            if showsUsageStats, let device = model.statsDevice {
+            if showsUsageStats, let device = model.usageDevice {
                 Rectangle().fill(Theme.hairline).frame(height: 1)
                 // Reads the selected device only — turning the row on never
                 // means reads on every configured host.
@@ -98,10 +97,6 @@ struct SidebarView: View {
                 Rectangle().fill(Theme.hairline).frame(height: 1)
             }
             footer
-        }
-        // The details panel belongs to the meters; with them gone it has no anchor.
-        .onChange(of: showsMachineStats) { _, shown in
-            if !shown { model.showMachineStats = false }
         }
         .frame(width: width)
         .background(VisualEffectView(material: .sidebar).ignoresSafeArea())
@@ -558,7 +553,6 @@ struct SidebarView: View {
                 allowsDrag: draggable,
                 onClick: { model.selectAgent(entry.ref, revealInSidebar: false) },
                 onRename: { model.terminalToRename = entry },
-                onOpenProject: { model.openProject(for: .terminal(entry)) },
                 onClose: { model.requestClosePane(entry.ref, name: entry.title) },
                 onCloseAll: { model.requestCloseAllTerminals() },
                 onDragStart: { draggingTerminalID = $0 },
@@ -752,7 +746,6 @@ struct SidebarView: View {
                 allowsDrag: draggable,
                 onClick: { model.selectAgent(entry.ref, revealInSidebar: false) },
                 onRename: { model.agentToRename = entry },
-                onOpenProject: { model.openProject(for: .agent(entry)) },
                 onPluginAction: { model.runPluginAction($0, for: entry) },
                 onGrazrAccounts: { model.grazrAccountsDevice = entry.device },
                 onSwitchGrazrAccount: { model.switchGrazrAccount($0, on: entry.device) },
@@ -836,12 +829,10 @@ struct SidebarView: View {
 
     // MARK: - Footer (device filter)
 
-    /// The device card: the device's icon beside its name, with the selected
-    /// host's figures on a small line under it. Clicking switches devices;
-    /// hovering shows the machine stats panel. Settings sits beside it.
+    /// The device card: the device's icon beside its name. Clicking switches
+    /// devices. Settings sits beside it.
     private var footer: some View {
-        let metersDevice = showsMachineStats ? model.statsDevice : nil
-        return HStack(spacing: 6) {
+        HStack(spacing: 6) {
             Button {
                 model.showDevicePanel.toggle()
             } label: {
@@ -856,25 +847,15 @@ struct SidebarView: View {
                     }
                     .foregroundStyle(Theme.textSecondary)
                     .frame(width: 20)
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 5) {
-                            Text(model.filteredDevice?.name ?? "All Devices")
-                                .font(.system(size: 12.5, weight: .medium))
-                                .foregroundStyle(Theme.text)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                                .layoutPriority(1)
-                            Circle()
-                                .fill(connectionDotColor)
-                                .frame(width: 6, height: 6)
-                        }
-                        if let device = metersDevice {
-                            SidebarMachineStats(stats: model.machineStats, device: device)
-                        }
-                    }
-                    // Without this the column gets only its figures' width and
-                    // the name is cut short while the card still has room.
-                    .layoutPriority(1)
+                    Text(model.filteredDevice?.name ?? "All Devices")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .layoutPriority(1)
+                    Circle()
+                        .fill(connectionDotColor)
+                        .frame(width: 6, height: 6)
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.system(size: 8.5, weight: .semibold))
                         .foregroundStyle(Theme.textGhost)
@@ -895,16 +876,10 @@ struct SidebarView: View {
                     .strokeBorder(Theme.hairline, lineWidth: deviceButtonHovered ? 1 : 0)
             )
             .animation(.easeOut(duration: 0.15), value: deviceButtonHovered)
-            .onHover { inside in
-                deviceButtonHovered = inside
-                if metersDevice != nil { model.setMachineStatsHover(card: inside) }
-            }
+            .onHover { deviceButtonHovered = $0 }
             .help(String(localized: "Switch device"))
-            .accessibilityLabel(deviceCardAccessibilityText(meters: metersDevice))
-            .accessibilityIdentifier(metersDevice == nil ? "sidebar.deviceCard" : "sidebar.machineStats")
-            .accessibilityAction(named: Text("Show machine details")) {
-                if metersDevice != nil { model.showMachineStats = true }
-            }
+            .accessibilityLabel(model.filteredDevice?.name ?? String(localized: "All Devices"))
+            .accessibilityIdentifier("sidebar.deviceCard")
             // The card takes the width its name needs before the spacer does;
             // only a name too long for the sidebar is shortened.
             .layoutPriority(1)
@@ -922,13 +897,7 @@ struct SidebarView: View {
             .accessibilityLabel(Text("Settings"))
         }
         .padding(.horizontal, 10)
-        .frame(height: SidebarFooterMetrics.height(showsStats: metersDevice != nil))
-    }
-
-    private func deviceCardAccessibilityText(meters device: Device?) -> String {
-        let name = model.filteredDevice?.name ?? String(localized: "All Devices")
-        guard let device else { return name }
-        return name + ", " + SidebarMachineStats.accessibilityText(stats: model.machineStats, device: device)
+        .frame(height: SidebarFooterMetrics.height)
     }
 
     private var connectionDotColor: Color {
@@ -1308,7 +1277,6 @@ private struct SpaceRowView: View {
                     onClick: { model.selectSpace(entry.ref, revealInSidebar: false) },
                     onNewAgent: { model.showNewAgent(in: entry.ref) },
                     onNewTerminal: { model.showNewTerminal(in: entry.ref) },
-                    onOpenProject: { model.openProject(entry.ref) },
                     onRename: { model.spaceToRename = entry },
                     onClose: { model.requestCloseSpace(entry) },
                     onCloseAll: { model.requestCloseAllSpaces() },

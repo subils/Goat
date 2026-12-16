@@ -126,6 +126,8 @@ enum UsageDefaults {
 /// `1.2M`, `3.4G`, `5.6T`, `7.8P` — never scientific notation, trailing
 /// `.0` trimmed, lowercase `k` per the user's convention.
 enum UsageFormat {
+    static func percent(_ value: Double) -> String { "\(Int(value.rounded()))%" }
+
     private static let tiers: [(Double, String)] = [
         (1_000_000_000_000_000, "P"),
         (1_000_000_000_000, "T"),

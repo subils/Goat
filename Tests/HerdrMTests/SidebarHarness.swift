@@ -405,11 +405,6 @@ final class SidebarHarness {
         try XCTUnwrap(spaceTitle(name).frame)
     }
 
-    /// Whether the CPU / RAM / DISK meters are in the sidebar footer.
-    var showsMachineStats: Bool {
-        AccessibilityProbe.elements(in: window).contains { $0.identifier == "sidebar.machineStats" }
-    }
-
     /// The controls VoiceOver lists in the sidebar, without the scroll bar's own parts.
     var controls: [AccessibilityProbe.Element] {
         let all = AccessibilityProbe.elements(in: window)

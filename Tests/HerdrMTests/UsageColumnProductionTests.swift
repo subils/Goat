@@ -44,7 +44,7 @@ final class UsageColumnProductionTests: XCTestCase {
 
         let row = waitForRow(model) { $0.contains("Claude: 5-hour window 34% used") }
 
-        XCTAssertNotNil(row, "usage row never showed claude's reading (statsDevice=\(String(describing: model.statsDevice?.name)))")
+        XCTAssertNotNil(row, "usage row never showed claude's reading (usageDevice=\(String(describing: model.usageDevice?.name)))")
         let count = NumberFormatter.localizedString(from: 1_200_000, number: .decimal)
         XCTAssertTrue(row?.contains("OpenCode: \(count) tokens in the last 7 days") == true, row ?? "")
         XCTAssertEqual(Set(runner.asked), [.claude, .codex, .opencode], "default pick only, gemini never runs")
@@ -91,7 +91,7 @@ final class UsageColumnProductionTests: XCTestCase {
         guard let local = model.devices.first(where: \.isLocal) else {
             fatalError("no local device")
         }
-        // A selected shell makes statsDevice non-nil so the footer block
+        // A selected shell makes usageDevice non-nil so the footer block
         // renders — the user's situation.
         model.newShellSession(on: local)
         guard let shell = model.shellSessions.last else { fatalError("no shell session") }

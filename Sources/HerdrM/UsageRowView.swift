@@ -82,7 +82,7 @@ struct UsageMeterValue: Identifiable, Equatable {
         let details: String
         if !windows.isEmpty {
             details = windows.map { window in
-                let percent = MachineStatsFormat.percent(window.percentUsed)
+                let percent = UsageFormat.percent(window.percentUsed)
                 guard let seconds = window.secondsUntilReset else {
                     return String(localized: "\(window.spokenName) \(percent) used")
                 }
@@ -273,7 +273,7 @@ private struct UsageMeter: View {
     /// The header value: the tightest window's percent, the token total,
     /// or a dimmed dash.
     private var header: String {
-        meter.windows.map(\.percentUsed).max().map(MachineStatsFormat.percent) ?? meter.tokenTotal ?? "—"
+        meter.windows.map(\.percentUsed).max().map(UsageFormat.percent) ?? meter.tokenTotal ?? "—"
     }
 
     private var headerTint: Color {
@@ -282,7 +282,7 @@ private struct UsageMeter: View {
     }
 
     private func line(_ window: UsageWindowValue) -> String {
-        let percent = MachineStatsFormat.percent(window.percentUsed)
+        let percent = UsageFormat.percent(window.percentUsed)
         return window.untilReset.map { "\(percent) · \($0)" } ?? percent
     }
 
@@ -313,6 +313,55 @@ private struct UsageMeter: View {
         case .codex: return "infinity"
         case .opencode: return "chevron.left.forwardslash.chevron.right"
         case .gemini: return "wand.and.stars"
+        }
+    }
+}
+
+/// Reports whether the hosting window is on screen, so the readings stop while
+/// the window is minimized, hidden, or fully covered.
+struct WindowVisibilityReader: NSViewRepresentable {
+    @Binding var isVisible: Bool
+
+    func makeNSView(context: Context) -> VisibilityView {
+        let view = VisibilityView()
+        view.onChange = { visible in
+            if isVisible != visible { isVisible = visible }
+        }
+        return view
+    }
+
+    func updateNSView(_ view: VisibilityView, context: Context) {
+        view.onChange = { visible in
+            if isVisible != visible { isVisible = visible }
+        }
+    }
+
+    final class VisibilityView: NSView {
+        var onChange: ((Bool) -> Void)?
+        private var observer: NSObjectProtocol?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+            observer = nil
+            guard let window else { return }
+            observer = NotificationCenter.default.addObserver(
+                forName: NSWindow.didChangeOcclusionStateNotification,
+                object: window,
+                queue: .main
+            ) { [weak self] _ in
+                self?.report()
+            }
+            DispatchQueue.main.async { [weak self] in self?.report() }
+        }
+
+        private func report() {
+            guard let window else { return }
+            onChange?(window.occlusionState.contains(.visible))
+        }
+
+        deinit {
+            if let observer { NotificationCenter.default.removeObserver(observer) }
         }
     }
 }

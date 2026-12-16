@@ -6,8 +6,11 @@ import XCTest
 final class HostCapacityTests: XCTestCase {
     private let gib: UInt64 = 1 << 30
 
+    private struct Reading {
+        let capacity: HostCapacity?
+    }
+
     private func snapshot(
-        os: String = "Linux",
         available: UInt64,
         total: UInt64 = 62 << 30,
         swapUsed: UInt64 = 0,
@@ -15,16 +18,17 @@ final class HostCapacityTests: XCTestCase {
         agents: (UInt64, UInt64)? = nil,
         load: Double = 1,
         cpus: Int = 8
-    ) -> MachineSnapshot {
-        MachineSnapshot(
-            os: os, host: "cloud-dev2", cpuCount: cpus, uptime: nil, load: [load, load, load],
-            cpuPercent: nil, memUsedBytes: total - available, memTotalBytes: total,
-            swapUsedBytes: swapUsed, swapTotalBytes: swapTotal,
-            agentsMemBytes: agents?.0, agentsMemLimitBytes: agents?.1,
-            disks: [], groups: [], mcpServers: [],
-            other: ProcessUsage(id: "other", name: "other", cpuPercent: 0, rssBytes: 0, processCount: 0),
-            topOther: []
-        )
+    ) -> Reading {
+        var sample = HostSample()
+        sample.cpuCount = cpus
+        sample.load = load
+        sample.memTotalBytes = total
+        sample.memAvailableBytes = available
+        sample.swapTotalBytes = swapTotal
+        sample.swapUsedBytes = swapUsed
+        sample.agentsMemBytes = agents?.0
+        sample.agentsMemLimitBytes = agents?.1
+        return Reading(capacity: HostCapacity(sample: sample))
     }
 
     /// A small host is not "full" just for being small: on a 4 GB box, 1.5 GB free is fine.
@@ -82,7 +86,45 @@ final class HostCapacityTests: XCTestCase {
         XCTAssertEqual(capacity.reasons.last, .lowMemory(available: 8 * gib))
     }
 
+    // MARK: Reading the script's output
+
+    private let output = """
+    ncpu 8
+    load 12.70
+    mem MemTotal 65792224
+    mem MemAvailable 23923008
+    mem SwapTotal 16777212
+    mem SwapFree 3963680
+    """
+
+    func testParsesALinuxHost() throws {
+        let sample = try XCTUnwrap(HostSample(output: output + "\nagentcg 27917287424 34359738368\n"))
+        XCTAssertEqual(sample.cpuCount, 8)
+        XCTAssertEqual(sample.load, 12.70)
+        XCTAssertEqual(sample.memTotalBytes, 65_792_224 * 1024)
+        XCTAssertEqual(sample.memAvailableBytes, 23_923_008 * 1024)
+        XCTAssertEqual(sample.swapUsedBytes, (16_777_212 - 3_963_680) * 1024)
+        XCTAssertEqual(sample.agentsMemBytes, 27_917_287_424)
+        XCTAssertEqual(sample.agentsMemLimitBytes, 34_359_738_368)
+    }
+
+    /// Without MemAvailable (Linux before 3.14, some containers) free memory is
+    /// estimated from MemFree + Buffers + Cached instead of reading as none.
+    func testEstimatesAvailableMemoryWithoutMemAvailable() throws {
+        let old = output.replacingOccurrences(
+            of: "mem MemAvailable 23923008", with: "mem MemFree 10000000\nmem Buffers 2000000\nmem Cached 8000000")
+        XCTAssertEqual(try XCTUnwrap(HostSample(output: old)).memAvailableBytes, 20_000_000 * 1024)
+    }
+
+    /// No line (uncapped herdr, or none) and a zero limit both mean no cap.
+    func testNoCapWithoutALimit() throws {
+        XCTAssertNil(try XCTUnwrap(HostSample(output: output)).agentsMemLimitBytes)
+        XCTAssertNil(try XCTUnwrap(HostSample(output: output + "\nagentcg 5 0")).agentsMemLimitBytes)
+    }
+
+    /// The script prints nothing off Linux, so there is nothing to judge.
     func testNotComputedOffLinux() {
-        XCTAssertNil(snapshot(os: "Darwin", available: 1 * gib).capacity)
+        XCTAssertNil(HostSample(output: ""))
+        XCTAssertNil(HostSample(output: "garbage"))
     }
 }

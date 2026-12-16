@@ -1,29 +1,22 @@
 import Foundation
 import HerdrKit
 
-/// Words for `HostCapacity`: the sidebar's warning, the panel's line and the
-/// New Agent confirmation all say the same thing.
+/// Words for `HostCapacity`, for the New Agent warning.
 enum HostCapacityFormat {
+    private static func bytes(_ value: UInt64) -> String {
+        ByteCountFormatter.string(fromByteCount: Int64(clamping: value), countStyle: .memory)
+    }
+
     static func reason(_ reason: HostCapacity.Reason) -> String {
         switch reason {
         case let .agentsMemory(used, limit):
-            return String(localized: "agents use \(MachineStatsFormat.bytes(used)) of their \(MachineStatsFormat.bytes(limit)) cap")
+            return String(localized: "agents use \(bytes(used)) of their \(bytes(limit)) cap")
         case let .lowMemory(available):
-            return String(localized: "\(MachineStatsFormat.bytes(available)) of RAM free")
+            return String(localized: "\(bytes(available)) of RAM free")
         case let .swap(used, total):
-            return String(localized: "swap \(MachineStatsFormat.bytes(used)) of \(MachineStatsFormat.bytes(total))")
+            return String(localized: "swap \(bytes(used)) of \(bytes(total))")
         case let .load(perCPU):
             return String(localized: "load \(String(format: "%.1f", perCPU)) per CPU")
-        }
-    }
-
-    /// `Full: agents use 31 GB of their 32 GB cap · swap 10 GB of 15 GB`.
-    static func reasons(_ capacity: HostCapacity) -> String {
-        let list = capacity.reasons.map(reason).joined(separator: " · ")
-        switch capacity.level {
-        case .critical: return String(localized: "Full: \(list)")
-        case .busy: return String(localized: "Busy: \(list)")
-        case .ok: return list
         }
     }
 

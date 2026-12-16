@@ -3,7 +3,8 @@ import Foundation
 /// How much room a host has for another agent. The levels and thresholds are the
 /// ones the dev boxes' own `cloud-dev-load` computes for the agents running there
 /// (imperum-v2 `.claude/hooks/cloud-dev-load`), so HerdrM and those agents agree on
-/// when a box is too full. Linux only: it reads `MemAvailable` and herdr's cgroup.
+/// when a box is too full. Linux only: it reads `MemAvailable` and herdr's cgroup
+/// (`HostSample`).
 ///
 /// The case it exists for: parallel test runs inside herdr panes on a dev VM filled
 /// herdr's 32 GB cap and the kernel killed them (cloud-dev2, 2026-10-18).
@@ -53,12 +54,12 @@ public struct HostCapacity: Sendable, Equatable {
         self.reasons = reasons
     }
 
-    public init?(snapshot: MachineSnapshot) {
-        guard snapshot.os == "Linux", snapshot.memTotalBytes > 0 else { return nil }
+    public init?(sample: HostSample) {
+        guard sample.memTotalBytes > 0 else { return nil }
         var critical: [Reason] = []
         var busy: [Reason] = []
 
-        if let used = snapshot.agentsMemBytes, let limit = snapshot.agentsMemLimitBytes, limit > 0 {
+        if let used = sample.agentsMemBytes, let limit = sample.agentsMemLimitBytes, limit > 0 {
             let fraction = Double(used) / Double(limit)
             if fraction > Self.criticalAgents {
                 critical.append(.agentsMemory(used: used, limit: limit))
@@ -67,17 +68,17 @@ public struct HostCapacity: Sendable, Equatable {
             }
         }
 
-        let available = snapshot.memTotalBytes - min(snapshot.memTotalBytes, snapshot.memUsedBytes)
-        let lines = Self.availableThresholds(total: snapshot.memTotalBytes)
+        let available = sample.memAvailableBytes
+        let lines = Self.availableThresholds(total: sample.memTotalBytes)
         if available < lines.critical {
             critical.append(.lowMemory(available: available))
         } else if available < lines.busy {
             busy.append(.lowMemory(available: available))
         }
 
-        if snapshot.swapTotalBytes > 0 {
-            let swap = Double(snapshot.swapUsedBytes) / Double(snapshot.swapTotalBytes)
-            let reason = Reason.swap(used: snapshot.swapUsedBytes, total: snapshot.swapTotalBytes)
+        if sample.swapTotalBytes > 0 {
+            let swap = Double(sample.swapUsedBytes) / Double(sample.swapTotalBytes)
+            let reason = Reason.swap(used: sample.swapUsedBytes, total: sample.swapTotalBytes)
             if swap > Self.criticalSwap, available < lines.busy {
                 critical.append(reason)
             } else if swap > Self.busySwap {
@@ -85,12 +86,26 @@ public struct HostCapacity: Sendable, Equatable {
             }
         }
 
-        if let load = snapshot.load.first, snapshot.cpuCount > 0 {
-            let perCPU = load / Double(snapshot.cpuCount)
+        if let load = sample.load, sample.cpuCount > 0 {
+            let perCPU = load / Double(sample.cpuCount)
             if perCPU > Self.busyLoadPerCPU { busy.append(.load(perCPU: perCPU)) }
         }
 
         level = !critical.isEmpty ? .critical : (!busy.isEmpty ? .busy : .ok)
         reasons = critical + busy
     }
+
+    /// Reads `device` once. Nil when it is not a Linux host, has no shell to ask, or
+    /// takes longer than `timeout`. This Mac is never asked: the levels are Linux only.
+    #if os(macOS)
+    public static func read(device: Device, timeout: TimeInterval = 4) async -> HostCapacity? {
+        guard !device.isLocal, device.allowsShellCommands else { return nil }
+        let command = "exec /bin/sh -c \(ShellQuoting.quoted(HostSample.script))"
+        guard let result = try? await DeviceFileService(device: device).runCollecting(command, timeout: timeout),
+              !result.timedOut, result.exitStatus == 0,
+              let sample = HostSample(output: String(decoding: result.stdout, as: UTF8.self))
+        else { return nil }
+        return HostCapacity(sample: sample)
+    }
+    #endif
 }

@@ -22,37 +22,11 @@ private struct NewItemSheets: ViewModifier {
     }
 }
 
-/// The machine stats panel, anchored above the sidebar's device card. It is a
-/// hover panel: the card and the panel keep it open, leaving both hides it, so
-/// nothing covers the window to catch clicks.
-struct MachineStatsOverlay: View {
-    @ObservedObject var model: AppModel
-    let device: Device
-
-    var body: some View {
-        GeometryReader { geometry in
-            let bottom = SidebarFooterMetrics.height(showsStats: true) + 6
-            MachineStatsPanel(
-                model: model,
-                stats: model.machineStats,
-                device: device,
-                isPresented: $model.showMachineStats
-            )
-            .onHover { model.setMachineStatsHover(panel: $0) }
-            .frame(maxHeight: max(0, geometry.size.height - bottom - TitlebarMetrics.height - 10), alignment: .bottom)
-            .padding(.leading, 10)
-            .padding(.bottom, bottom)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-        }
-    }
-}
-
 struct RootView: View {
     // Owned by AppDelegate so it outlives the window — see AppDelegate in HerdrMApp.swift.
     @ObservedObject var model: AppModel
     // Deliberately not persisted: the app always launches with the sidebar visible.
     @State private var sidebarCollapsed = false
-    @AppStorage(MachineStatsDefaults.showKey) private var showsMachineStats = true
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
@@ -69,8 +43,7 @@ struct RootView: View {
                     .onTapGesture { model.showDevicePanel = false }
                 DevicePopover(model: model, isPresented: $model.showDevicePanel)
                     .padding(.leading, 10)
-                    .padding(.bottom, SidebarFooterMetrics.height(
-                        showsStats: showsMachineStats && model.statsDevice != nil) + 6)
+                    .padding(.bottom, SidebarFooterMetrics.height + 6)
                     .transition(.scale(scale: 0.96, anchor: .bottomLeading).combined(with: .opacity))
                     .background(
                         Button("") { model.showDevicePanel = false }
@@ -78,21 +51,9 @@ struct RootView: View {
                             .hidden()
                     )
             }
-
-            // Machine stats panel, opening upward from the sidebar footer meters.
-            if model.showMachineStats, let device = model.statsDevice {
-                MachineStatsOverlay(model: model, device: device)
-                    .transition(.scale(scale: 0.96, anchor: .bottomLeading).combined(with: .opacity))
-                    .background(
-                        Button("") { model.showMachineStats = false }
-                            .keyboardShortcut(.cancelAction)
-                            .hidden()
-                    )
-            }
         }
         .paneSwitcher(model: model)
         .animation(.spring(response: 0.25, dampingFraction: 0.85), value: model.showDevicePanel)
-        .animation(.spring(response: 0.25, dampingFraction: 0.85), value: model.showMachineStats)
         .background(
             Button("") { sidebarCollapsed.toggle() }
                 .keyboardShortcut("b", modifiers: .command)
@@ -189,17 +150,9 @@ struct RootView: View {
     }
 }
 
-/// Sidebar footer metrics. The device switcher is 40pt; the machine-stats block
-/// sits just above it, and the stats panel opens upward from there.
+/// The sidebar footer: the device switcher and Settings.
 enum SidebarFooterMetrics {
-    /// The footer with the device card's switcher line alone.
-    static let deviceSwitcherHeight: CGFloat = 40
-    /// What the figures line under the device name adds to the footer.
-    static let statsHeight: CGFloat = 14
-
-    static func height(showsStats: Bool) -> CGFloat {
-        deviceSwitcherHeight + (showsStats ? statsHeight : 0)
-    }
+    static let height: CGFloat = 46
 }
 
 /// Titlebar metrics: 28pt matches the system traffic-light centerline (14pt) exactly.
@@ -366,7 +319,6 @@ struct DetailView: View {
     @ObservedObject var model: AppModel
     @Binding var sidebarCollapsed: Bool
     @State private var hasOpenedFileManager = false
-    @State private var hasOpenedProject = false
     /// Persisted here (Settings toggles the same key); the model mirrors it because
     /// selection logic there decides which panes stay attached.
     @AppStorage(TerminalDefaults.tabLayoutKey) private var tabLayoutEnabled = true
@@ -403,7 +355,6 @@ struct DetailView: View {
                 }
                 .onChange(of: model.detailMode) { _, mode in
                     if mode == .files { hasOpenedFileManager = true }
-                    if mode == .project { hasOpenedProject = true }
                 }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -421,38 +372,9 @@ struct DetailView: View {
                     .opacity(model.detailMode == .files ? 1 : 0)
                     .allowsHitTesting(model.detailMode == .files)
             }
-            if hasOpenedProject {
-                ProjectView(model: model)
-                    .opacity(model.detailMode == .project ? 1 : 0)
-                    .allowsHitTesting(model.detailMode == .project)
-            }
         }
         .onAppear {
             if model.detailMode == .files { hasOpenedFileManager = true }
-            if model.detailMode == .project { hasOpenedProject = true }
-        }
-    }
-
-    /// Opens the Project panel for the selected pane's Space, and closes it
-    /// again while the panel is up. Standalone shells have no Space, so no
-    /// button.
-    @ViewBuilder
-    private var projectToggle: some View {
-        switch model.detailMode {
-        case .project:
-            TitlebarIconButton(systemName: "shippingbox", help: "Project", active: true) {
-                model.closeProject()
-            }
-            .accessibilityIdentifier("titlebar.project")
-        case .terminal:
-            if model.selectedShell == nil, let entry = model.selectedAttachedEntry {
-                TitlebarIconButton(systemName: "shippingbox", help: "Project") {
-                    model.openProject(for: entry)
-                }
-                .accessibilityIdentifier("titlebar.project")
-            }
-        case .files:
-            EmptyView()
         }
     }
 
@@ -477,52 +399,13 @@ struct DetailView: View {
             }
             TabStrip(model: model)
             // On the tabs' centre line, which sits below the strip's own.
-            HStack(spacing: 4) {
-                filesToggle
-                projectToggle
-            }
-            .padding(.top, TabStripMetrics.height - TabStripMetrics.tabHeight)
+            filesToggle
+                .padding(.top, TabStripMetrics.height - TabStripMetrics.tabHeight)
         }
         .padding(.leading, sidebarCollapsed ? 10 : 0)
         .padding(.trailing, 10)
         .frame(height: TabStripMetrics.height)
         .windowTitlebarInteraction()
-    }
-
-    @ViewBuilder
-    private func statusGlyph(_ status: AgentStatus) -> some View {
-        switch status {
-        case .working:
-            SpinnerView(color: Theme.working).frame(width: 13, height: 13)
-        case .blocked:
-            Image(systemName: "exclamationmark.circle")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Theme.warning)
-        case .done:
-            EmptyView()
-        case .idle, .unknown:
-            EmptyView()
-        }
-    }
-
-    @ViewBuilder
-    private func statusPill(_ status: AgentStatus) -> some View {
-        let label: String? = {
-            switch status {
-            case .working: return String(localized: "Working")
-            case .blocked: return String(localized: "Needs input")
-            case .done: return String(localized: "Done")
-            case .idle, .unknown: return nil
-            }
-        }()
-        if let label {
-            Text(label)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(Theme.statusColor(status))
-                .padding(.horizontal, 8)
-                .frame(height: 20)
-                .background(Theme.statusColor(status).opacity(0.13), in: Capsule())
-        }
     }
 
     // MARK: - Terminal

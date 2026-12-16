@@ -307,20 +307,14 @@ final class AppModel: ObservableObject {
     /// from that space's menu; the sheet reads it once, then clears it.
     @Published var newItemSpace: SpaceRef?
     @Published var showSearch = false
-    /// What the right pane shows. `.terminal` is the attached terminal; the other
-    /// modes cover it with a view of their own.
-    enum DetailMode: Equatable { case terminal, files, project }
+    /// What the right pane shows: the attached terminal, or the file manager over it.
+    enum DetailMode: Equatable { case terminal, files }
     @Published var detailMode: DetailMode = .terminal {
         didSet {
-            if detailMode != .project { projectSpaceOverride = nil }
             synchronizeConversationHistory()
             if detailMode == .terminal { markVisibleAgentRead() }
         }
     }
-    /// The Space "Project…" was opened on. Kept apart from `selectedSpace`, the
-    /// sidebar's filter, so opening a Project never narrows the sidebar or
-    /// leaves it listing a different Space than the selected pane.
-    @Published private(set) var projectSpaceOverride: SpaceRef?
     /// True while the file manager specifically is showing. Setting it is the
     /// shorthand the many "go back to the terminal" sites use.
     var isFileManagerActive: Bool {
@@ -361,39 +355,7 @@ final class AppModel: ObservableObject {
         didSet { synchronizeConversationHistory() }
     }
     /// In-window device panel (NSPopover crashes in ViewBridge on macOS 26+ betas).
-    @Published var showDevicePanel = false {
-        // Switching devices takes over the card; the hover details step aside.
-        didSet { if showDevicePanel { setMachineStatsHover(card: false, panel: false, immediately: true) } }
-    }
-    /// Machine stats under the terminal: the sampler state lives in its own object so its
-    /// two-second ticks don't republish the whole app model.
-    let machineStats = MachineStatsModel()
-    /// Per-Space project probes behind the Project detail view.
-    let projects = ProjectInspectorModel()
-    @Published var showMachineStats = false
-    private var machineStatsHoverCard = false
-    private var machineStatsHoverPanel = false
-    private var machineStatsHoverTask: Task<Void, Never>?
-
-    /// Hovering the device card shows the machine stats panel above it, after a
-    /// short pause so passing over the card to click it doesn't flash it. The
-    /// pointer may cross the gap into the panel; leaving both hides it.
-    func setMachineStatsHover(card: Bool? = nil, panel: Bool? = nil, immediately: Bool = false) {
-        if let card { machineStatsHoverCard = card }
-        if let panel { machineStatsHoverPanel = panel }
-        machineStatsHoverTask?.cancel()
-        let wanted = (machineStatsHoverCard || machineStatsHoverPanel) && !showDevicePanel
-        guard wanted != showMachineStats else { return }
-        if immediately {
-            showMachineStats = wanted
-            return
-        }
-        machineStatsHoverTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: wanted ? 450_000_000 : 250_000_000)
-            guard let self, !Task.isCancelled else { return }
-            self.showMachineStats = wanted && !self.showDevicePanel
-        }
-    }
+    @Published var showDevicePanel = false
     @Published var deviceToEdit: Device?
     @Published var sshAuthenticationRequest: SSHAuthenticationRequest?
     @Published var spaceToRename: SpaceEntry?
@@ -406,7 +368,7 @@ final class AppModel: ObservableObject {
     /// Keeps every grazr device on one order and one active account.
     lazy var grazrSync = GrazrSyncCoordinator(model: self)
     /// Agent usage behind the sidebar's opt-in usage row, in its own object
-    /// like `machineStats`, so a reading re-renders only the row. A `var`
+    /// so a reading re-renders only the row. A `var`
     /// so tests can hand in a model whose store runs no real commands;
     /// set it before the sidebar mounts.
     var usage = UsageModel()
@@ -489,38 +451,6 @@ final class AppModel: ObservableObject {
 
     func device(_ id: UUID) -> Device? {
         devices.first { $0.id == id }
-    }
-
-    /// What the Project view probes for a Space: every pane directory in it, the focused one first.
-    /// The Space the Project pane shows: the sidebar's Space filter, else the Space of the
-    /// selected pane, so Project works with no filter set.
-    var projectSpace: SpaceRef? {
-        if let projectSpaceOverride { return projectSpaceOverride }
-        if let selectedSpace { return selectedSpace }
-        guard let selected = selectedPane else { return nil }
-        let state = session(selected.deviceID)
-        let workspace = state.agents.first { $0.paneID == selected.paneID }?.workspaceID
-            ?? state.panes.first { $0.paneID == selected.paneID }?.workspaceID
-        return workspace.map { SpaceRef(deviceID: selected.deviceID, workspaceID: $0) }
-    }
-
-    func projectContext(for space: SpaceRef) -> ProjectContext? {
-        guard let device = device(space.deviceID) else { return nil }
-        let state = session(space.deviceID)
-        guard let label = state.workspaces.first(where: { $0.workspaceID == space.workspaceID })?.label else { return nil }
-        let agents = state.agents.filter { $0.workspaceID == space.workspaceID }
-        let panes = state.panes.filter { $0.workspaceID == space.workspaceID }
-        var focused: String?
-        if let selected = selectedPane, selected.deviceID == space.deviceID {
-            focused = agents.first { $0.paneID == selected.paneID }?.cwd ?? panes.first { $0.paneID == selected.paneID }?.cwd
-        }
-        if focused?.isEmpty != false { focused = agents.first { $0.focused == true }?.cwd }
-        if focused?.isEmpty == true { focused = nil }
-        var cwds: [String] = []
-        for cwd in [focused] + agents.map(\.cwd) + panes.map(\.cwd) {
-            if let cwd, !cwd.isEmpty, !cwds.contains(cwd) { cwds.append(cwd) }
-        }
-        return ProjectContext(device: device, workspaceLabel: label, cwds: cwds, focusedCwd: focused)
     }
 
     func session(_ id: UUID) -> DeviceSessionState {
@@ -1619,26 +1549,6 @@ final class AppModel: ObservableObject {
         selectedShellID = nil
     }
 
-    /// Shows the Project pane, on `space` when one is given.
-    func openProject(_ space: SpaceRef?) {
-        detailMode = .project
-        projectSpaceOverride = space
-        selectedShellID = nil
-    }
-
-    /// The Project panel for the Space a pane lives in: the titlebar button
-    /// and the agent/terminal row menus open it from the pane, not from a
-    /// Space row.
-    func openProject(for entry: AttachedEntry) {
-        openProject(SpaceRef(deviceID: entry.device.id, workspaceID: entry.workspaceID))
-    }
-
-    /// Back to the terminal that was selected before the panel covered it.
-    func closeProject() {
-        guard detailMode == .project else { return }
-        detailMode = .terminal
-    }
-
     func selectAgent(_ ref: PaneRef, revealInSidebar: Bool = true) {
         if !revealInSidebar { sidebarSelectionGeneration += 1 }
         selectedPane = ref
@@ -1652,11 +1562,11 @@ final class AppModel: ObservableObject {
         selectedShellID.flatMap { id in shellSessions.first { $0.id == id } }
     }
 
-    /// The host the machine stats follow: the selected pane's device.
-    var statsDevice: Device? {
+    /// The host the usage row reads: the selected pane's device.
+    var usageDevice: Device? {
         guard !isDetailCovered else { return nil }
         guard let device = selectedShell?.device ?? selectedAttachedEntry?.device else { return nil }
-        return MachineStatsStream.isSupported(device) ? device : nil
+        return device.allowsShellCommands ? device : nil
     }
 
     /// Every click opens another terminal, like New Agent opens another agent.
@@ -3288,7 +3198,7 @@ final class AppModel: ObservableObject {
         Task {
             // A host whose agents are about to be OOM-killed asks first. A host that
             // cannot be sampled in time starts the agent as before.
-            if !ignoringCapacity, let capacity = await hostCapacity(device), capacity.level == .critical {
+            if !ignoringCapacity, let capacity = await HostCapacity.read(device: device), capacity.level == .critical {
                 capacityWarning = CapacityWarning(
                     title: String(localized: "\(device.name) is full"),
                     message: HostCapacityFormat.summary(capacity, device: device.name)
@@ -3361,29 +3271,6 @@ final class AppModel: ObservableObject {
                 }
                 actionError = actionErrorMessage(error, device: device)
             }
-        }
-    }
-
-    /// One sample of `device` for New Agent's capacity check, or nil when the host
-    /// is not Linux, cannot be sampled, or takes longer than `timeout`.
-    private func hostCapacity(_ device: Device, timeout: Double = 4) async -> HostCapacity? {
-        guard MachineStatsStream.isSupported(device) else { return nil }
-        return await withTaskGroup(of: HostCapacity?.self) { group in
-            group.addTask {
-                do {
-                    for try await sample in MachineStatsStream.samples(device: device, frames: 1) {
-                        return MachineStatsComputer.snapshot(previous: nil, current: sample).capacity
-                    }
-                } catch {}
-                return nil
-            }
-            group.addTask {
-                try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
-                return nil
-            }
-            let first = await group.next() ?? nil
-            group.cancelAll()
-            return first
         }
     }
 

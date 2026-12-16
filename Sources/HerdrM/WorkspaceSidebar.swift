@@ -210,7 +210,6 @@ private struct TintedSpaceRow: View {
         .contextMenu {
             Button("New Agent…") { model.showNewAgent(in: entry.ref) }
             Button("New Terminal") { model.openSpace(entry.ref); model.newTerminalInCurrentSpace() }
-            Button("Project…") { model.openProject(entry.ref) }
             Divider()
             Button("Rename…") { model.spaceToRename = entry }
             if let index = siblings.firstIndex(where: { $0.id == entry.id }) {
@@ -352,7 +351,6 @@ private struct GroupedAgentRow: View {
                     model.toggleConversationHistory(for: entry.ref, revealInSidebar: false)
                 }
             }
-            Button("Project…") { model.openProject(for: .agent(entry)) }
             Divider()
             Button("Close…", role: .destructive) { model.requestClosePane(entry.ref, name: entry.title) }
         }

@@ -78,7 +78,6 @@ final class SidebarSpaceRowMenuUIUXTests: XCTestCase {
         XCTAssertTrue(items.contains(String(localized: "Rename Space…")), "known-yes: the row's menu is read: \(items)")
         XCTAssertTrue(items.contains(String(localized: "New Agent…")), "\(items)")
         XCTAssertTrue(items.contains(String(localized: "New Terminal…")), "\(items)")
-        XCTAssertTrue(items.contains(String(localized: "Project…")), "\(items)")
     }
 
     func testCloseAllAsksOnceForWhatTheSidebarLists() throws {
@@ -109,16 +108,6 @@ final class SidebarSpaceRowMenuUIUXTests: XCTestCase {
         model.selectSpace(try XCTUnwrap(model.visibleSpaces.first { $0.ref != space.ref && model.agentCount(in: $0) == 0 }).ref)
         model.requestCloseAllAgents()
         XCTAssertNil(model.closeRequest, "nothing to close asks nothing")
-    }
-
-    func testProjectFromASpaceOpensTheProjectPaneOnThatSpace() throws {
-        let sidebar = try SidebarHarness(spaces: 3, agents: 4, pinnedHeaders: false)
-        let spaces = sidebar.model.visibleSpaces
-
-        try sidebar.chooseFromSpaceMenu("Space 3", String(localized: "Project…"))
-        XCTAssertEqual(sidebar.model.detailMode, .project)
-        XCTAssertEqual(sidebar.model.projectSpace, spaces[2].ref)
-        XCTAssertNil(sidebar.model.selectedSpace, "the sidebar's Space filter is left as it was")
     }
 
     func testNewAgentFromASpaceStartsInThatSpace() throws {

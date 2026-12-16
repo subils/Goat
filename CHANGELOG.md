@@ -7,6 +7,10 @@ the Sparkle update description — a release without a section here fails CI.
 
 ## [Unreleased]
 
+### Removed
+
+- **Machine Stats and the Project panel** (local fork only). The sidebar no longer samples CPU, RAM and disk, and the titlebar and menus no longer open a project inspector.
+
 ## [0.7.4] - 2026-11-13
 
 ### Added

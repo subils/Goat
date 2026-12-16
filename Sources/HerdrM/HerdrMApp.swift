@@ -122,7 +122,6 @@ struct HerdrMApp: App {
     /// Read here as well as in DetailView and Settings: an @AppStorage on the App
     /// invalidates the commands body, so the menu checkmark follows the setting.
     @AppStorage(TerminalDefaults.tabLayoutKey) private var tabLayoutEnabled = true
-    @AppStorage(MachineStatsDefaults.showKey) private var showsMachineStats = true
     @AppStorage(UsageDefaults.showKey) private var showsUsageStats = false
     @AppStorage(UsageDefaults.agentsKey) private var usageAgents = UsageDefaults.defaultAgents
     @AppStorage(SidebarDefaults.groupBySpaceKey) private var groupSidebarBySpace = false
@@ -175,8 +174,6 @@ struct HerdrMApp: App {
             }
 
             CommandGroup(after: .sidebar) {
-                // Off removes the sidebar meters and stops their sampler (one ssh per remote host).
-                Toggle("Show Machine Stats", isOn: $showsMachineStats)
                 // Off by default: on, the sidebar runs the picked agents' usage
                 // commands on the selected pane's device every five minutes.
                 Toggle("Show Agent Usage", isOn: $showsUsageStats)

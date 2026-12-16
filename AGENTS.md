@@ -24,6 +24,12 @@ distribution: the licence is PolyForm Noncommercial.
   are only known from when the app opened. Upstream's lists are still there:
   `defaults write sb.moe.herdrm sidebar.classicLists -bool true`.
 - ⌘T opens a persistent terminal in the current space, with no dialog.
+- Removed at the root, interface and code: Machine Stats (the CPU / RAM / disk line, its
+  panel and sampler) and the Project panel (the cube, its probes, classifier and store).
+  When merging upstream, keep them out. What stays is the warning that a Linux host has no
+  room for another agent: `HostCapacity`, fed by `HostSample`, one short `ssh` read when an
+  agent is created. `projects.json` in Application Support, if an older build wrote it, is
+  no longer read.
 - Small hooks for these in `AppModel`, `ContentView`, `SidebarView` and `HerdrMApp`
   (`git diff v0.7.4`). Upstream's UI tests for the old sidebar lists were not updated.
 - Build with `scripts/local-build.sh` from a normal terminal (XcodeGen lives in
