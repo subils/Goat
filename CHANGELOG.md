@@ -17,6 +17,10 @@ the Sparkle update description — a release without a section here fails CI.
 
 - **Inactive split panes fade** (local fork only), after Herdr's `veil`, in split tabs and beside a local shell.
 
+### Fixed
+
+- **No Keychain question at launch** (local fork only). The relay's keys are read when iPhone access is turned on, and the tailcat key when a tailcat device or *Show Key* needs it, not at every start.
+
 ### Removed
 
 - **Machine Stats and the Project panel** (local fork only). The sidebar no longer samples CPU, RAM and disk, and the titlebar and menus no longer open a project inspector.

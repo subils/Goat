@@ -38,6 +38,8 @@ distribution: the licence is PolyForm Noncommercial.
   ⌃1–⌃9 spaces. A ⌃ number with no space reaches the terminal.
 - Split panes without the keyboard are `veiled`: the terminal's background at 30 % over
   them (`PaneVeil`). It replaces upstream's whole-pane opacity.
+- No Keychain secret is read at launch or on opening Settings: an ad-hoc build is a new
+  app to macOS each time, so every read asks. Keep new reads behind what needs them.
 - ⌘T opens a persistent terminal in the current space, with no dialog.
 - Removed at the root, interface and code: Machine Stats (the CPU / RAM / disk line, its
   panel and sampler) and the Project panel (the cube, its probes, classifier and store).

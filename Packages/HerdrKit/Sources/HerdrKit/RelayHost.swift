@@ -31,8 +31,27 @@ public final class RelayKeychainHostStore: RelayHostStore, @unchecked Sendable {
     private let keychain: RelayKeychain
     private let fileURL: URL
     private let lock = NSLock()
-    public let signingKey: Curve25519.Signing.PrivateKey
-    public let noiseKey: Curve25519.KeyAgreement.PrivateKey
+    private let keyLock = NSLock()
+    private var loadedSigningKey: Curve25519.Signing.PrivateKey?
+    private var loadedNoiseKey: Curve25519.KeyAgreement.PrivateKey?
+
+    // Local change: read (or created) when the relay first needs them, not in `init`,
+    // which runs at every launch even with iPhone access off.
+    public var signingKey: Curve25519.Signing.PrivateKey {
+        keyLock.withLock {
+            let key = loadedSigningKey ?? keychain.signingKey("host.signing")
+            loadedSigningKey = key
+            return key
+        }
+    }
+
+    public var noiseKey: Curve25519.KeyAgreement.PrivateKey {
+        keyLock.withLock {
+            let key = loadedNoiseKey ?? keychain.agreementKey("host.noise")
+            loadedNoiseKey = key
+            return key
+        }
+    }
 
     public init(keychain: RelayKeychain = RelayKeychain(), directory: URL? = nil) {
         self.keychain = keychain
@@ -40,8 +59,6 @@ public final class RelayKeychainHostStore: RelayHostStore, @unchecked Sendable {
             .appendingPathComponent("HerdrM", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         fileURL = dir.appendingPathComponent("relay-phones.json")
-        signingKey = keychain.signingKey("host.signing")
-        noiseKey = keychain.agreementKey("host.noise")
     }
 
     public func phones() -> [RelayPairedPhone] {

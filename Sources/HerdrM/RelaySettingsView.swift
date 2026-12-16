@@ -232,10 +232,13 @@ struct RelaySettingsView: View {
                         Button("Apply", action: applyURL)
                             .disabled(editingURL == controller.relayURL)
                     }
-                    LabeledContent("Mac ID") {
-                        Text(controller.hostID)
-                            .font(.system(size: 11, design: .monospaced))
-                            .textSelection(.enabled)
+                    // Derived from the relay's key, which stays unread while access is off.
+                    if controller.enabled {
+                        LabeledContent("Mac ID") {
+                            Text(controller.hostID)
+                                .font(.system(size: 11, design: .monospaced))
+                                .textSelection(.enabled)
+                        }
                     }
                 }
             }

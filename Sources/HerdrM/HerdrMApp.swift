@@ -26,9 +26,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The test host is a fresh ad-hoc build each run: the Keychain would
         // ask about every item the installed app owns. Tests use their own.
         if !LaunchEnvironment.isTestHost {
-            // Before anything reads them: Keychain items move from the old
-            // bundle id's names (dev.bybee.herdrm.*) to sb.moe.herdrm.*.
-            KeychainServiceMigration.migrateIfNeeded()
+            // Local change: no Keychain secret is read at launch. Each ad-hoc build is a
+            // new app to macOS, which would ask about every one of them. (Upstream moved
+            // the items of its old bundle id here: `KeychainServiceMigration`.)
             // Herdrm on iPhone reaches this Mac through the relay while it's on.
             MainActor.assumeIsolated { RelayHostController.shared.startIfEnabled() }
         }
@@ -959,11 +959,16 @@ struct NotificationSettingsView: View {
 struct TailcatSettingsView: View {
     @ObservedObject var model: AppModel
     @State private var confirmRegenerate = false
+    private var usesTailcat: Bool { model.devices.contains(where: \.isTailcat) }
 
     var body: some View {
         Form {
             Section {
-                TailcatClientKeyRow(publicKey: model.tailcatClientPublicKey)
+                if model.tailcatClientPublicKey == nil, !usesTailcat {
+                    Button("Show Key") { model.loadTailcatClientPublicKey() }
+                } else {
+                    TailcatClientKeyRow(publicKey: model.tailcatClientPublicKey)
+                }
             } header: {
                 Text("Client Public Key")
             } footer: {
@@ -985,7 +990,9 @@ struct TailcatSettingsView: View {
             }
         }
         .padding(20)
-        .onAppear { model.loadTailcatClientPublicKey() }
+        // The key is a Keychain secret, created on first use: without a tailcat device,
+        // only when asked for.
+        .onAppear { if usesTailcat { model.loadTailcatClientPublicKey() } }
         .confirmationDialog(
             String(localized: "Regenerate the tailcat client key?"),
             isPresented: $confirmRegenerate
