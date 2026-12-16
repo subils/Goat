@@ -17,6 +17,8 @@ echo "Building Goat. The first time takes a few minutes…"
   xcodebuild -project HerdrM.xcodeproj -scheme HerdrM -configuration Release -derivedDataPath build.noindex build \
     CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual -skipPackagePluginValidation ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" \
     CURRENT_PROJECT_VERSION="$(git rev-list --count HEAD 2>/dev/null || echo 1)" &&
+  # The symbol table is a third of the executable; the .dSYM beside the app keeps it.
+  strip -x "$APP/Contents/MacOS/Goat" &&
   codesign --force --deep --sign - "$APP" &&
   codesign --verify --deep --strict "$APP"
 } >> "$LOG" 2>&1
