@@ -411,7 +411,7 @@ public enum ConversationJumpNotice: Error, LocalizedError, Sendable, Equatable {
             case "access_denied": return .accessDenied
             default: return .other(code: code)
             }
-        case .connectionFailed, .socketUnavailable, .remoteHerdrDown, .tunnelFailed, .tailcatBridgeFailed: return .disconnected
+        case .connectionFailed, .socketUnavailable, .remoteHerdrDown, .tunnelFailed: return .disconnected
         default: return .other(code: "jump_failed")
         }
     }
@@ -439,7 +439,7 @@ public enum ConversationHistoryError: Error, LocalizedError, Sendable, Equatable
             case "unknown_method", "method_not_found", "unsupported_method": return Self.unsupportedServer
             default: return error
             }
-        case .connectionFailed, .socketUnavailable, .remoteHerdrDown, .tunnelFailed, .tailcatBridgeFailed: return Self.disconnected
+        case .connectionFailed, .socketUnavailable, .remoteHerdrDown, .tunnelFailed: return Self.disconnected
         default: return error
         }
     }

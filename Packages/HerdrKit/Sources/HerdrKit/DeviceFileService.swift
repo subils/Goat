@@ -97,10 +97,6 @@ public actor DeviceFileService {
         let path = try await absolutePath(requestedPath)
         let entries: [DeviceFileEntry]
         switch device.kind {
-        case .tailcat:
-            throw HerdrError.fileOperationFailed(
-                "the Files workspace is not supported over a tailcat tunnel"
-            )
         case .local:
             entries = try Self.listLocalDirectory(at: path)
         case .ssh:
@@ -136,10 +132,6 @@ public actor DeviceFileService {
         )
 
         switch device.kind {
-        case .tailcat:
-            throw HerdrError.fileOperationFailed(
-                "the Files workspace is not supported over a tailcat tunnel"
-            )
         case .local:
             let result = try await Self.copyLocalFile(
                 from: localURL,
@@ -192,10 +184,6 @@ public actor DeviceFileService {
         )
 
         switch device.kind {
-        case .tailcat:
-            throw HerdrError.fileOperationFailed(
-                "the Files workspace is not supported over a tailcat tunnel"
-            )
         case .local:
             return try await Self.copyLocalFile(
                 from: URL(fileURLWithPath: source),
@@ -239,8 +227,6 @@ public actor DeviceFileService {
     /// process, or one SSH exec on the same connection settings as the rest.
     public func run(_ command: String, timeout: TimeInterval = 30) async throws -> Data {
         switch device.kind {
-        case .tailcat:
-            throw HerdrError.fileOperationFailed("commands are not supported over a tailcat tunnel")
         case .local:
             return try await SSHFileProcess.capture(
                 executableURL: URL(fileURLWithPath: "/bin/sh"),
@@ -266,8 +252,6 @@ public actor DeviceFileService {
     /// process and cancellation still throw.
     public func runCollecting(_ command: String, timeout: TimeInterval = 30) async throws -> CollectedOutput {
         switch device.kind {
-        case .tailcat:
-            throw HerdrError.fileOperationFailed("commands are not supported over a tailcat tunnel")
         case .local:
             return try await SSHFileProcess.captureCollecting(
                 executableURL: URL(fileURLWithPath: "/bin/sh"),
@@ -305,10 +289,6 @@ public actor DeviceFileService {
 
     private func homeDirectory() async throws -> String {
         switch device.kind {
-        case .tailcat:
-            throw HerdrError.fileOperationFailed(
-                "the Files workspace is not supported over a tailcat tunnel"
-            )
         case .local:
             return NSHomeDirectory()
         case .ssh:
@@ -351,10 +331,6 @@ public actor DeviceFileService {
 
     private func pathExists(_ path: String) async throws -> Bool {
         switch device.kind {
-        case .tailcat:
-            throw HerdrError.fileOperationFailed(
-                "the Files workspace is not supported over a tailcat tunnel"
-            )
         case .local:
             return FileManager.default.fileExists(atPath: path)
         case .ssh:

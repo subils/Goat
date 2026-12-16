@@ -179,8 +179,6 @@ extension Device {
             return String(localized: "This Mac · herdr.sock")
         case .ssh(let target):
             return String(localized: "\(target) · SSH")
-        case .tailcat:
-            return String(localized: "tailcat tunnel")
         }
     }
 }

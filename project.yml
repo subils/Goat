@@ -11,8 +11,6 @@ options:
 packages:
   HerdrKit:
     path: Packages/HerdrKit
-  HerdrTailcat:
-    path: Packages/HerdrTailcat
   GhosttyTerminal:
     url: https://github.com/Lakr233/libghostty-spm
     # Prebuilt libghostty xcframework — pin exactly and review the checksum diff
@@ -37,8 +35,6 @@ targets:
       - path: Resources/Localizable.xcstrings
     dependencies:
       - package: HerdrKit
-      - package: HerdrTailcat
-        product: HerdrTailcat
       - package: GhosttyTerminal
         product: GhosttyTerminal
       # Same pinned package: the iTerm2-Color-Schemes theme catalog (MIT),

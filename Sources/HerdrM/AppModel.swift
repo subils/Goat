@@ -374,9 +374,6 @@ final class AppModel: ObservableObject {
     /// so tests can hand in a model whose store runs no real commands;
     /// set it before the sidebar mounts.
     var usage = UsageModel()
-    /// The install's tailcat client public key ("nodekey:…") for hosts' allow
-    /// lists. Loaded on demand, so users without tailcat devices never create one.
-    @Published var tailcatClientPublicKey: String?
     /// Local addition: working Claude Code subagents by session id (Subagents.swift).
     @Published var subagents: [String: [ClaudeSubagent]] = [:]
     let subagentWatcher = SubagentWatcher()
@@ -1638,7 +1635,7 @@ final class AppModel: ObservableObject {
 
     /// Merges live herdr named sessions in as extra Local devices (issue #81)
     /// and drops ones whose session went away. Discovered, never persisted:
-    /// named sessions come and go, unlike user-added SSH/tailcat devices.
+    /// named sessions come and go, unlike user-added SSH devices.
     func refreshNamedSessions(configDirectory: URL? = nil) {
         let discovered = HerdrSessionDiscovery.namedSessions(configDirectory: configDirectory)
             .map(HerdrSessionDiscovery.device(for:))
@@ -2073,22 +2070,17 @@ final class AppModel: ObservableObject {
                 AgentAttachmentCapabilityRegistry(manifests: manifests)
             let advertised = manifests.map(\.agent)
             let catalogDevice = await service.device
-            if case .tailcat = catalogDevice.kind {
-                // Tailcat carries only the RPC socket, with no remote shell.
-                sessions[deviceID]?.agentCatalog = .loaded(kinds: advertised)
-            } else {
-                // Herdr supports OMP through its lifecycle extension, so it has
-                // no screen-detection manifest in server.agent_manifests.
-                let found = try await service.installedAgents(
-                    from: advertised,
-                    includingIntegrationKinds: ["omp"],
-                    overrides: catalogDevice.isLocal ? AgentBinaryOverrides.load() : [:]
-                )
-                sessions[deviceID]?.agentCatalog = .loaded(
-                    kinds: found.map(\.kind),
-                    paths: Dictionary(uniqueKeysWithValues: found.map { ($0.kind, $0.path) })
-                )
-            }
+            // Herdr supports OMP through its lifecycle extension, so it has
+            // no screen-detection manifest in server.agent_manifests.
+            let found = try await service.installedAgents(
+                from: advertised,
+                includingIntegrationKinds: ["omp"],
+                overrides: catalogDevice.isLocal ? AgentBinaryOverrides.load() : [:]
+            )
+            sessions[deviceID]?.agentCatalog = .loaded(
+                kinds: found.map(\.kind),
+                paths: Dictionary(uniqueKeysWithValues: found.map { ($0.kind, $0.path) })
+            )
         } catch {
             sessions[deviceID]?.agentCatalog = .failed(error.localizedDescription)
         }
@@ -2155,56 +2147,6 @@ final class AppModel: ObservableObject {
         startSession(device)
         probeOSIfNeeded(device)
         setDeviceFilter(device.id)
-    }
-
-    /// Adds a tailcat-tunnel device. The token is a bearer credential and goes
-    /// straight to the Keychain — devices.json never sees it.
-    func addTailcatDevice(name: String, token: String) {
-        let device = Device(name: name, kind: .tailcat)
-        do {
-            try TailcatCredentialStore.setToken(token, for: device.id)
-        } catch {
-            actionError = error.localizedDescription
-            return
-        }
-        devices.append(device)
-        store.save(devices)
-        startSession(device)
-        setDeviceFilter(device.id)
-    }
-
-    /// Loads the tailcat client public key, generating the key on first use.
-    func loadTailcatClientPublicKey() {
-        guard tailcatClientPublicKey == nil else { return }
-        do {
-            tailcatClientPublicKey = try TailcatClientKeyStore.publicKey()
-        } catch {
-            actionError = error.localizedDescription
-        }
-    }
-
-    /// Replaces the tailcat client key and reconnects every tailcat device so
-    /// its bridge comes back up with the new identity.
-    func regenerateTailcatClientKey() {
-        do {
-            tailcatClientPublicKey = try TailcatClientKeyStore.regenerate()
-        } catch {
-            actionError = error.localizedDescription
-            return
-        }
-        let ids = devices.filter(\.isTailcat).map(\.id)
-        let stale = ids.compactMap { detachSession($0) }
-        Task { [weak self] in
-            // A live bridge is reused as-is by ensureUp, so it must be gone
-            // before the new sessions connect — await the teardown rather than
-            // let stopSession's detached disconnect race the restart.
-            for service in stale { await service.disconnect() }
-            for id in ids { await TailcatBridgeManager.shared.tearDown(deviceID: id) }
-            guard let self else { return }
-            for id in ids {
-                if let device = self.device(id) { self.startSession(device) }
-            }
-        }
     }
 
     func saveSSHPassword(_ password: String, for request: SSHAuthenticationRequest) {
@@ -2282,36 +2224,9 @@ final class AppModel: ObservableObject {
         return try await service(for: device).remoteNamedSessions()
     }
 
-    /// Renames a tailcat device and/or replaces its token. A new token
-    /// reconnects the device so its bridge comes back up with it.
-    func updateTailcatDevice(_ id: UUID, name: String, token: String) {
-        guard let index = devices.firstIndex(where: { $0.id == id }), devices[index].isTailcat else { return }
-        let stored = (try? TailcatCredentialStore.token(for: id)) ?? nil
-        if stored != token {
-            do {
-                try TailcatCredentialStore.setToken(token, for: id)
-            } catch {
-                actionError = error.localizedDescription
-                return
-            }
-            let stale = detachSession(id)
-            Task { [weak self] in
-                // A live bridge is reused as-is by ensureUp, so it must be gone
-                // before the session reconnects with the new token.
-                await stale?.disconnect()
-                await TailcatBridgeManager.shared.tearDown(deviceID: id)
-                guard let self, let device = self.device(id) else { return }
-                self.startSession(device)
-            }
-        }
-        devices[index].name = name
-        store.save(devices)
-    }
-
     func removeDevice(_ device: Device) {
         guard !device.isLocal else { return }
         removeSSHPassword(for: device.id)
-        TailcatCredentialStore.removeToken(for: device.id)
         if sshAuthenticationRequest?.deviceID == device.id { sshAuthenticationRequest = nil }
         stopSession(device.id)
         forgetAttention(on: device.id)

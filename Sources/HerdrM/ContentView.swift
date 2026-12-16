@@ -945,26 +945,14 @@ private struct PaneDivider: View {
 }
 
 struct AddDeviceSheet: View {
-    enum Transport: String, CaseIterable {
-        case ssh
-        case tailcat
-    }
-
     @ObservedObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var target = ""
-    @State private var transport: Transport = .ssh
-    @State private var token = ""
     @State private var session = ""
 
     private var canAdd: Bool {
-        switch transport {
-        case .ssh:
-            return !target.trimmingCharacters(in: .whitespaces).isEmpty
-                && Device.isValidSessionName(session)
-        case .tailcat: return !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }
+        !target.trimmingCharacters(in: .whitespaces).isEmpty && Device.isValidSessionName(session)
     }
 
     var body: some View {
@@ -972,51 +960,23 @@ struct AddDeviceSheet: View {
             SheetHeader(
                 systemImage: "desktopcomputer",
                 title: String(localized: "Add Device"),
-                subtitle: transport == .ssh
-                    ? String(localized: "Uses OpenSSH config, agent, Tailscale SSH, or password")
-                    : String(localized: "WireGuard tunnel to a herdr behind NAT — no VPN, no account")
+                subtitle: String(localized: "Uses OpenSSH config, agent, Tailscale SSH, or password")
             )
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
             VStack(alignment: .leading, spacing: ui(8)) {
-                Picker("", selection: $transport) {
-                    Text(String(localized: "SSH")).tag(Transport.ssh)
-                    Text(String(localized: "Tailcat")).tag(Transport.tailcat)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                Spacer().frame(height: ui(4))
                 SheetSectionLabel("NAME")
                 TextField("mac-studio", text: $name)
                     .textFieldStyle(.roundedBorder)
                 Spacer().frame(height: ui(8))
-                if transport == .ssh {
-                    SheetSectionLabel("SSH TARGET")
-                    TextField("vincent@10.10.10.87", text: $target)
-                        .textFieldStyle(.roundedBorder)
-                    Text("user@host, a ~/.ssh/config alias, or user@host:port for a custom port.")
-                        .font(.system(size: ui(10.5)))
-                        .foregroundStyle(Theme.textTertiary)
-                    Spacer().frame(height: ui(8))
-                    SSHSessionField(session: $session)
-                } else {
-                    SheetSectionLabel("TAILCAT TOKEN")
-                    TextField("tcpGFwWCD…", text: $token)
-                        .textFieldStyle(.roundedBorder)
-                        .font(.system(size: ui(11), design: .monospaced))
-                    Text("On the remote Mac: `herdr plugin install lbr77/herdr-plugin-tailcat`, then `herdr plugin action invoke herdr.tailcat.token` and paste the token here. The WireGuard tunnel is built in — no external tool. The token is stored in the Keychain. Standalone shells and the Files workspace need SSH.")
-                        .font(.system(size: ui(10.5)))
-                        .foregroundStyle(Theme.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer().frame(height: ui(8))
-                    SheetSectionLabel("CLIENT PUBLIC KEY")
-                    TailcatClientKeyRow(publicKey: model.tailcatClientPublicKey)
-                    Text("If the host uses an allow list, add this key to it so only this Mac can connect: one key per line in `allow.list` under `herdr plugin config-dir herdr.tailcat`, then `herdr plugin action invoke herdr.tailcat.restart`.")
-                        .font(.system(size: ui(10.5)))
-                        .foregroundStyle(Theme.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .onAppear { model.loadTailcatClientPublicKey() }
-                }
+                SheetSectionLabel("SSH TARGET")
+                TextField("vincent@10.10.10.87", text: $target)
+                    .textFieldStyle(.roundedBorder)
+                Text("user@host, a ~/.ssh/config alias, or user@host:port for a custom port.")
+                    .font(.system(size: ui(10.5)))
+                    .foregroundStyle(Theme.textTertiary)
+                Spacer().frame(height: ui(8))
+                SSHSessionField(session: $session)
             }
             .padding(ui(16))
 
@@ -1028,21 +988,13 @@ struct AddDeviceSheet: View {
                     .keyboardShortcut(.cancelAction)
                 Button("Add Device") {
                     let trimmedName = name.trimmingCharacters(in: .whitespaces)
-                    switch transport {
-                    case .ssh:
-                        let trimmedTarget = target.trimmingCharacters(in: .whitespaces)
-                        let sessionName = Device.normalizedSessionName(session)
-                        model.addDevice(
-                            name: trimmedName.isEmpty ? (sessionName ?? trimmedTarget) : trimmedName,
-                            sshTarget: trimmedTarget,
-                            sessionName: sessionName
-                        )
-                    case .tailcat:
-                        model.addTailcatDevice(
-                            name: trimmedName.isEmpty ? String(localized: "Tailcat Device") : trimmedName,
-                            token: token.trimmingCharacters(in: .whitespacesAndNewlines)
-                        )
-                    }
+                    let trimmedTarget = target.trimmingCharacters(in: .whitespaces)
+                    let sessionName = Device.normalizedSessionName(session)
+                    model.addDevice(
+                        name: trimmedName.isEmpty ? (sessionName ?? trimmedTarget) : trimmedName,
+                        sshTarget: trimmedTarget,
+                        sessionName: sessionName
+                    )
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)
@@ -1123,37 +1075,6 @@ struct SSHSessionField: View {
                     .foregroundStyle(Theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-        }
-    }
-}
-
-/// The tailcat client public key as selectable text with a Copy button.
-/// Shared by the Add Device sheet and the Tailcat settings tab.
-struct TailcatClientKeyRow: View {
-    let publicKey: String?
-    @State private var copied = false
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: ui(8)) {
-            Text(publicKey ?? "—")
-                .font(.system(size: ui(11), design: .monospaced))
-                .textSelection(.enabled)
-                // A nodekey is wider than the sheet; wrap rather than truncate
-                // so the whole key stays visible and selectable.
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button(copied ? String(localized: "Copied") : String(localized: "Copy")) {
-                guard let publicKey else { return }
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(publicKey, forType: .string)
-                copied = true
-                Task {
-                    try? await Task.sleep(nanoseconds: 1_500_000_000)
-                    copied = false
-                }
-            }
-            .controlSize(.small)
-            .disabled(publicKey == nil)
         }
     }
 }
@@ -1285,15 +1206,7 @@ struct NewSpaceSheet: View {
 
                 SheetSectionLabel("DIRECTORY")
                 DirectoryPickerField(model: model, device: chosenDevice, path: $directory)
-                if chosenDevice.isTailcat {
-                    // A tailcat tunnel carries only the herdr socket: no folder
-                    // listing and no remote $HOME to expand "~" against. The path
-                    // goes to herdr verbatim, so any host's syntax works (/…, C:\…).
-                    Text(String(localized: "Full path on \(chosenDevice.name), e.g. /Users/me/project or C:\\project; folder browsing and ~ aren't available over a tailcat tunnel"))
-                        .font(.system(size: ui(10.5)))
-                        .foregroundStyle(Theme.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else if !chosenDevice.isLocal {
+                if !chosenDevice.isLocal {
                     Text(String(localized: "Path on \(chosenDevice.name); ~ expands to its home directory"))
                         .font(.system(size: ui(10.5)))
                         .foregroundStyle(Theme.textTertiary)
@@ -1329,16 +1242,10 @@ struct NewSpaceSheet: View {
         .onAppear {
             deviceID = model.deviceFilter ?? model.devices.first?.id ?? Device.local.id
         }
-        .onChange(of: deviceID) { _, _ in
-            if chosenDevice.isTailcat && directory.hasPrefix("~") { directory = "" }
-        }
     }
 
     private var canCreate: Bool {
-        let trimmed = directory.trimmingCharacters(in: .whitespaces)
-        if trimmed.isEmpty { return false }
-        // "~" needs the remote home, which only a shell (SSH) can tell us.
-        return !(chosenDevice.isTailcat && trimmed.hasPrefix("~"))
+        !directory.trimmingCharacters(in: .whitespaces).isEmpty
     }
 }
 
@@ -1390,13 +1297,9 @@ struct DirectoryPickerField: View {
                     }
                 }
             }
-            if !device.isTailcat {
-                browser
-            }
+            browser
         }
         .task(id: "\(device.id.uuidString)|\(path)") {
-            // A tailcat tunnel can't list folders; there's nothing to browse.
-            guard !device.isTailcat else { return }
             // Debounce: retyping cancels this task before the sleep ends.
             try? await Task.sleep(nanoseconds: 250_000_000)
             guard !Task.isCancelled else { return }
@@ -1565,12 +1468,8 @@ struct NewTerminalSheet: View {
         spaces.first { $0.workspaceID == workspaceID }?.label ?? String(localized: "a Herdr space")
     }
 
-    /// Standalone shells run over SSH; a tailcat tunnel carries only the herdr
-    /// socket, so its terminals must live in a space.
-    private var allowsStandalone: Bool { !chosenDevice.isTailcat }
-
     private var subtitle: String {
-        if isStandalone && allowsStandalone {
+        if isStandalone {
             return chosenDevice.isLocal
                 ? String(localized: "Start a login shell on this Mac")
                 : String(localized: "Connect to \(chosenDevice.name) over SSH")
@@ -1605,24 +1504,15 @@ struct NewTerminalSheet: View {
                 // A herdr space gives a persistent, reattachable server-owned
                 // shell; Standalone is an app-owned process (plain login shell
                 // or ssh) that needs no herdr on the device at all.
-                if !allowsStandalone && spaces.isEmpty {
-                    Text(String(localized: "\(chosenDevice.name) has no spaces yet. Terminals over a tailcat tunnel need a space; create one first."))
-                        .font(.system(size: ui(11.5)))
-                        .foregroundStyle(Theme.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    Picker("SPACE", selection: $workspaceID) {
-                        ForEach(spaces) { workspace in
-                            Text(workspace.label).tag(workspace.workspaceID)
-                        }
-                        if allowsStandalone {
-                            Text("Standalone (not in a space)").tag("")
-                        }
+                Picker("SPACE", selection: $workspaceID) {
+                    ForEach(spaces) { workspace in
+                        Text(workspace.label).tag(workspace.workspaceID)
                     }
-                    .labelsHidden()
-                    .fixedSize()
+                    Text("Standalone (not in a space)").tag("")
                 }
-                if isStandalone && allowsStandalone {
+                .labelsHidden()
+                .fixedSize()
+                if isStandalone {
                     Text("Runs in this app only; closing Goat ends the shell.")
                         .font(.system(size: ui(11.5)))
                         .foregroundStyle(Theme.textTertiary)
@@ -1647,7 +1537,6 @@ struct NewTerminalSheet: View {
                 .buttonStyle(.borderedProminent)
                 .tint(Theme.accent)
                 .keyboardShortcut(.defaultAction)
-                .disabled(isStandalone && !allowsStandalone)
             }
             .padding(.horizontal, ui(16))
             .padding(.vertical, ui(12))
@@ -1668,11 +1557,6 @@ struct NewTerminalSheet: View {
             workspaceID = preferredSpace.flatMap { preferred in
                 spaces.contains { $0.workspaceID == preferred } ? preferred : nil
             } ?? spaces.first?.workspaceID ?? ""
-        }
-        .onChange(of: spaces.map(\.workspaceID)) { _, ids in
-            // Spaces can arrive after the sheet opens; without a Standalone
-            // fallback, select one rather than leave the picker empty.
-            if isStandalone && !allowsStandalone { workspaceID = ids.first ?? "" }
         }
     }
 }
@@ -2206,13 +2090,10 @@ struct EditDeviceSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var target = ""
-    @State private var token = ""
     @State private var session = ""
 
     private var canSave: Bool {
-        device.isTailcat
-            ? !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            : !target.trimmingCharacters(in: .whitespaces).isEmpty && Device.isValidSessionName(session)
+        !target.trimmingCharacters(in: .whitespaces).isEmpty && Device.isValidSessionName(session)
     }
 
     /// Scanning only makes sense for the host the device is saved with: an
@@ -2229,9 +2110,7 @@ struct EditDeviceSheet: View {
             SheetHeader(
                 systemImage: "pencil",
                 title: String(localized: "Edit Device"),
-                subtitle: device.isTailcat
-                    ? String(localized: "Changing the tailcat token reconnects the device")
-                    : String(localized: "Changing the SSH target or session reconnects the device")
+                subtitle: String(localized: "Changing the SSH target or session reconnects the device")
             )
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
@@ -2240,18 +2119,11 @@ struct EditDeviceSheet: View {
                 TextField("Name", text: $name)
                     .textFieldStyle(.roundedBorder)
                 Spacer().frame(height: ui(8))
-                if device.isTailcat {
-                    SheetSectionLabel("TAILCAT TOKEN")
-                    TextField("tcpGFwWCD…", text: $token)
-                        .textFieldStyle(.roundedBorder)
-                        .font(.system(size: ui(11), design: .monospaced))
-                } else {
-                    SheetSectionLabel("SSH TARGET")
-                    TextField("SSH target", text: $target)
-                        .textFieldStyle(.roundedBorder)
-                    Spacer().frame(height: ui(8))
-                    SSHSessionField(session: $session, findSessions: findSessions)
-                }
+                SheetSectionLabel("SSH TARGET")
+                TextField("SSH target", text: $target)
+                    .textFieldStyle(.roundedBorder)
+                Spacer().frame(height: ui(8))
+                SSHSessionField(session: $session, findSessions: findSessions)
             }
             .padding(ui(16))
 
@@ -2263,21 +2135,13 @@ struct EditDeviceSheet: View {
                     .keyboardShortcut(.cancelAction)
                 Button("Save") {
                     let trimmedName = name.trimmingCharacters(in: .whitespaces)
-                    if device.isTailcat {
-                        model.updateTailcatDevice(
-                            device.id,
-                            name: trimmedName.isEmpty ? device.name : trimmedName,
-                            token: token.trimmingCharacters(in: .whitespacesAndNewlines)
-                        )
-                    } else {
-                        let trimmedTarget = target.trimmingCharacters(in: .whitespaces)
-                        model.updateDevice(
-                            device.id,
-                            name: trimmedName.isEmpty ? trimmedTarget : trimmedName,
-                            sshTarget: trimmedTarget,
-                            sessionName: session
-                        )
-                    }
+                    let trimmedTarget = target.trimmingCharacters(in: .whitespaces)
+                    model.updateDevice(
+                        device.id,
+                        name: trimmedName.isEmpty ? trimmedTarget : trimmedName,
+                        sshTarget: trimmedTarget,
+                        sessionName: session
+                    )
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)
@@ -2293,9 +2157,6 @@ struct EditDeviceSheet: View {
             name = device.name
             target = device.sshTarget ?? ""
             session = device.sessionName ?? ""
-            if device.isTailcat {
-                token = ((try? TailcatCredentialStore.token(for: device.id)) ?? nil) ?? ""
-            }
         }
     }
 }

@@ -2,14 +2,11 @@ import Foundation
 
 /// A machine running herdr. `local` talks straight to the Unix socket;
 /// `ssh` reaches the remote socket through an OpenSSH stream-local forward
-/// (Unix hosts) or `herdr remote-api-bridge` over SSH stdio (Windows hosts);
-/// `tailcat` reaches a socket exposed by the herdr.tailcat server plugin
-/// through a WireGuard/DERP tunnel (token in the Keychain, keyed by id).
+/// (Unix hosts) or `herdr remote-api-bridge` over SSH stdio (Windows hosts).
 public struct Device: Codable, Sendable, Identifiable, Equatable, Hashable {
     public enum Kind: Codable, Sendable, Equatable, Hashable {
         case local
         case ssh(target: String)   // e.g. "vincent@10.10.10.87" or "vincent@mac-studio.tail"
-        case tailcat
     }
 
     public var id: UUID
@@ -80,11 +77,6 @@ public struct Device: Codable, Sendable, Identifiable, Equatable, Hashable {
         return nil
     }
 
-    public var isTailcat: Bool {
-        if case .tailcat = kind { return true }
-        return false
-    }
-
     /// A named herdr session surfaced as a Local device (issue #81): local, but
     /// pointed at `~/.config/herdr/sessions/<name>/herdr.sock` via `socketPath`.
     public var isNamedSession: Bool {
@@ -97,7 +89,6 @@ public struct Device: Codable, Sendable, Identifiable, Equatable, Hashable {
         case .ssh(let target):
             if let sessionName { return "\(target) · session \(sessionName) · SSH" }
             return "\(target) · SSH"
-        case .tailcat: return "tailcat tunnel"
         }
     }
 }
@@ -106,6 +97,9 @@ public struct Device: Codable, Sendable, Identifiable, Equatable, Hashable {
 public final class DeviceStore: @unchecked Sendable {
     private let fileURL: URL
     private let queue = DispatchQueue(label: "sb.moe.herdrm.devices")
+    /// Entries of a kind this app doesn't know, such as HerdrM's tailcat devices. The
+    /// file is shared with HerdrM, so they are skipped and written back untouched.
+    private var unknown: [JSONValue] = []
 
     public init(directory: URL? = nil) {
         let base = directory ?? FileManager.default
@@ -118,9 +112,15 @@ public final class DeviceStore: @unchecked Sendable {
     public func load() -> [Device] {
         queue.sync {
             guard let data = try? Data(contentsOf: fileURL),
-                  let devices = try? JSONDecoder().decode([Device].self, from: data),
-                  !devices.isEmpty
+                  let entries = try? JSONDecoder().decode([JSONValue].self, from: data)
             else { return [.local] }
+            unknown = []
+            let devices = entries.compactMap { entry -> Device? in
+                let device = (try? JSONEncoder().encode(entry))
+                    .flatMap { try? JSONDecoder().decode(Device.self, from: $0) }
+                if device == nil { unknown.append(entry) }
+                return device
+            }
             // Local is always present and always first.
             var list = devices.filter { !$0.isLocal }
             list.insert(.local, at: 0)
@@ -132,7 +132,9 @@ public final class DeviceStore: @unchecked Sendable {
         queue.sync {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            if let data = try? encoder.encode(devices) {
+            let known = (try? encoder.encode(devices))
+                .flatMap { try? JSONDecoder().decode([JSONValue].self, from: $0) }
+            if let known, let data = try? encoder.encode(known + unknown) {
                 try? data.write(to: fileURL, options: .atomic)
             }
         }

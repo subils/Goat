@@ -76,7 +76,6 @@ exit 0
 }
 
 extension Device {
-    /// Whether the app can run a POSIX sh command there: not on Windows hosts, nor
-    /// over tailcat, which carries only the herdr socket.
-    public var allowsShellCommands: Bool { !isTailcat && osID?.lowercased() != "windows" }
+    /// Whether the app can run a POSIX sh command there: not on Windows hosts.
+    public var allowsShellCommands: Bool { osID?.lowercased() != "windows" }
 }

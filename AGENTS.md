@@ -81,8 +81,11 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   no longer read.
 - Also removed at the root, as this Mac doesn't use them: the iPhone app and all it needed
   (`HerdrMobile`, `HerdrSSH`, the relay and its pairing, the chat transcripts). Keep them
-  out when merging. Data an older build left is neither read nor deleted: the Keychain
-  items of service `sb.moe.herdrm.relay` and `relay-phones.json` in Application Support.
+  out when merging. Tailcat too (`HerdrTailcat`, a whole Go
+  runtime that started with the app): other machines are reached over SSH. Data an older
+  build left is neither read nor deleted: the Keychain items of services
+  `sb.moe.herdrm.relay`, `sb.moe.herdrm.tailcat-token` and `sb.moe.herdrm.tailcat-client-key`,
+  and `relay-phones.json` in Application Support.
 - Small hooks for these in `AppModel`, `ContentView`, `SidebarView` and `HerdrMApp`
   (`git diff v0.7.4`). Upstream's UI tests for the old sidebar lists were not updated.
 - Build with `scripts/local-build.sh` from a normal terminal (XcodeGen lives in

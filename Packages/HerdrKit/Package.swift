@@ -7,20 +7,13 @@ let package = Package(
     products: [
         .library(name: "HerdrKit", targets: ["HerdrKit"])
     ],
-    dependencies: [
-        .package(path: "../HerdrTailcat")
-    ],
     targets: [
         .target(
             name: "HerdrKit",
-            dependencies: [
-                .product(name: "HerdrTailcat", package: "HerdrTailcat")
-            ],
             linkerSettings: [.linkedFramework("Security")]
         ),
         .testTarget(name: "HerdrKitTests", dependencies: ["HerdrKit"])
     ],
-    // Keep Swift 5 semantics; the bump to tools 6.0 is only for the iOS 18
-    // platform literal, not a move to the Swift 6 language mode.
+    // Swift 5 semantics: tools 6.0 is not a move to the Swift 6 language mode.
     swiftLanguageModes: [.v5]
 )

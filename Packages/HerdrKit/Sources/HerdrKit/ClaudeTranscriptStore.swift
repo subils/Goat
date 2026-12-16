@@ -41,7 +41,7 @@ public actor ClaudeTranscriptStore {
     }
 
     public static func isSupported(_ device: Device) -> Bool {
-        !device.isTailcat && device.osID?.lowercased() != "windows"
+        device.osID?.lowercased() != "windows"
     }
 
     /// Claude session ids are UUIDs; anything else never reaches a shell.

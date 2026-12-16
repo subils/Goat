@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Per-device provider usage states behind the sidebar's usage row. One
 /// refresh fans the picked providers' reads on one device out over a task
-/// group; a failed run — device offline, timeout, tailcat refusal — becomes
+/// group; a failed run — device offline, timeout — becomes
 /// that provider's `.failed` state, so one stuck agent never blanks the
 /// others. `.failed` only ever comes from a thrown error: a successful run
 /// that decodes to nothing lands as `.unknown`.

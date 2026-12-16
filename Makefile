@@ -8,9 +8,7 @@ gen:
 build: gen
 	xcodebuild -project HerdrM.xcodeproj -scheme HerdrM -configuration Debug -derivedDataPath build build CODE_SIGN_IDENTITY="$(CODE_SIGN_IDENTITY)" CODE_SIGN_STYLE=Manual -skipPackagePluginValidation | tail -5
 
-# Optimised build, ad-hoc signed, as Goat.app. Re-signed without the hardened runtime,
-# whose library validation refuses the bundled Tailcat framework when the app has no
-# Team ID. To install, copy it over /Applications/Goat.app with Goat closed.
+# Optimised build, ad-hoc signed, as Goat.app. To install, copy it over /Applications/Goat.app with Goat closed.
 release:
 	./scripts/local-build.sh
 

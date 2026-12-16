@@ -115,8 +115,8 @@ final class ClaudeHistoryProviderTests: XCTestCase {
 
     func testUnsupportedDevicesAndSessionIDsNeverStartAReader() async throws {
         let store = ClaudeTranscriptStore()
-        let tailcat = Device(name: "tc", kind: .tailcat)
-        let snapshot = try await store.snapshot(device: tailcat, sessionID: sessionID)
+        let windows = Device(name: "w", kind: .ssh(target: "w"), osID: "windows")
+        let snapshot = try await store.snapshot(device: windows, sessionID: sessionID)
         guard case .unavailable("unsupported_device") = snapshot else { return XCTFail("\(snapshot)") }
         let local = Device(name: "l", kind: .local)
         let injected = try await store.snapshot(device: local, sessionID: "x'; rm -rf ~; '")

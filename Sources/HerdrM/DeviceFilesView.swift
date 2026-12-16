@@ -143,11 +143,11 @@ struct DeviceFilesView: View {
         // stop here, as leaving Files did before multi-file transfers.
         .onDisappear { transfer.cancel() }
         .onChange(of: model.deviceFilter) { _, deviceID in
-            if let deviceID, transferDevices.contains(where: { $0.id == deviceID }) {
+            if let deviceID, model.devices.contains(where: { $0.id == deviceID }) {
                 targetDeviceID = deviceID
             }
         }
-        .onChange(of: transferDevices.map(\.id)) { _, ids in
+        .onChange(of: model.devices.map(\.id)) { _, ids in
             if !ids.contains(targetDeviceID) {
                 targetDeviceID = preferredTargetDeviceID()
             }
@@ -195,7 +195,7 @@ struct DeviceFilesView: View {
                 .font(.system(size: ui(11.5)))
                 .foregroundStyle(Theme.textTertiary)
             Picker("", selection: $targetDeviceID) {
-                ForEach(transferDevices) { device in
+                ForEach(model.devices) { device in
                     Text(device.name).tag(device.id)
                 }
             }
@@ -295,14 +295,8 @@ struct DeviceFilesView: View {
         !transfer.isTransferring && !local.isLoading && !target.isLoading && !target.selectedEntries.isEmpty
     }
 
-    /// Devices that can browse and transfer files. A tailcat tunnel carries
-    /// only the herdr socket — no file system access — so it's left out.
-    private var transferDevices: [Device] {
-        model.devices.filter { !$0.isTailcat }
-    }
-
     private func preferredTargetDeviceID() -> UUID {
-        let devices = transferDevices
+        let devices = model.devices
         if let filtered = model.deviceFilter, devices.contains(where: { $0.id == filtered }) { return filtered }
         return devices.first(where: { !$0.isLocal })?.id
             ?? devices.first?.id
