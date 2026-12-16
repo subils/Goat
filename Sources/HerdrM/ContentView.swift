@@ -374,9 +374,10 @@ struct DetailView: View {
     var body: some View {
         VStack(spacing: 0) {
             titlebar
-                .background(Theme.contentBackground)
+                .background(VisualEffectView(material: .sidebar))
                 .zIndex(1)
-            Rectangle().fill(Theme.hairline).frame(height: 1)
+            // The selected tab runs into the terminal below it, so no line there.
+            if model.isDetailCovered { Rectangle().fill(Theme.hairline).frame(height: 1) }
             detailContent
                 .onAppear { model.showsTabLayout = tabLayoutEnabled }
                 .onChange(of: tabLayoutEnabled) { _, enabled in model.showsTabLayout = enabled }
@@ -455,103 +456,31 @@ struct DetailView: View {
         }
     }
 
-    // MARK: - Titlebar strip (28pt, traditional)
+    /// Local addition: Files moved here from the sidebar's action rows.
+    private var filesToggle: some View {
+        TitlebarIconButton(systemName: "folder", help: "Files", active: model.detailMode == .files) {
+            if model.isFileManagerActive { model.isFileManagerActive = false } else { model.openFileManager() }
+        }
+        .accessibilityIdentifier("titlebar.files")
+    }
+
+    // MARK: - Titlebar strip (the tabs, see TabStrip.swift)
 
     private var titlebar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 4) {
             if sidebarCollapsed {
                 Spacer().frame(width: TitlebarMetrics.trafficLightClearance - 10)
                 TitlebarIconButton(systemName: "sidebar.left", help: "Show Sidebar (⌘B)") {
                     sidebarCollapsed = false
                 }
             }
-            Group {
-                switch model.detailMode {
-                case .files:
-                    Image(systemName: "folder")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Theme.textTertiary)
-                    Text("Files")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Theme.text)
-                    Spacer()
-                case .project:
-                    Image(systemName: "shippingbox")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Theme.textTertiary)
-                    ProjectTitleText(projects: model.projects, space: model.projectSpace)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Theme.text)
-                    Spacer()
-                case .terminal:
-                    if let shell = model.selectedShell {
-                        Image(systemName: "terminal")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Theme.textTertiary)
-                        Text(shell.title)
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(Theme.text)
-                        Text(shell.device.name)
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(Theme.textTertiary)
-                        Spacer()
-                    } else if let attached = model.selectedAttachedEntry {
-                        switch attached {
-                        case .agent(let entry):
-                            let agent = entry.agent
-                            statusGlyph(agent.status)
-                            Text(entry.title)
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(Theme.text)
-                                .lineLimit(1)
-                                .layoutPriority(1)
-                                .help((agent.cwd as NSString?)?.abbreviatingWithTildeInPath ?? "")
-                            Spacer(minLength: 12)
-                            AgentKindBadge(kind: agent.agent)
-                            Text("\u{b7}")
-                                .font(.system(size: 11.5))
-                                .foregroundStyle(Theme.textGhost)
-                            Text(model.spaceName(deviceID: entry.device.id, workspaceID: agent.workspaceID))
-                                .font(.system(size: 11.5))
-                                .foregroundStyle(Theme.textTertiary)
-                                .lineLimit(1)
-                            if model.showsRowDeviceBadges {
-                                DeviceChip(device: entry.device)
-                            }
-                            statusPill(agent.status)
-                        case .terminal(let entry):
-                            Image(systemName: "terminal")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(Theme.textTertiary)
-                            Text(entry.title)
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(Theme.text)
-                                .lineLimit(1)
-                                .layoutPriority(1)
-                                .help((entry.pane.cwd as NSString?)?.abbreviatingWithTildeInPath ?? "")
-                            Spacer(minLength: 12)
-                            Text(model.spaceName(deviceID: entry.device.id, workspaceID: entry.pane.workspaceID))
-                                .font(.system(size: 11.5))
-                                .foregroundStyle(Theme.textTertiary)
-                                .lineLimit(1)
-                            if model.showsRowDeviceBadges {
-                                DeviceChip(device: entry.device)
-                            }
-                        }
-                    } else {
-                        Text("No terminal selected")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(Theme.textTertiary)
-                        Spacer()
-                    }
-                }
-            }
-            .allowsHitTesting(false)
+            TabStrip(model: model)
+            filesToggle
             projectToggle
         }
-        .padding(.leading, sidebarCollapsed ? 10 : 14)
-        .padding(.trailing, 12)
-        .frame(height: TitlebarMetrics.height)
+        .padding(.leading, sidebarCollapsed ? 10 : 0)
+        .padding(.trailing, 10)
+        .frame(height: TabStripMetrics.height)
         .windowTitlebarInteraction()
     }
 

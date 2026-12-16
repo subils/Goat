@@ -1,0 +1,418 @@
+import AppKit
+import HerdrKit
+import SwiftUI
+
+// Local addition (not upstream): the sidebar in Herdr's arrangement. Search on
+// top, spaces with a colour each, and every agent below grouped by its state.
+
+/// Agent states as the sidebar groups them, in display order.
+enum AgentGroup: Int, CaseIterable, Identifiable {
+    case needsInput, done, working, idle
+
+    var id: Int { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .needsInput: return "Needs input"
+        case .done: return "Done"
+        case .working: return "Working"
+        case .idle: return "Idle"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .needsInput: return Color(nsColor: .systemOrange)
+        case .done: return Theme.success
+        case .working: return Theme.warning
+        case .idle: return Theme.textTertiary
+        }
+    }
+
+    init(status: AgentStatus, unread: Bool) {
+        switch status {
+        case .blocked: self = .needsInput
+        case .working: self = .working
+        case .done, .idle, .unknown: self = unread ? .done : .idle
+        }
+    }
+}
+
+/// Soft, evenly weighted tints; a space keeps its own while it exists.
+enum SpaceTint {
+    private static let palette: [NSColor] = [
+        .init(srgbRed: 0.56, green: 0.76, blue: 0.77, alpha: 1), // teal
+        .init(srgbRed: 0.86, green: 0.77, blue: 0.52, alpha: 1), // sand
+        .init(srgbRed: 0.61, green: 0.70, blue: 0.87, alpha: 1), // blue
+        .init(srgbRed: 0.85, green: 0.63, blue: 0.70, alpha: 1), // rose
+        .init(srgbRed: 0.64, green: 0.78, blue: 0.60, alpha: 1), // green
+        .init(srgbRed: 0.73, green: 0.65, blue: 0.86, alpha: 1), // violet
+    ]
+
+    static func color(_ workspaceID: String) -> Color {
+        let digits = Int(workspaceID.drop { !$0.isNumber }.prefix { $0.isNumber })
+        let seed = digits.map { $0 - 1 } ?? workspaceID.utf8.reduce(0) { $0 + Int($1) }
+        return Color(nsColor: palette[((seed % palette.count) + palette.count) % palette.count])
+    }
+}
+
+/// What an agent is: the Claude Code creature, or the kind's brand icon.
+struct AgentMark: View {
+    let kind: String
+    var width: CGFloat = 16
+
+    var body: some View {
+        if ["claude", "claude-code"].contains(kind.lowercased()) {
+            ClaudeCreature().frame(width: width, height: width * 8 / 12)
+        } else if let icon = BrandIconLoader.agentIcon(for: kind) {
+            BrandIcon(resource: icon, size: 13).foregroundStyle(Theme.textSecondary)
+        } else {
+            Image(systemName: "sparkle").font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
+        }
+    }
+}
+
+private struct ClaudeCreature: View {
+    private static let rows = [
+        "..########..",
+        "..########..",
+        "..#.####.#..",
+        "############",
+        "############",
+        "..########..",
+        "..#.#..#.#..",
+        "..#.#..#.#..",
+    ]
+
+    var body: some View {
+        Canvas { context, size in
+            let cell = size.width / 12
+            var path = Path()
+            for (y, row) in Self.rows.enumerated() {
+                for (x, mark) in row.enumerated() where mark == "#" {
+                    // A hair of overlap hides the seams between cells.
+                    path.addRect(CGRect(x: CGFloat(x) * cell, y: CGFloat(y) * cell,
+                                        width: cell + 0.15, height: cell + 0.15))
+                }
+            }
+            context.fill(path, with: .color(Color(red: 0.85, green: 0.47, blue: 0.34)))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+extension SidebarView {
+    /// Search, spaces, then every agent by state. Replaces the upstream lists.
+    var workspaceSections: some View {
+        VStack(spacing: 0) {
+            SidebarSearchField { model.showSearch = true }
+                .padding(.horizontal, 10)
+                .padding(.bottom, 10)
+
+            SidebarListHeader(title: "Spaces") {
+                SidebarHeaderButton(systemName: "plus", title: "New Space") { model.showNewSpace = true }
+            }
+            .padding(.horizontal, 10)
+
+            ScrollView {
+                VStack(spacing: 1) {
+                    ForEach(model.visibleSpaces) { entry in
+                        TintedSpaceRow(entry: entry, model: model)
+                    }
+                }
+                .padding(.horizontal, 10)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: .infinity)
+
+            Rectangle().fill(Theme.hairline).frame(height: 1)
+
+            AgentGroupList(model: model)
+                .frame(maxHeight: .infinity)
+                .layoutPriority(1)
+        }
+    }
+}
+
+private struct SidebarListHeader<Trailing: View>: View {
+    let title: LocalizedStringKey
+    var count: Int?
+    @ViewBuilder let trailing: () -> Trailing
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(title).foregroundStyle(Theme.textTertiary)
+            if let count { Text("\(count)").foregroundStyle(Theme.textGhost) }
+            Spacer(minLength: 0)
+            trailing()
+        }
+        .font(.system(size: 12, weight: .medium))
+        .padding(.horizontal, 8)
+        .frame(height: 28)
+    }
+}
+
+private struct SidebarSearchField: View {
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                Image(systemName: "magnifyingglass").font(.system(size: 12))
+                Text("Search").font(.system(size: 13))
+                Spacer(minLength: 0)
+                Text(verbatim: "⌘K").font(.system(size: 11.5))
+            }
+            .foregroundStyle(Theme.textTertiary)
+            .padding(.horizontal, 9)
+            .frame(height: 30)
+            .background(RoundedRectangle(cornerRadius: 8).fill(hovered ? Theme.itemWashSelected : Theme.itemWash))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .onHover { hovered = $0 }
+        .accessibilityLabel("Search")
+    }
+}
+
+private struct TintedSpaceRow: View {
+    let entry: AppModel.SpaceEntry
+    @ObservedObject var model: AppModel
+    @State private var hovered = false
+
+    var body: some View {
+        let selected = model.currentSpace == entry.ref
+        Button { model.openSpace(entry.ref) } label: {
+            HStack(spacing: 10) {
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(SpaceTint.color(entry.workspace.workspaceID))
+                    .frame(width: 10, height: 10)
+                Text(entry.workspace.label)
+                    .font(.system(size: 13, weight: selected ? .medium : .regular))
+                    .foregroundStyle(selected ? Theme.text : Theme.textSecondary)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if model.showsRowDeviceBadges { DeviceChip(device: entry.device) }
+            }
+            .padding(.leading, entry.indented ? SidebarDefaults.indentWidth : 0)
+            .padding(.horizontal, 9)
+            .frame(height: 30)
+            .background(RoundedRectangle(cornerRadius: 7)
+                .fill(selected ? AnyShapeStyle(Theme.itemWashSelected)
+                      : hovered ? AnyShapeStyle(Theme.itemWash) : AnyShapeStyle(.clear)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .contextMenu {
+            Button("New Agent…") { model.showNewAgent(in: entry.ref) }
+            Button("New Terminal") { model.openSpace(entry.ref); model.newTerminalInCurrentSpace() }
+            Button("Project…") { model.openProject(entry.ref) }
+            Divider()
+            Button("Rename…") { model.spaceToRename = entry }
+            if let index = siblings.firstIndex(where: { $0.id == entry.id }) {
+                if index > 0 {
+                    Button("Move Up") { model.moveSpace(entry, onto: siblings[index - 1], placeAfter: false) }
+                }
+                if index + 1 < siblings.count {
+                    Button("Move Down") { model.moveSpace(entry, onto: siblings[index + 1], placeAfter: true) }
+                }
+            }
+            Divider()
+            Button("Close Space…", role: .destructive) { model.requestCloseSpace(entry) }
+        }
+    }
+
+    private var siblings: [AppModel.SpaceEntry] {
+        model.visibleSpaces.filter { $0.device.id == entry.device.id && !$0.indented }
+    }
+}
+
+private struct AgentGroupList: View {
+    @ObservedObject var model: AppModel
+    @AppStorage("sidebar.idleCollapsed") private var idleCollapsed = false
+
+    var body: some View {
+        let agents = model.allAgents
+        VStack(spacing: 0) {
+            SidebarListHeader(title: "Agents", count: agents.count) {
+                SidebarHeaderButton(systemName: "plus", title: "New Agent") { model.showNewAgent = true }
+            }
+            .padding(.horizontal, 10)
+            .padding(.top, 6)
+
+            ScrollView {
+                // Redraws the "2m" labels; state changes redraw on their own.
+                TimelineView(.periodic(from: .now, by: 20)) { context in
+                    VStack(spacing: 1) {
+                        if agents.isEmpty {
+                            Text("No agents")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Theme.textGhost)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(8)
+                        }
+                        ForEach(AgentGroup.allCases) { group in
+                            let members = agents.filter {
+                                AgentGroup(status: $0.agent.status, unread: model.isUnread($0)) == group
+                            }
+                            if !members.isEmpty {
+                                groupHeader(group, count: members.count)
+                                if group != .idle || !idleCollapsed {
+                                    ForEach(members) { entry in
+                                        GroupedAgentRow(entry: entry, group: group, now: context.date, model: model)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 8)
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    @ViewBuilder
+    private func groupHeader(_ group: AgentGroup, count: Int) -> some View {
+        let label = HStack(spacing: 6) {
+            Text(group.title).foregroundStyle(group.color)
+            Text("\(count)").foregroundStyle(Theme.textGhost)
+            Spacer(minLength: 0)
+            if group == .idle {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Theme.textGhost)
+                    .rotationEffect(.degrees(idleCollapsed ? -90 : 0))
+            }
+        }
+        .font(.system(size: 11.5, weight: .medium))
+        .padding(.horizontal, 8)
+        .frame(height: 26)
+        .contentShape(Rectangle())
+
+        if group == .idle {
+            Button { withAnimation(.easeInOut(duration: 0.2)) { idleCollapsed.toggle() } } label: { label }
+                .buttonStyle(.plain)
+                .focusEffectDisabled()
+                .accessibilityValue(idleCollapsed ? "Collapsed" : "Expanded")
+        } else {
+            label
+        }
+    }
+}
+
+private struct GroupedAgentRow: View {
+    let entry: AppModel.AgentEntry
+    let group: AgentGroup
+    let now: Date
+    @ObservedObject var model: AppModel
+    @State private var hovered = false
+
+    var body: some View {
+        let selected = !model.isDetailCovered && model.selectedShellID == nil && model.selectedPane == entry.ref
+        let space = model.spaceName(deviceID: entry.device.id, workspaceID: entry.agent.workspaceID)
+        Button { model.selectAgent(entry.ref, revealInSidebar: false) } label: {
+            HStack(spacing: 8) {
+                AgentMark(kind: entry.agent.agent).frame(width: 18)
+                (Text(space).foregroundStyle(selected || group != .idle ? Theme.text : Theme.textSecondary)
+                    + Text(verbatim: " · \(entry.title)").foregroundStyle(Theme.textTertiary))
+                    .font(.system(size: 12.5))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 4)
+                if let since = model.statusSince[entry.ref] {
+                    Text(verbatim: Self.elapsed(from: since, to: now))
+                        .font(.system(size: 11).monospacedDigit())
+                        .foregroundStyle(Theme.textGhost)
+                }
+                mark.frame(width: 12, height: 12)
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 30)
+            .background(RoundedRectangle(cornerRadius: 7)
+                .fill(selected ? AnyShapeStyle(Theme.itemWashSelected)
+                      : hovered ? AnyShapeStyle(Theme.itemWash) : AnyShapeStyle(.clear)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .help(entry.title)
+        .accessibilityLabel(Text(verbatim: "\(space), \(entry.title)"))
+        .accessibilityValue(Text(group.title))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .contextMenu {
+            Button("Rename…") { model.agentToRename = entry }
+            if ["claude", "claude-code"].contains(entry.agent.agent.lowercased()) {
+                Button("Read full conversation") {
+                    model.toggleConversationHistory(for: entry.ref, revealInSidebar: false)
+                }
+            }
+            Button("Project…") { model.openProject(for: .agent(entry)) }
+            Divider()
+            Button("Close…", role: .destructive) { model.requestClosePane(entry.ref, name: entry.title) }
+        }
+    }
+
+    @ViewBuilder
+    private var mark: some View {
+        switch group {
+        case .working:
+            SpinnerView(color: group.color).frame(width: 11, height: 11)
+        case .needsInput:
+            Image(systemName: "exclamationmark.circle.fill").font(.system(size: 11.5)).foregroundStyle(group.color)
+        case .done:
+            Circle().fill(group.color).frame(width: 7, height: 7)
+        case .idle:
+            Circle().strokeBorder(Theme.textGhost, lineWidth: 1.5).frame(width: 8, height: 8)
+        }
+    }
+
+    static func elapsed(from start: Date, to now: Date) -> String {
+        let minutes = Int(max(0, now.timeIntervalSince(start)) / 60)
+        if minutes < 1 { return "<1m" }
+        if minutes < 60 { return "\(minutes)m" }
+        if minutes < 60 * 24 { return "\(minutes / 60)h" }
+        return "\(minutes / 60 / 24)d"
+    }
+}
+
+extension AppModel {
+    /// Every agent in the device scope, whatever space is open, in tab order.
+    var allAgents: [AgentEntry] {
+        let devices = deviceFilter.flatMap { device($0) }.map { [$0] } ?? self.devices
+        return devices.flatMap { device in
+            let state = session(device.id)
+            let spaceRank = Dictionary(state.workspaces.enumerated().map { ($1.workspaceID, $0) }, uniquingKeysWith: { a, _ in a })
+            let tabRank = Dictionary(state.tabs.enumerated().map { ($1.tabID, $0) }, uniquingKeysWith: { a, _ in a })
+            return state.agents
+                .map { agentEntry(device: device, agent: $0) }
+                .sorted {
+                    let a = (spaceRank[$0.agent.workspaceID] ?? .max, tabRank[$0.agent.tabID] ?? .max)
+                    let b = (spaceRank[$1.agent.workspaceID] ?? .max, tabRank[$1.agent.tabID] ?? .max)
+                    return a < b
+                }
+        }
+    }
+
+    /// Records when an agent's state last changed. Changes from before the app
+    /// opened are unknown, so those rows show no time instead of a made-up one.
+    func noteStatusTimes(_ agents: [AgentInfo], deviceID: UUID) {
+        func bucket(_ status: AgentStatus) -> Int {
+            switch status {
+            case .blocked: return 0
+            case .working: return 1
+            case .done, .idle, .unknown: return 2 // reading a result is not a change
+            }
+        }
+        let old = Dictionary(session(deviceID).agents.map { ($0.paneID, $0.status) }, uniquingKeysWith: { a, _ in a })
+        for agent in agents {
+            guard let before = old[agent.paneID], bucket(before) != bucket(agent.status) else { continue }
+            statusSince[PaneRef(deviceID: deviceID, paneID: agent.paneID)] = Date()
+        }
+    }
+}

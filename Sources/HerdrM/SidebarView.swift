@@ -46,20 +46,22 @@ struct SidebarView: View {
     /// Turning it on collapses Agents and Terminals (they stay available),
     /// turning it off expands them again.
     @AppStorage(SidebarDefaults.groupBySpaceKey) private var groupBySpace = false
+    /// Local addition: upstream's own lists instead of WorkspaceSidebar.swift's.
+    @AppStorage("sidebar.classicLists") private var classicLists = false
 
     var body: some View {
         VStack(spacing: 0) {
             // 28pt titlebar strip: traffic lights on the left, collapse toggle on the right
             HStack(spacing: 2) {
                 Spacer()
-                TitlebarIconButton(
+                if classicLists { TitlebarIconButton(
                     systemName: "list.bullet.indent",
                     help: groupBySpace ? "Ungroup Sidebar" : "Group Sidebar by Space",
                     active: groupBySpace
                 ) {
                     groupBySpace.toggle()
                 }
-                .accessibilityIdentifier("sidebar.groupBySpace")
+                .accessibilityIdentifier("sidebar.groupBySpace") }
                 TitlebarIconButton(systemName: "sidebar.left", help: "Hide Sidebar (⌘B)") {
                     collapsed = true
                 }
@@ -72,6 +74,36 @@ struct SidebarView: View {
 
             Spacer().frame(height: 8)
 
+            if classicLists { classicSections } else { workspaceSections }
+
+            Spacer(minLength: 0)
+            if showsUsageStats, let device = model.statsDevice {
+                Rectangle().fill(Theme.hairline).frame(height: 1)
+                // Reads the selected device only — turning the row on never
+                // means reads on every configured host.
+                SidebarUsageRow(
+                    usage: model.usage,
+                    device: device,
+                    providers: UsageDefaults.providers(from: usageAgents)
+                )
+                .padding(.horizontal, 6)
+                // The row sizes to its content; without explicit clearance
+                // its edges would sit flush against the hairlines.
+                .padding(.vertical, 6)
+                Rectangle().fill(Theme.hairline).frame(height: 1)
+            }
+            footer
+        }
+        // The details panel belongs to the meters; with them gone it has no anchor.
+        .onChange(of: showsMachineStats) { _, shown in
+            if !shown { model.showMachineStats = false }
+        }
+        .frame(width: width)
+        .background(VisualEffectView(material: .sidebar).ignoresSafeArea())
+    }
+
+    @ViewBuilder
+    private var classicSections: some View {
             VStack(spacing: 1) {
                 actionRow(icon: "square.and.pencil", label: "New Agent") {
                     model.showNewAgent = true
@@ -206,31 +238,6 @@ struct SidebarView: View {
                     }
                 }
             }
-
-            Spacer(minLength: 0)
-            if showsUsageStats, let device = model.statsDevice {
-                Rectangle().fill(Theme.hairline).frame(height: 1)
-                // Reads the selected device only — turning the row on never
-                // means reads on every configured host.
-                SidebarUsageRow(
-                    usage: model.usage,
-                    device: device,
-                    providers: UsageDefaults.providers(from: usageAgents)
-                )
-                .padding(.horizontal, 6)
-                // The row sizes to its content; without explicit clearance
-                // its edges would sit flush against the hairlines.
-                .padding(.vertical, 6)
-                Rectangle().fill(Theme.hairline).frame(height: 1)
-            }
-            footer
-        }
-        // The details panel belongs to the meters; with them gone it has no anchor.
-        .onChange(of: showsMachineStats) { _, shown in
-            if !shown { model.showMachineStats = false }
-        }
-        .frame(width: width)
-        .background(VisualEffectView(material: .sidebar).ignoresSafeArea())
     }
 
     /// Scroll anchors. A pane can be listed twice in grouped mode (under its

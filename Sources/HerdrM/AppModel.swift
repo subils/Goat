@@ -286,6 +286,8 @@ final class AppModel: ObservableObject {
     private var tabLayoutFetchGen: [TabRef: Int] = [:]
     /// Finished agents the user has not opened since they flipped to `done`.
     @Published private(set) var unreadAgents: Set<AgentUnreadKey> = []
+    /// Local addition: when each agent's state last changed, for the sidebar's "2m".
+    @Published var statusSince: [PaneRef: Date] = [:]
     /// New Agent's Recent list: the last launches, newest first.
     @Published private(set) var recentLaunches: [RecentAgentLaunch] = RecentAgentLaunches.load()
     /// Panes in the order they were last selected, newest first, for ⌃Tab.
@@ -2460,6 +2462,7 @@ final class AppModel: ObservableObject {
             previousStatuses[deviceID] = Dictionary(
                 uniqueKeysWithValues: snapshot.agents.map { ($0.paneID, $0.status) }
             )
+            noteStatusTimes(snapshot.agents, deviceID: deviceID)
             sessions[deviceID]?.agents = snapshot.agents
             sessions[deviceID]?.workspaces = snapshot.workspaces
             sessions[deviceID]?.tabs = TabReorder.ordered(
@@ -2610,6 +2613,7 @@ final class AppModel: ObservableObject {
         nextStatuses[paneID] = status
         previousStatuses[deviceID] = nextStatuses
         statusGenerations[deviceID, default: 0] &+= 1
+        noteStatusTimes(state.agents, deviceID: deviceID)
         sessions[deviceID] = state
         return true
     }
@@ -3135,7 +3139,8 @@ final class AppModel: ObservableObject {
         )
     }
 
-    private func moveTab(
+    /// Not private: the tab strip (TabStrip.swift) reorders through it too.
+    func moveTab(
         device: Device,
         workspaceID: String,
         moving: String,
@@ -3225,16 +3230,10 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Creates a persistent shell tab on the selected Herdr device. Local and
-    /// remote terminals use the same server-owned lifecycle and can be detached
-    /// and reattached without killing the shell process.
     /// Local change: Cmd-T opens a persistent terminal in the current space with no dialog.
     /// The dialog only shows when there is no space to open it in.
     func newTerminalInCurrentSpace() {
-        let deviceID = selectedAttachedEntry?.device.id ?? deviceFilter ?? Device.local.id
-        let space = takeNewItemSpace()
-            ?? session(deviceID).workspaces.first.map { SpaceRef(deviceID: deviceID, workspaceID: $0.workspaceID) }
-        guard let space, let device = device(space.deviceID),
+        guard let space = currentSpace, let device = device(space.deviceID),
               session(space.deviceID).workspaces.contains(where: { $0.workspaceID == space.workspaceID })
         else {
             showNewTerminal = true
@@ -3243,6 +3242,9 @@ final class AppModel: ObservableObject {
         startNewTerminal(device: device, workspaceID: space.workspaceID)
     }
 
+    /// Creates a persistent shell tab on the selected Herdr device. Local and
+    /// remote terminals use the same server-owned lifecycle and can be detached
+    /// and reattached without killing the shell process.
     func startNewTerminal(device: Device, workspaceID: String) {
         Task {
             do {

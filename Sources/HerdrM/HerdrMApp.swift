@@ -208,6 +208,21 @@ struct HerdrMApp: App {
                 }
             }
 
+            CommandMenu("Tabs") {
+                Button("Next Tab") { focusedModel?.selectStripTab(offset: 1) }
+                    .keyboardShortcut("]", modifiers: [.command, .shift])
+                    .disabled(focusedModel == nil)
+                Button("Previous Tab") { focusedModel?.selectStripTab(offset: -1) }
+                    .keyboardShortcut("[", modifiers: [.command, .shift])
+                    .disabled(focusedModel == nil)
+                Divider()
+                ForEach(1..<10, id: \.self) { number in
+                    Button(number == 9 ? "Last Tab" : "Tab \(number)") { focusedModel?.selectStripTab(number: number) }
+                        .keyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: .command)
+                        .disabled(focusedModel == nil)
+                }
+            }
+
             CommandMenu("Terminal") {
                 // ⌘D splits the herdr pane, as it does in the herdr TUI: the new
                 // shell joins the tab, shows in the sidebar under its pane, and is
@@ -321,6 +336,9 @@ struct HerdrMApp: App {
                         model.shellSplitAxis = nil
                     } else if let model = focusedModel, let shell = model.selectedShell {
                         model.closeShellSession(shell.id)
+                    } else if let model = focusedModel, !model.isDetailCovered,
+                              let tab = model.stripTabs.first(where: { $0.id == model.selectedStripTabID }) {
+                        model.closeStripTab(tab)
                     } else {
                         NSApp.keyWindow?.performClose(nil)
                     }
