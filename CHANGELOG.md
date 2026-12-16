@@ -13,6 +13,8 @@ the Sparkle update description — a release without a section here fails CI.
 
 - **JetBrains Mono, bundled and the default** (local fork only), in Medium as Herdr uses it. *Weight* now works with any font and offers only the weights that font has.
 
+- **Keys for agents and spaces** (local fork only): ⌘] and ⌘[ go to the next and previous agent in the sidebar's order, ⌃1–⌃9 open a space.
+
 ### Removed
 
 - **Machine Stats and the Project panel** (local fork only). The sidebar no longer samples CPU, RAM and disk, and the titlebar and menus no longer open a project inspector.

@@ -67,6 +67,7 @@ struct RootView: View {
         .focusedSceneValue(\.appModel, model)
         .focusedSceneValue(\.splitAxis, model.shellSplitAxis)
         .focusedSceneValue(\.tabLayoutActive, model.visibleTabLayout != nil)
+        .focusedSceneValue(\.spaceCount, model.visibleSpaces.count)
         .focusedSceneValue(\.claudeHistorySelected, model.isClaudeHistorySelected)
         .sheet(isPresented: $model.showSearch) { SearchSheet(model: model) }
         .ignoresSafeArea(.container, edges: .top)

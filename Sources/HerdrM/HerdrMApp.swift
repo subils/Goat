@@ -86,6 +86,12 @@ private struct TabLayoutActiveFocusedValueKey: FocusedValueKey {
     typealias Value = Bool
 }
 
+/// Same again: how many spaces ⌃1–⌃9 can open. The rest stay disabled, so those keys
+/// go on to the terminal.
+private struct SpaceCountFocusedValueKey: FocusedValueKey {
+    typealias Value = Int
+}
+
 private struct ClaudeHistorySelectedFocusedValueKey: FocusedValueKey {
     typealias Value = Bool
 }
@@ -104,6 +110,11 @@ extension FocusedValues {
     var tabLayoutActive: Bool? {
         get { self[TabLayoutActiveFocusedValueKey.self] }
         set { self[TabLayoutActiveFocusedValueKey.self] = newValue }
+    }
+
+    var spaceCount: Int? {
+        get { self[SpaceCountFocusedValueKey.self] }
+        set { self[SpaceCountFocusedValueKey.self] = newValue }
     }
 
     var claudeHistorySelected: Bool? {
@@ -128,6 +139,7 @@ struct HerdrMApp: App {
     @FocusedValue(\.appModel) private var focusedModel
     @FocusedValue(\.splitAxis) private var focusedSplitAxis
     @FocusedValue(\.tabLayoutActive) private var focusedTabLayoutActive
+    @FocusedValue(\.spaceCount) private var spaceCount
     @FocusedValue(\.claudeHistorySelected) private var claudeHistorySelected
     private var tabLayoutActive: Bool { focusedTabLayoutActive == true }
 
@@ -217,6 +229,21 @@ struct HerdrMApp: App {
                     Button(number == 9 ? "Last Tab" : "Tab \(number)") { focusedModel?.selectStripTab(number: number) }
                         .keyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: .command)
                         .disabled(focusedModel == nil)
+                }
+            }
+
+            CommandMenu("Go") {
+                Button("Next Agent") { focusedModel?.selectAgent(offset: 1) }
+                    .keyboardShortcut("]", modifiers: .command)
+                    .disabled(focusedModel == nil)
+                Button("Previous Agent") { focusedModel?.selectAgent(offset: -1) }
+                    .keyboardShortcut("[", modifiers: .command)
+                    .disabled(focusedModel == nil)
+                Divider()
+                ForEach(1..<10, id: \.self) { number in
+                    Button("Space \(number)") { focusedModel?.openSpace(number: number) }
+                        .keyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: .control)
+                        .disabled(number > spaceCount ?? 0)
                 }
             }
 

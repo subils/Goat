@@ -1966,7 +1966,10 @@ final class LineBreakTerminalView: AppTerminalView {
         }
         // Ghostty consumes its default bindings before AppKit reaches the menu.
         // Give HerdrM's commands priority over those standalone-terminal actions.
-        if modifiers.contains(.command), NSApp.mainMenu?.performKeyEquivalent(with: event) == true {
+        // ⌃1–⌃9 (spaces) too; the menu leaves them alone when there is no such space.
+        let opensSpace = modifiers == .control
+            && (event.charactersIgnoringModifiers.flatMap { Int($0) }.map { (1...9).contains($0) } ?? false)
+        if modifiers.contains(.command) || opensSpace, NSApp.mainMenu?.performKeyEquivalent(with: event) == true {
             return true
         }
         return super.performKeyEquivalent(with: event)

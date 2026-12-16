@@ -254,10 +254,9 @@ private struct AgentGroupList: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(8)
                         }
+                        let groups = model.agentsByGroup
                         ForEach(AgentGroup.allCases) { group in
-                            let members = agents.filter {
-                                AgentGroup(status: $0.agent.status, unread: model.isUnread($0)) == group
-                            }
+                            let members = groups[group] ?? []
                             if !members.isEmpty {
                                 groupHeader(group, count: members.count)
                                 if group != .idle || !idleCollapsed {
@@ -395,6 +394,32 @@ extension AppModel {
                     return a < b
                 }
         }
+    }
+
+    var agentsByGroup: [AgentGroup: [AgentEntry]] {
+        Dictionary(grouping: allAgents) { AgentGroup(status: $0.agent.status, unread: isUnread($0)) }
+    }
+
+    /// The next or previous agent down the sidebar's list, whatever space it is in. As in
+    /// Herdr, a folded Idle group still takes part. From a plain terminal it enters the
+    /// list at the end it is heading away from.
+    func selectAgent(offset: Int) {
+        let groups = agentsByGroup
+        let list = AgentGroup.allCases.flatMap { groups[$0] ?? [] }.map(\.ref)
+        guard !list.isEmpty else { return }
+        let shown = selectedShellID == nil && !isDetailCovered ? selectedPane : nil
+        guard let index = list.firstIndex(where: { $0 == shown }) else {
+            selectAgent(offset > 0 ? list[0] : list[list.count - 1], revealInSidebar: false)
+            return
+        }
+        let target = list[(index + offset + list.count) % list.count]
+        if target != shown { selectAgent(target, revealInSidebar: false) }
+    }
+
+    /// Spaces by their place in the sidebar, worktrees included.
+    func openSpace(number: Int) {
+        guard visibleSpaces.indices.contains(number - 1) else { return }
+        openSpace(visibleSpaces[number - 1].ref)
     }
 
     /// Records when an agent's state last changed. Changes from before the app
