@@ -15,8 +15,8 @@ distribution: the licence is PolyForm Noncommercial.
 
 - `Sources/HerdrM/TabStrip.swift`: Chrome-style tabs of the current space in the title
   bar (click, close, middle-click, rename by double click, drag to reorder), plus the
-  standalone shells. ⌘1–⌘9, ⇧⌘[ and ⇧⌘] switch tabs; ⌘W closes the tab, with the app's
-  own confirmation.
+  standalone shells. ⌘1–⌘9, ⇧⌘[ and ⇧⌘] switch tabs; ⌘W closes the tab.
+- Closing tabs, agents and spaces never asks (`AppModel.closeRequest` runs at once).
 - `Sources/HerdrM/WorkspaceSidebar.swift`: search, spaces with a colour, agents of every
   space grouped as Needs input / Done / Working / Idle with the time in that state. Times
   are only known from when the app opened. Upstream's lists are still there:

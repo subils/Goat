@@ -414,7 +414,7 @@ extension AppModel {
         }
     }
 
-    /// Server-owned panes close through the app's own confirmation.
+    /// Closes at once: see `AppModel.closeRequest`.
     func closeStripTab(_ tab: StripTab) {
         switch tab.kind {
         case .shell(let id): closeShellSession(id)

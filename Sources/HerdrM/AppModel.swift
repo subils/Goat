@@ -422,7 +422,15 @@ final class AppModel: ObservableObject {
         let message: String
         let perform: () -> Void
     }
-    @Published var closeRequest: CloseRequest?
+    /// Local change: closing never asks, so a request runs as soon as it is made.
+    /// Nothing reads this any more except the (now never shown) alert in ContentView.
+    @Published var closeRequest: CloseRequest? {
+        didSet {
+            guard let request = closeRequest else { return }
+            closeRequest = nil
+            request.perform()
+        }
+    }
 
     /// New Agent on a host with no room left (`HostCapacity.Level.critical`): the
     /// alert names the reasons and starts the agent only if asked to.
