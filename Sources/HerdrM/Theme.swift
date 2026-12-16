@@ -26,8 +26,11 @@ enum Theme {
     static let textGhost = dynamic(hex(0xA4A4A4), hex(0x575757))
 
     // accent + status
-    static let accent = dynamic(hex(0xC85F44), hex(0xE2795B))
-    static let accentWash = dynamic(hex(0xC85F44, alpha: 0.12), hex(0xE2795B, alpha: 0.14))
+    /// Local change: the blue of macOS's default buttons instead of upstream's
+    /// terracotta. Fixed: `.systemBlue` is lighter on macOS 27, and
+    /// `.controlAccentColor` would follow the accent set in System Settings.
+    static let accent = dynamic(hex(0x007AFF), hex(0x007AFF))
+    static let accentWash = dynamic(hex(0x007AFF, alpha: 0.12), hex(0x007AFF, alpha: 0.18))
     static let working = dynamic(hex(0x2563EB), hex(0x3B82F6))
     static let success = dynamic(hex(0x2FA35F), hex(0x62C987))
     static let warning = dynamic(hex(0xB8862E), hex(0xE0B36A))
