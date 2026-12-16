@@ -5,7 +5,8 @@ LLC, under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). It also inclu
 with the work below, each under its own licence.
 
 Product names and logos belong to their owners. They are here only to show which agent or
-system is which, and don't mean that anyone endorses Goat.
+system is which, and don't mean that anyone endorses Goat. Claude, Claude Code and the Claude
+Code character that marks Claude's sessions belong to Anthropic, which has no part in Goat.
 
 ## In this repository
 

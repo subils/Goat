@@ -47,7 +47,12 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
 - herdr sends no event on `cd`, so `FolderFollower` asks for the folder (`pane.get`) after
   Return is pressed in a terminal and when another pane is shown; there is no polling. A
   folder changed by anything else shows at the next snapshot or pane switch.
-- The accent is the blue of macOS's default buttons, #007AFF (`Theme.accent`), not upstream's terracotta. Brand icons and status colours keep theirs.
+- The accent is the blue of macOS's default buttons, #007AFF (`Theme.accent`), not upstream's
+  terracotta. Claude's creature, brand icons and status colours keep theirs.
+- Claude's sessions show the Claude Code creature (`ClaudeCreature`), in the sidebar, tabs,
+  headers and pane switcher. It is Anthropic's character: the owner of this repository knows
+  it and chose to keep it, in the public version too (17/12/2026). Don't swap it for the
+  Claude logo, and keep its credit in the README and `THIRD-PARTY-NOTICES.md`.
 - Closing tabs, agents and spaces never asks (`AppModel.closeRequest` runs at once).
 - `Sources/HerdrM/WorkspaceSidebar.swift`: search, spaces with a colour, agents of every
   space grouped as Needs input / Done / Working / Idle with the time in that state. Times

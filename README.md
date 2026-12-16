@@ -56,7 +56,7 @@ it. The first build takes a few minutes. To update, quit Goat and run
 
 ## Shortcuts
 
-| | |
+| Keys | What they do |
 |---|---|
 | ⌘T · ⌘N · ⇧⌘N | New terminal · agent · space |
 | ⌘1–⌘9 | Go to a tab |
@@ -80,6 +80,9 @@ The terminal is [Ghostty](https://ghostty.org), through
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), and what changed since HerdrM in
 [CHANGELOG.md](CHANGELOG.md). HerdrM's own [credits](https://github.com/missuo/herdrm#readme)
 apply here too.
+
+Claude, Claude Code and the Claude Code character belong to Anthropic. Goat shows them only
+to tell Claude's sessions apart.
 
 Goat isn't affiliated with or endorsed by HerdrM, Herdr, Anthropic or OpenAI.
 
