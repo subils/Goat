@@ -36,6 +36,8 @@ distribution: the licence is PolyForm Noncommercial.
   takes the chosen weight by style name (`TerminalDefaults.face`) when it has it.
 - Menu Go: ⌘] / ⌘[ next and previous agent in the sidebar's order (`selectAgent(offset:)`),
   ⌃1–⌃9 spaces. A ⌃ number with no space reaches the terminal.
+- Split panes without the keyboard are `veiled`: the terminal's background at 30 % over
+  them (`PaneVeil`). It replaces upstream's whole-pane opacity.
 - ⌘T opens a persistent terminal in the current space, with no dialog.
 - Removed at the root, interface and code: Machine Stats (the CPU / RAM / disk line, its
   panel and sampler) and the Project panel (the cube, its probes, classifier and store).

@@ -40,12 +40,11 @@ struct SplitContainer<First: View, Second: View>: View {
                         width: axis == .vertical ? firstLength : nil,
                         height: axis == .horizontal ? firstLength : nil
                     )
-                    .opacity(paneOpacity(for: .agent))
                 if let axis {
                     divider(axis: axis, total: total)
                     second()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .opacity(paneOpacity(for: .shell))
+                        .veiled(activeSide != .shell)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -53,11 +52,6 @@ struct SplitContainer<First: View, Second: View>: View {
             // clearing on axis change covers the case that shows.
             .onChange(of: axis) { _, _ in dragStartRatio = nil }
         }
-    }
-
-    private func paneOpacity(for side: SplitSide) -> Double {
-        guard axis != nil else { return 1.0 }
-        return activeSide == side ? 1.0 : inactivePaneOpacity
     }
 
     private func divider(axis: SplitAxis, total: CGFloat) -> some View {
@@ -177,6 +171,20 @@ final class SplitFocusTracker {
     }
 }
 
-/// Dims the inactive pane enough to show which side has the keyboard without making
-/// its text unreadable. Tuned visually; deliberately not exposed as a setting.
-private let inactivePaneOpacity = 0.55
+extension View {
+    /// Herdr's `veil`: the terminal's own background over a pane that doesn't have the
+    /// keyboard, so its text fades toward the theme in light and dark alike. Clicks go
+    /// through. Always in place, so a pane keeps its identity when the veil lifts.
+    func veiled(_ veiled: Bool) -> some View {
+        overlay {
+            Theme.terminalBackground
+                .opacity(veiled ? PaneVeil.amount : 0)
+                .allowsHitTesting(false)
+                .animation(.easeOut(duration: 0.12), value: veiled)
+        }
+    }
+}
+
+enum PaneVeil {
+    static let amount = 0.3
+}

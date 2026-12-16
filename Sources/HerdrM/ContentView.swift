@@ -765,6 +765,9 @@ struct DetailView: View {
                 attachEndedOverlay(session)
             }
         }
+        // Split tabs, and the agent beside a local shell. The header quiets itself.
+        .veiled(isVisible && (inTabLayout || model.shellSplitAxis != nil)
+            && !(isSelected && (model.shellSplitAxis == nil || model.activeSplitSide == .agent)))
         .headed(by: model.paneHeader(
             for: session,
             focused: isSelected && (model.shellSplitAxis == nil || model.activeSplitSide == .agent)
