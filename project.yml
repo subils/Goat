@@ -59,7 +59,7 @@ targets:
         LSApplicationCategoryType: public.app-category.developer-tools
         LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
         NSPrincipalClass: NSApplication
-        NSHumanReadableCopyright: "© 2026 MOE AI LLC"
+        NSHumanReadableCopyright: "HerdrM © 2026 MOE AI LLC. Changes © 2026 Gsubils."
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations:
           - en
@@ -79,15 +79,13 @@ targets:
         ENABLE_APP_SANDBOX: NO
         COMBINE_HIDPI_IMAGES: YES
         CODE_SIGN_STYLE: Manual
-        DEVELOPMENT_TEAM: NCFNX3LJ83
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
       configs:
         Debug:
-          # real identity so UserNotifications & friends work in dev builds
-          CODE_SIGN_IDENTITY: "Developer ID Application: MOE AI LLC (NCFNX3LJ83)"
+          CODE_SIGN_IDENTITY: "-"
           ONLY_ACTIVE_ARCH: YES
         Release:
-          CODE_SIGN_IDENTITY: "Developer ID Application: MOE AI LLC (NCFNX3LJ83)"
+          CODE_SIGN_IDENTITY: "-"
           ONLY_ACTIVE_ARCH: NO
           ARCHS: "arm64 x86_64"
 
@@ -145,7 +143,6 @@ targets:
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         CODE_SIGN_STYLE: Automatic
-        DEVELOPMENT_TEAM: NCFNX3LJ83
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         # The bundled libssh2/OpenSSL xcframeworks ship arm64 device + arm64
         # simulator slices only (see Packages/HerdrSSH/Artifacts/PROVENANCE.md).

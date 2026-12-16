@@ -1,4 +1,4 @@
-.PHONY: gen build run test kit-test uiux-test ssh-test mobile-build clean release
+.PHONY: gen build run test kit-test uiux-test ssh-test mobile-build clean release install
 
 # HerdrMobile / HerdrSSH are arm64-only (libssh2 + OpenSSL xcframeworks).
 # Keep code signing on so Simulator Keychain (device SSH key) works; unsigned
@@ -30,6 +30,9 @@ build: gen
 # Team ID. To install, copy it over /Applications/Goat.app with Goat closed.
 release:
 	./scripts/local-build.sh
+
+install:
+	./scripts/local-build.sh --install
 
 # `open` only activates an already-running app, so a rebuilt binary would never
 # be exercised. Quit the previous Debug instance first (the /Applications copy is untouched).
