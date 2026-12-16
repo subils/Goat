@@ -1,56 +1,91 @@
-# Goat
+<p align="center">
+  <img src="docs/icon.png" width="128" alt="Goat icon: a white goat on blue">
+</p>
 
-A native Mac app for [herdr](https://herdr.dev): your coding agents, their spaces and their
-real terminals, in one window.
+<h1 align="center">Goat</h1>
 
-**Goat is a modified version of [HerdrM](https://github.com/missuo/herdrm) 0.7.4, by
-missuo, and its design is inspired by [Herdr](https://herdr.dev).** It is not affiliated
-with either. HerdrM's own README, with everything the app does, is at
-[missuo/herdrm](https://github.com/missuo/herdrm#readme).
+<p align="center">
+  All your coding agents in one native Mac window.<br>
+  <sub>macOS 14+ · Swift · runs on Herdr · free for noncommercial use</sub>
+</p>
 
-## What is different from HerdrM
+<p align="center">
+  <img src="docs/hero.png" width="880" alt="The Goat window: spaces and agents in the sidebar, tabs on top, and Claude Code working in the terminal">
+</p>
 
-- The current space's tabs run along the title bar, and each terminal has a header with its
-  program, folder and state.
-- The sidebar lists every agent by what it needs: Needs input, Done, Working, Idle. Claude
-  Code's working subagents appear under their agent.
-- The whole interface scales together, from 80 to 180 % (⌘+, ⌘−, ⌘0).
-- JetBrains Mono Medium in the terminal, and split panes fade without the keyboard.
-- New Terminal and closing things never ask. ⌘] and ⌘[ go through the agents, ⌃1–⌃9 through
-  the spaces.
-- No machine stats, no project panel, no automatic updates.
+Claude Code here, Codex there, a server in another tab. Goat keeps them all in
+one place, shows who is working and who needs you, and takes you there in one
+click. Each one runs in its real terminal.
 
-[CHANGELOG.md](CHANGELOG.md) has the details.
+## What it does
 
-## Requirements
+<img src="docs/agents.png" width="300" align="right" alt="The sidebar: agents grouped by state, two subagents under one of them">
 
-macOS 14 or later, and [herdr](https://herdr.dev) 0.9 or later on this Mac and on any
-machine you connect to over SSH.
+- **Agents sorted by what they need.** Needs input, Done, Working, Idle. Claude
+  Code's subagents appear under the agent that started them.
+- **Tabs like a browser.** Each space has its own, and you drag them to reorder.
+- **A header on every terminal.** What's running, in which folder, and whether
+  it's busy.
+- **One size for everything.** ⌘+ and ⌘− scale the whole window, not only the
+  text.
+- **Nothing in the way.** ⌘T opens a terminal at once, and closing never asks.
+- **Your agents outlive the window.** Quit Goat and they keep working. Other
+  machines join over SSH.
 
-## Build
+<br clear="right">
+
+## Install
+
+You need macOS 14 or later, [Xcode](https://apps.apple.com/app/xcode/id497799835)
+26 or later, and [Homebrew](https://brew.sh).
 
 ```sh
-brew install xcodegen
-make release   # → build.noindex/Build/Products/Release/Goat.app
-make kit-test  # HerdrKit tests (needs a running local herdr)
+brew install herdr xcodegen
+git clone --depth 1 https://github.com/subils/Goat.git
+cd Goat
+make install
 ```
+
+That builds Goat, signs it for your Mac, copies it to `/Applications` and opens
+it. The first build takes a few minutes. To update, quit Goat and run
+`git pull && make install`.
+
+> [!NOTE]
+> Closing a tab ends what runs in it, without asking. Agents you start from Goat
+> skip their permission prompts unless you turn that off in **Settings → Agents**.
+
+## Shortcuts
+
+| | |
+|---|---|
+| ⌘T · ⌘N · ⇧⌘N | New terminal · agent · space |
+| ⌘1–⌘9 | Go to a tab |
+| ⌃1–⌃9 | Go to a space |
+| ⌘] · ⌘[ | Next · previous agent |
+| ⌘K | Search everything |
+| ⌘D · ⇧⌘D | Split right · down |
+| ⌘W | Close the tab |
+| ⌘+ · ⌘− · ⌘0 | Bigger · smaller · default size |
 
 ## Credits
 
-- [HerdrM](https://github.com/missuo/herdrm), by missuo: the app this one is made from.
-- [Herdr](https://herdr.dev): the agent runtime, and the design Goat follows.
-- [libghostty-spm](https://github.com/Lakr233/libghostty-spm), by @Lakr233: the Ghostty
-  terminal engine.
-- [@lbr77](https://github.com/lbr77): the tailcat bridge and the reference for the Ghostty
-  terminal ([lbr77/herdrm](https://github.com/lbr77/herdrm)).
-- [Heeler](https://github.com/ZingerLittleBee/Heeler) and
-  [waku](https://github.com/egoist/waku): HerdrM's transport and sidebar references.
-- [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (OFL),
-  [iTerm2-Color-Schemes](https://github.com/mbadolato/iTerm2-Color-Schemes),
-  [Lobe Icons](https://github.com/lobehub/lobe-icons) and
-  [Simple Icons](https://simpleicons.org).
+Goat is a modified version of **[HerdrM](https://github.com/missuo/herdrm)** 0.7.4
+by [missuo](https://github.com/missuo) and its contributors, who built most of what
+is here. **[Herdr](https://herdr.dev)** runs the agents underneath, and its own app
+inspired this design.
+
+The terminal is [Ghostty](https://ghostty.org), through
+[libghostty-spm](https://github.com/Lakr233/libghostty-spm), and the font is
+[JetBrains Mono](https://www.jetbrains.com/lp/mono/). The rest is in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), and what changed since HerdrM in
+[CHANGELOG.md](CHANGELOG.md). HerdrM's own [credits](https://github.com/missuo/herdrm#readme)
+apply here too.
+
+Goat isn't affiliated with or endorsed by HerdrM, Herdr, Anthropic or OpenAI.
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md), as HerdrM: free to use, modify and share for any
-noncommercial purpose.
+[PolyForm Noncommercial 1.0.0](LICENSE.md), the same as HerdrM. You can use, change and
+share Goat for any noncommercial purpose. You can't sell it or use it commercially.
+
+Goat's changes by **Gsubils** · [gsubils.com](https://gsubils.com)
