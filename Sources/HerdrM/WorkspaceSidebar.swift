@@ -56,48 +56,17 @@ enum SpaceTint {
     }
 }
 
-/// What an agent is: the Claude Code creature, or the kind's brand icon.
+/// What an agent is: its kind's brand icon.
 struct AgentMark: View {
     let kind: String
     var width: CGFloat = ui(15)
 
     var body: some View {
-        if ["claude", "claude-code"].contains(kind.lowercased()) {
-            ClaudeCreature().frame(width: width, height: width * 8 / 12)
-        } else if let icon = BrandIconLoader.agentIcon(for: kind) {
-            BrandIcon(resource: icon, size: ui(13)).foregroundStyle(Theme.textSecondary)
+        if let icon = BrandIconLoader.agentIcon(for: kind) {
+            BrandIcon(resource: icon, size: ui(13)).foregroundStyle(Theme.textSecondary).frame(width: width)
         } else {
             Image(systemName: "sparkle").font(.system(size: ui(11))).foregroundStyle(Theme.textTertiary)
         }
-    }
-}
-
-private struct ClaudeCreature: View {
-    private static let rows = [
-        "..########..",
-        "..########..",
-        "..#.####.#..",
-        "############",
-        "############",
-        "..########..",
-        "..#.#..#.#..",
-        "..#.#..#.#..",
-    ]
-
-    var body: some View {
-        Canvas { context, size in
-            let cell = size.width / 12
-            var path = Path()
-            for (y, row) in Self.rows.enumerated() {
-                for (x, mark) in row.enumerated() where mark == "#" {
-                    // A hair of overlap hides the seams between cells.
-                    path.addRect(CGRect(x: CGFloat(x) * cell, y: CGFloat(y) * cell,
-                                        width: cell + 0.15, height: cell + 0.15))
-                }
-            }
-            context.fill(path, with: .color(Color(red: 0.85, green: 0.47, blue: 0.34)))
-        }
-        .accessibilityHidden(true)
     }
 }
 
