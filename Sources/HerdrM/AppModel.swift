@@ -53,15 +53,6 @@ struct DeviceSessionState {
     var panes: [PaneInfo] = []
     var agentCatalog: AgentCatalogState = .loading
     var attachmentCapabilities = AgentAttachmentCapabilityRegistry()
-    /// The agent row's context menu, grouped per plugin. Empty until loaded,
-    /// or when the device runs no plugin with actions.
-    var pluginActions: [PluginActionGroup] = []
-    /// grazr's accounts, for the menu's Switch to Account list. Nil until
-    /// read, or when the device runs no grazr.
-    var grazrReport: GrazrReport?
-    /// The device runs grazr (its plugin is installed), read with the plugin
-    /// actions. Gates the automatic model switch.
-    var usesGrazr = false
 }
 
 struct SSHAuthenticationRequest: Identifiable {
@@ -358,17 +349,6 @@ final class AppModel: ObservableObject {
     @Published var spaceToRename: SpaceEntry?
     @Published var agentToRename: AgentEntry?
     @Published var terminalToRename: TerminalEntry?
-    /// The device whose grazr accounts window is open.
-    @Published var grazrAccountsDevice: Device?
-    /// What Sync accounts across devices is doing, for the Accounts window.
-    @Published var grazrSyncStatus: GrazrSyncStatus = .off
-    /// Keeps every grazr device on one order and one active account.
-    lazy var grazrSync = GrazrSyncCoordinator(model: self)
-    /// Agent usage behind the sidebar's opt-in usage row, in its own object
-    /// so a reading re-renders only the row. A `var`
-    /// so tests can hand in a model whose store runs no real commands;
-    /// set it before the sidebar mounts.
-    var usage = UsageModel()
     /// Local addition: working Claude Code subagents by session id (Subagents.swift).
     @Published var subagents: [String: [ClaudeSubagent]] = [:]
     let subagentWatcher = SubagentWatcher()
@@ -418,10 +398,6 @@ final class AppModel: ObservableObject {
     private var completionTrackers: [UUID: AgentCompletionTracker] = [:]
     private let attentionDefaults: UserDefaults
     private var savedAttention: AgentAttentionState
-    /// Claude panes already checked for the usage-credits dialog during their
-    /// current blocked spell, per device. A pane leaves when it stops being
-    /// blocked, so a later spell is checked again.
-    private var modelSwitchChecked: [UUID: Set<String>] = [:]
 
     init(recentPanesDefaults: UserDefaults = .standard, attentionDefaults: UserDefaults = .standard,
          deviceStore: DeviceStore = DeviceStore()) {
@@ -1368,13 +1344,6 @@ final class AppModel: ObservableObject {
         selectedShellID.flatMap { id in shellSessions.first { $0.id == id } }
     }
 
-    /// The host the usage row reads: the selected pane's device.
-    var usageDevice: Device? {
-        guard !isDetailCovered else { return nil }
-        guard let device = selectedShell?.device ?? selectedAttachedEntry?.device else { return nil }
-        return device.allowsShellCommands ? device : nil
-    }
-
     /// Every click opens another terminal, like New Agent opens another agent.
     func newShellSession(on device: Device) {
         let n = shellSessions.count + 1
@@ -1408,7 +1377,6 @@ final class AppModel: ObservableObject {
         // the user's running agents merely because a window appears.
         guard ProcessInfo.processInfo.environment["HERDRM_TEST_MODE"] != "1" else { return }
         NotificationManager.shared.setup(model: self)
-        grazrSync.startIfEnabled()
         // Finder-launched apps have launchd's PATH. Capture the login +
         // interactive shell environment on a background thread once; New Agent
         // lookup, herdr spawn, and terminal attach all read the same snapshot.
@@ -1504,7 +1472,6 @@ final class AppModel: ObservableObject {
                     }
                     await self.refresh(device.id)
                     await self.loadAgentCatalog(deviceID: device.id, using: service)
-                    await self.loadPluginActions(deviceID: device.id)
                     eventSubscriptions: while !Task.isCancelled {
                         let subscribedPaneIDs = self.statusSubscriptionPaneIDs(device.id)
                         let stream = try await service.events(statusPaneIDs: subscribedPaneIDs)
@@ -1581,291 +1548,6 @@ final class AppModel: ObservableObject {
     /// search PATH (or a Settings override). SSH hosts keep their server-owned
     /// catalog; `agent.start` validates in the target pane instead. Manifests
     /// also feed the attachment-capability registry (paste path vs upload).
-    /// Plugins come and go without a reconnect, so the context menu also
-    /// reloads this each time it opens, for the next time.
-    func loadPluginActions(deviceID: UUID) async {
-        guard let service = services[deviceID] else { return }
-        // An older server without plugin RPCs keeps an empty menu section.
-        guard let actions = try? await service.pluginActions() else { return }
-        sessions[deviceID]?.pluginActions = PluginActionGroup.menu(actions)
-        let learnedGrazr = sessions[deviceID]?.usesGrazr == false
-        sessions[deviceID]?.usesGrazr = actions.contains(where: { $0.pluginID == Grazr.pluginID })
-        // A device connecting after launch joins the account sync now, not a minute later.
-        if learnedGrazr, session(deviceID).usesGrazr { grazrSync.kick() }
-        // The first snapshot came before this, so a pane already waiting on
-        // the usage-credits dialog when herdrm connected is checked now.
-        if let device = device(deviceID) {
-            autoSwitchModels(device: device, agents: session(deviceID).agents)
-        }
-        if actions.contains(where: { $0.pluginID == Grazr.pluginID }) {
-            // Not awaited: an SSH round trip must not hold up the connect.
-            Task { await loadGrazrReport(deviceID: deviceID) }
-        } else {
-            sessions[deviceID]?.grazrReport = nil
-        }
-    }
-
-    /// A failed read keeps the last list; the menu only offers what it shows.
-    /// False then, so the account sync can tell a stale report from a fresh one.
-    @discardableResult
-    func loadGrazrReport(deviceID: UUID) async -> Bool {
-        guard let device = device(deviceID),
-              let output = try? await DeviceFileService(device: device).run(Grazr.readerCommand),
-              let report = try? JSONDecoder().decode(GrazrReport.self, from: output)
-        else { return false }
-        sessions[deviceID]?.grazrReport = report
-        return true
-    }
-
-    /// Moves Claude on `device` to `account` with grazr, like its swap action
-    /// but to the account picked rather than the next one with headroom.
-    func switchGrazrAccount(_ account: GrazrAccount, on device: Device, onFinish: (() -> Void)? = nil) {
-        let title = String(localized: "grazr: switch to \(account.name)")
-        Task {
-            defer { onFinish?() }
-            do {
-                let output = try await DeviceFileService(device: device).run(Grazr.switchCommand(to: account.id))
-                let result = try JSONDecoder().decode(GrazrSwitchResult.self, from: output)
-                if result.ok {
-                    NotificationManager.shared.postPluginResult(
-                        title: title,
-                        body: result.summary ?? String(localized: "Done"),
-                        deviceName: device.name
-                    )
-                } else {
-                    actionError = result.summary.map { "\(title): \($0)" }
-                        ?? String(localized: "\(title) failed")
-                }
-            } catch {
-                actionError = actionErrorMessage(error, device: device)
-            }
-            await loadGrazrReport(deviceID: device.id)
-            grazrSync.kick()
-            await refresh(device.id)
-        }
-    }
-
-    /// Signs a grazr account in again, for one whose login stopped working
-    /// (blocked: authentication_failed). Opens a terminal on the device that
-    /// runs grazr's own enrol for that account: `claude auth login` with an
-    /// isolated config dir, so the account Claude is on is left alone, then
-    /// grazr parks the new credential and lifts the block.
-    func reauthenticateGrazrAccount(_ account: GrazrAccount, on device: Device, workspaceID: String? = nil) {
-        Task {
-            await openGrazrTerminal(
-                install: Grazr.installEnrolCommand,
-                invocation: Grazr.reauthInvocation(accountID: account.id, name: account.name),
-                label: String(localized: "grazr sign-in"),
-                on: device,
-                workspaceID: workspaceID
-            )
-        }
-    }
-
-    /// Saves the login Claude is using on `device` as a grazr account named
-    /// `name`, listed in ACCOUNTS when `listInRotation`, with nothing to type:
-    /// grazr's enrol, pre-answered. Returns grazr's refusal, nil when saved.
-    func saveGrazrLogin(name: String, listInRotation: Bool, on device: Device) async -> String? {
-        do {
-            let output = try await DeviceFileService(device: device)
-                .run(Grazr.saveLoginCommand(name: name, listInRotation: listInRotation))
-            let result = try JSONDecoder().decode(GrazrSwitchResult.self, from: output)
-            await loadGrazrReport(deviceID: device.id)
-            if result.ok { return nil }
-            return result.summary ?? String(localized: "grazr could not save the login")
-        } catch {
-            return actionErrorMessage(error, device: device)
-        }
-    }
-
-    /// Adds another Claude account to grazr on `device`: a terminal there runs
-    /// grazr's enrol with `claude auth login` in an isolated config dir, so the
-    /// account Claude is on is left alone, and the new login is enrolled as
-    /// `name`. Once it appears in grazr's records, says so.
-    func addGrazrAccount(name: String, listInRotation: Bool, on device: Device, workspaceID: String? = nil) {
-        Task {
-            let known = Set((session(device.id).grazrReport?.accounts ?? []).map(\.id))
-            guard let paneID = await openGrazrTerminal(
-                install: Grazr.installEnrolCommand,
-                invocation: Grazr.enrolInvocation(name: name, listInRotation: listInRotation),
-                label: String(localized: "grazr sign-in"),
-                on: device,
-                workspaceID: workspaceID
-            ) else { return }
-            if await waitForGrazrAccount(named: name, besides: known, signInPane: paneID, on: device) {
-                NotificationManager.shared.postPluginResult(
-                    title: String(localized: "grazr: account added"),
-                    body: String(localized: "\(name) is enrolled on \(device.name)"),
-                    deviceName: device.name
-                )
-            }
-        }
-    }
-
-    /// Waits for an account named `name` that grazr did not know before to be
-    /// enrolled from the terminal in `signInPane`: true once it is there,
-    /// false when that terminal closes without one or after a quarter of an hour.
-    private func waitForGrazrAccount(
-        named name: String, besides known: Set<String>, signInPane: String, on device: Device
-    ) async -> Bool {
-        let service = service(for: device)
-        let deadline = Date().addingTimeInterval(15 * 60)
-        while Date() < deadline {
-            try? await Task.sleep(nanoseconds: 3_000_000_000)
-            await loadGrazrReport(deviceID: device.id)
-            let accounts = session(device.id).grazrReport?.accounts ?? []
-            if accounts.contains(where: { $0.name == name && !known.contains($0.id) }) { return true }
-            if (try? await service.readPane(paneID: signInPane)) == nil { return false }
-        }
-        return false
-    }
-
-    /// Signs `account` in for pinned agents, in a terminal on the device:
-    /// `claude setup-token` in the browser makes a long-lived token, and
-    /// grazr stores what you paste. With `pinPaneID`, that pane is pinned to
-    /// the account once the token is in. The token stays on the device;
-    /// HerdrM never sees it.
-    func setUpGrazrToken(
-        _ account: GrazrAccount, on device: Device, workspaceID: String? = nil, pinPaneID: String? = nil
-    ) {
-        Task {
-            await openGrazrTerminal(
-                install: Grazr.installTokenCommand,
-                invocation: Grazr.tokenInvocation(accountID: account.id, paneID: pinPaneID),
-                label: String(localized: "grazr sign-in"),
-                on: device,
-                workspaceID: workspaceID
-            )
-        }
-    }
-
-    /// Pins the agent in `paneID` to `account`, or back to the shared rotation
-    /// when nil. Claude there moves when it next starts. An account not
-    /// signed in for pinned agents yet is signed in first, in a terminal.
-    func pinGrazrAccount(
-        _ account: GrazrAccount?, paneID: String, on device: Device, workspaceID: String? = nil,
-        onFinish: (() -> Void)? = nil
-    ) {
-        if let account, !account.hasToken(now: Date()) {
-            setUpGrazrToken(account, on: device, workspaceID: workspaceID, pinPaneID: paneID)
-            onFinish?()
-            return
-        }
-        let title = account.map { String(localized: "grazr: pin to \($0.name)") }
-            ?? String(localized: "grazr: back to the shared rotation")
-        Task {
-            defer { onFinish?() }
-            if let account {
-                guard await pinGrazrPane(paneID, to: account, on: device) else { return }
-            } else {
-                guard await runGrazrPins(Grazr.unpinCommand(paneID: paneID), title: title, on: device, successBody: nil)
-                else { return }
-            }
-            NotificationManager.shared.postPluginResult(
-                title: title, body: String(localized: "Applies when Claude next starts in that pane"),
-                deviceName: device.name
-            )
-            await refresh(device.id)
-        }
-    }
-
-    /// Pins `paneID` to `account`, putting grazr's `claude` shim in place
-    /// first when the device does not have it yet: without it a pin waits.
-    private func pinGrazrPane(_ paneID: String, to account: GrazrAccount, on device: Device) async -> Bool {
-        if session(device.id).grazrReport?.pinsInstalled != true {
-            guard await runGrazrPins(
-                Grazr.installPinsCommand,
-                title: String(localized: "grazr: pin support"), on: device,
-                successBody: String(localized: "Installed. New panes on \(device.name) run Claude through grazr")
-            ) else { return false }
-        }
-        return await runGrazrPins(
-            Grazr.pinCommand(paneID: paneID, accountID: account.id),
-            title: String(localized: "grazr: pin to \(account.name)"), on: device, successBody: nil
-        )
-    }
-
-    /// Waits for `account` to be signed in for pinned agents from the
-    /// terminal in `signInPane`: true once grazr has its token, false when
-    /// that terminal closes without one or after a quarter of an hour.
-    private func waitForGrazrToken(_ account: GrazrAccount, signInPane: String, on device: Device) async -> Bool {
-        let service = service(for: device)
-        let deadline = Date().addingTimeInterval(15 * 60)
-        while Date() < deadline {
-            try? await Task.sleep(nanoseconds: 3_000_000_000)
-            await loadGrazrReport(deviceID: device.id)
-            if session(device.id).grazrReport?.accounts.first(where: { $0.id == account.id })?.hasToken(now: Date()) == true {
-                return true
-            }
-            if (try? await service.readPane(paneID: signInPane)) == nil { return false }
-        }
-        return false
-    }
-
-    /// Runs one of grazr's pin commands, says how it went, and rereads grazr.
-    @discardableResult
-    private func runGrazrPins(_ command: String, title: String, on device: Device, successBody: String?) async -> Bool {
-        var ok = false
-        do {
-            let output = try await DeviceFileService(device: device).run(command)
-            let result = try JSONDecoder().decode(GrazrSwitchResult.self, from: output)
-            ok = result.ok
-            if result.ok {
-                if let successBody {
-                    NotificationManager.shared.postPluginResult(title: title, body: successBody, deviceName: device.name)
-                }
-            } else {
-                actionError = result.summary.map { "\(title): \($0)" } ?? String(localized: "\(title) failed")
-            }
-        } catch {
-            actionError = actionErrorMessage(error, device: device)
-        }
-        await loadGrazrReport(deviceID: device.id)
-        return ok
-    }
-
-    /// A terminal tab on the device running one of grazr's interactive
-    /// scripts, written there first so the tab shows one short line. Returns
-    /// the tab's pane, nil when it could not be opened.
-    @discardableResult
-    private func openGrazrTerminal(
-        install: String, invocation: String, label: String, on device: Device, workspaceID: String?
-    ) async -> String? {
-        let workspaceID = workspaceID
-            ?? selectedSpace.flatMap { $0.deviceID == device.id ? $0.workspaceID : nil }
-            ?? session(device.id).workspaces.first?.workspaceID
-        do {
-            _ = try await DeviceFileService(device: device).run(install)
-            let service = service(for: device)
-            let paneID = try await service.createTab(
-                workspaceID: workspaceID,
-                cwd: nil,
-                label: label
-            )
-            // Typed once the shell has drawn its prompt; a prompt still
-            // starting up can drop what arrives before it.
-            for _ in 0..<30 {
-                let screen = try? await service.readPane(paneID: paneID)
-                if screen?.text.contains(where: { !$0.isWhitespace }) == true { break }
-                try await Task.sleep(nanoseconds: 100_000_000)
-            }
-            try await service.sendInput(paneID: paneID, text: invocation)
-            try await service.sendKeys(paneID: paneID, keys: ["enter"])
-            await refresh(device.id)
-            grazrAccountsDevice = nil
-            isFileManagerActive = false
-            if let workspaceID {
-                selectedSpace = SpaceRef(deviceID: device.id, workspaceID: workspaceID)
-            }
-            selectedPane = PaneRef(deviceID: device.id, paneID: paneID)
-            selectedShellID = nil
-            return paneID
-        } catch {
-            actionError = actionErrorMessage(error, device: device)
-            return nil
-        }
-    }
-
     private func loadAgentCatalog(deviceID: UUID, using service: HerdrService) async {
         sessions[deviceID]?.agentCatalog = .loading
         do {
@@ -2100,7 +1782,6 @@ final class AppModel: ObservableObject {
                 tabs: snapshot.tabs ?? [],
                 completedPaneIDs: completed
             )
-            autoSwitchModels(device: device, agents: snapshot.agents)
             previousStatuses[deviceID] = Dictionary(
                 uniqueKeysWithValues: snapshot.agents.map { ($0.paneID, $0.status) }
             )
@@ -2250,7 +1931,6 @@ final class AppModel: ObservableObject {
             tabs: state.tabs,
             completedPaneIDs: []
         )
-        autoSwitchModels(device: device, agents: state.agents)
         var nextStatuses = previous
         nextStatuses[paneID] = status
         previousStatuses[deviceID] = nextStatuses
@@ -2298,91 +1978,6 @@ final class AppModel: ObservableObject {
                 spaceName: workspaces.first { $0.workspaceID == agent.workspaceID }?.label ?? agent.workspaceID
             )
         }
-    }
-
-    // MARK: - Automatic model switch (grazr)
-
-    /// Settings › Agents: answer Claude's usage-credits dialog by switching model.
-    static let autoModelSwitchKey = "grazr.autoModelSwitch"
-    /// Keep every device's grazr on one order and active account (`GrazrSyncCoordinator`).
-    static let syncAccountsKey = "grazr.syncAccounts"
-    /// Set once the user applied the first round (or there was nothing to
-    /// approve). Enabled but not applied, a launch shows the preview again.
-    static let syncAccountsAppliedKey = "grazr.syncAccounts.applied"
-    /// The planner's `lastSeen`/`target`, so a restart tells a device's own
-    /// change from a push HerdrM made (JSON).
-    static let syncAccountsStateKey = "grazr.syncAccounts.state"
-    /// Devices the user left out of the sync (uuid strings). Absent means every device is in.
-    static let syncAccountsExcludedKey = "grazr.syncAccounts.excluded"
-
-    /// When the week's Fable allowance is spent, Claude Code stops before its
-    /// next request and asks whether to switch to its fallback model or pay
-    /// for Fable with usage credits. No request fails, so grazr never hears of
-    /// it, and an unattended agent waits on the dialog. herdr reports the pane
-    /// as blocked; with the setting on, on a device that runs grazr, each
-    /// Claude pane that turns blocked is read once and answered with the
-    /// switch, so the agent keeps working.
-    private func autoSwitchModels(device: Device, agents: [AgentInfo]) {
-        let blocked = Set(agents.filter { $0.status == .blocked && $0.agent == "claude" }.map(\.paneID))
-        let checked = modelSwitchChecked[device.id, default: []].intersection(blocked)
-        modelSwitchChecked[device.id] = checked
-        guard UserDefaults.standard.bool(forKey: Self.autoModelSwitchKey),
-              session(device.id).usesGrazr
-        else { return }
-        for paneID in blocked.subtracting(checked) {
-            modelSwitchChecked[device.id, default: []].insert(paneID)
-            Task { await self.answerModelSwitchPrompt(paneID: paneID, device: device) }
-        }
-    }
-
-    /// Presses Enter on the dialog, only while its focused option is the switch
-    /// to another model, the one choice that spends nothing. The dialog first
-    /// checks the credit balance and ignores keys for a moment after each step
-    /// appears, so the option must read the same on two looks a second apart
-    /// before a key goes in, and a key it swallowed is sent again.
-    private func answerModelSwitchPrompt(paneID: String, device: Device) async {
-        var lastSeen: String?
-        var presses = 0
-        var target: String?
-        for _ in 0..<12 {
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
-            guard let service = services[device.id],
-                  let screen = try? await service.readPaneText(paneID: paneID)
-            else { return }
-            guard ModelSwitchPrompt.isShowing(in: screen) else {
-                if let target { reportModelSwitch(to: target, paneID: paneID, device: device) }
-                return
-            }
-            guard let seen = ModelSwitchPrompt.switchTarget(in: screen) else {
-                lastSeen = nil
-                continue
-            }
-            guard seen == lastSeen, presses < 3 else {
-                lastSeen = seen
-                continue
-            }
-            do {
-                try await service.sendKeys(paneID: paneID, keys: ["enter"])
-            } catch {
-                return
-            }
-            presses += 1
-            target = seen
-            // A key the dialog swallowed is sent again, after two more looks.
-            lastSeen = nil
-        }
-    }
-
-    private func reportModelSwitch(to model: String, paneID: String, device: Device) {
-        let state = session(device.id)
-        let agent = state.agents.first { $0.paneID == paneID }
-        let tabLabel = agent.flatMap { agent in state.tabs.first { $0.tabID == agent.tabID }?.customLabel }
-        let name = agent?.title(tabLabel: tabLabel) ?? paneID
-        NotificationManager.shared.postPluginResult(
-            title: String(localized: "grazr: \(name) switched to \(model)"),
-            body: String(localized: "Its Fable allowance ran out and usage credits are off, so it continues on \(model)."),
-            deviceName: device.name
-        )
     }
 
     /// Sniffs the device OS once (for the OS brand icon) and persists it.
@@ -2551,61 +2146,6 @@ final class AppModel: ObservableObject {
             } catch {
                 actionError = actionErrorMessage(error, device: entry.device)
             }
-        }
-    }
-
-    /// Runs a plugin action on the agent's device, as if picked in herdr itself.
-    /// herdr's own toasts never reach this window, so the command's last line
-    /// comes back as a notification, or as an alert when it failed.
-    func runPluginAction(_ action: PluginAction, for entry: AgentEntry) {
-        runPluginAction(
-            action,
-            on: entry.device,
-            target: PluginInvocationTarget(
-                workspaceID: entry.agent.workspaceID,
-                tabID: entry.agent.tabID,
-                paneID: entry.agent.paneID
-            )
-        )
-    }
-
-    /// `target` is the agent the action was picked for, nil from a window
-    /// that has none. `onFinish` runs once the command is done, either way.
-    func runPluginAction(
-        _ action: PluginAction,
-        on device: Device,
-        target: PluginInvocationTarget?,
-        onFinish: (() -> Void)? = nil
-    ) {
-        let service = service(for: device)
-        Task {
-            defer { onFinish?() }
-            do {
-                let logID = try await service.invokePluginAction(action, target: target)
-                // grazr's swap takes well under a second; give slow ones a while.
-                for _ in 0..<60 {
-                    try await Task.sleep(nanoseconds: 250_000_000)
-                    guard let log = try await service.pluginCommandLog(pluginID: action.pluginID, logID: logID),
-                          log.isFinished
-                    else { continue }
-                    if log.succeeded {
-                        NotificationManager.shared.postPluginResult(
-                            title: action.title,
-                            body: log.summary ?? String(localized: "Done"),
-                            deviceName: device.name
-                        )
-                    } else {
-                        actionError = log.summary.map { "\(action.title): \($0)" }
-                            ?? String(localized: "\(action.title) failed")
-                    }
-                    break
-                }
-                await refresh(device.id)
-            } catch {
-                actionError = actionErrorMessage(error, device: device)
-            }
-            // grazr's own swap moved this device; the others follow.
-            if action.pluginID == Grazr.pluginID { grazrSync.kick() }
         }
     }
 
@@ -2800,7 +2340,6 @@ final class AppModel: ObservableObject {
         kind: String,
         workspaceID: String?,
         args: [String],
-        grazrAccount: GrazrAccount? = nil,
         recordedArguments: [String]? = nil,
         closingPane: String? = nil,
         ignoringCapacity: Bool = false
@@ -2816,24 +2355,11 @@ final class AppModel: ObservableObject {
                     proceed: { [weak self] in
                         self?.startNewAgent(
                             device: device, kind: kind, workspaceID: workspaceID, args: args,
-                            grazrAccount: grazrAccount, recordedArguments: recordedArguments,
-                            closingPane: closingPane, ignoringCapacity: true
+                            recordedArguments: recordedArguments, closingPane: closingPane, ignoringCapacity: true
                         )
                     }
                 )
                 return
-            }
-            // An account not signed in for pinned agents yet is signed in
-            // first; the agent starts once grazr has the token.
-            if let grazrAccount, !grazrAccount.hasToken(now: Date()) {
-                guard let signIn = await openGrazrTerminal(
-                    install: Grazr.installTokenCommand,
-                    invocation: Grazr.tokenInvocation(accountID: grazrAccount.id),
-                    label: String(localized: "grazr sign-in"),
-                    on: device,
-                    workspaceID: workspaceID
-                ), await waitForGrazrToken(grazrAccount, signInPane: signIn, on: device)
-                else { return }
             }
             let service = service(for: device)
             var createdPane: String?
@@ -2842,11 +2368,6 @@ final class AppModel: ObservableObject {
                     service: service, device: device, workspaceID: workspaceID, kind: kind
                 )
                 createdPane = pane
-                // Before Claude starts: grazr's shim reads the pin then. A pin
-                // that fails leaves the agent on the shared rotation, and says so.
-                if let grazrAccount {
-                    await pinGrazrPane(pane, to: grazrAccount, on: device)
-                }
                 do {
                     try await service.startAgent(
                         name: kind,
@@ -2871,7 +2392,7 @@ final class AppModel: ObservableObject {
                 await refresh(device.id)
                 recordLaunch(
                     device: device, kind: kind, paneID: pane,
-                    arguments: recordedArguments ?? args, grazrAccount: grazrAccount
+                    arguments: recordedArguments ?? args
                 )
                 isFileManagerActive = false
                 selectedPane = PaneRef(deviceID: device.id, paneID: pane)
@@ -2889,7 +2410,7 @@ final class AppModel: ObservableObject {
     /// Remembers a launch for New Agent's Recent list, by its space's name
     /// and folder, read once the new pane shows up in the snapshot.
     private func recordLaunch(
-        device: Device, kind: String, paneID: String, arguments: [String], grazrAccount: GrazrAccount?
+        device: Device, kind: String, paneID: String, arguments: [String]
     ) {
         let state = session(device.id)
         guard let agent = state.agents.first(where: { $0.paneID == paneID }),
@@ -2897,7 +2418,7 @@ final class AppModel: ObservableObject {
         else { return }
         let launch = RecentAgentLaunch(
             deviceID: device.id, kind: kind, spaceLabel: space.label, directory: agent.cwd,
-            arguments: arguments, grazrAccountID: grazrAccount?.id, date: Date()
+            arguments: arguments, date: Date()
         )
         recentLaunches = RecentAgentLaunches.recording(launch, into: recentLaunches)
         RecentAgentLaunches.save(recentLaunches)
@@ -2919,7 +2440,7 @@ final class AppModel: ObservableObject {
             return RecentAgentLaunch(
                 deviceID: deviceID, kind: kind, spaceLabel: space.label, directory: agent.cwd,
                 arguments: (try? AgentLaunchArguments.tokenize(AgentLaunchArgsStore.resolved(for: kind))) ?? [],
-                grazrAccountID: nil, date: Date()
+                date: Date()
             )
         }
         let seeded = RecentAgentLaunches.seeding(running, into: recentLaunches)
@@ -2933,19 +2454,18 @@ final class AppModel: ObservableObject {
         RecentAgentLaunches.save(recentLaunches)
     }
 
-    /// Starts a remembered launch again: same device, agent, arguments and
-    /// account, in the space of that name. A space that was closed since is
+    /// Starts a remembered launch again: same device, agent and
+    /// arguments, in the space of that name. A space that was closed since is
     /// opened again in the agent's folder. `continueConversation` adds
     /// Claude's `--continue`, which resumes the folder's last conversation.
     func startRecentLaunch(_ launch: RecentAgentLaunch, continueConversation: Bool = false) {
         guard let device = device(launch.deviceID) else { return }
         let state = session(device.id)
-        let account = launch.grazrAccountID.flatMap { id in state.grazrReport?.accounts.first { $0.id == id } }
         let args = launch.arguments + (continueConversation ? ["--continue"] : [])
         if let space = state.workspaces.first(where: { $0.label == launch.spaceLabel }) {
             startNewAgent(
                 device: device, kind: launch.kind, workspaceID: space.workspaceID, args: args,
-                grazrAccount: account, recordedArguments: launch.arguments
+                recordedArguments: launch.arguments
             )
             return
         }
@@ -2961,7 +2481,7 @@ final class AppModel: ObservableObject {
                 // its own tab, and that shell is closed once it runs.
                 startNewAgent(
                     device: device, kind: launch.kind, workspaceID: created.workspaceID, args: args,
-                    grazrAccount: account, recordedArguments: launch.arguments, closingPane: created.rootPaneID
+                    recordedArguments: launch.arguments, closingPane: created.rootPaneID
                 )
             } catch {
                 actionError = actionErrorMessage(error, device: device)

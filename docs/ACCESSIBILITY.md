@@ -26,9 +26,8 @@ Apple's references:
    row's label on the row content only and give inner controls their own
    names. Example: the grouped-mode chevron on a space row was read as the
    space's name instead of "Collapse space".
-4. **Disclosures say whether they're open.** Use `disclosureAccessibility(expanded:)`
-   in `SidebarView.swift`; macOS SwiftUI has no `accessibilityExpanded`, so it
-   sets the value to Expanded / Collapsed.
+4. **Disclosures say whether they're open.** macOS SwiftUI has no
+   `accessibilityExpanded`, so set the value to Expanded / Collapsed.
 5. **Text surfaces expose their text.** The terminal reports itself as a text
    area with its visible text, selection and cursor position (0.6.8, 0.6.10),
    so dictation and autocomplete tools can work at the caret. Keep that when

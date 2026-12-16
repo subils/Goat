@@ -99,7 +99,6 @@ struct RootView: View {
         .sheet(item: $model.agentToRename) { entry in RenameAgentSheet(model: model, entry: entry) }
         .sheet(item: $model.terminalToRename) { entry in RenameTerminalSheet(model: model, entry: entry) }
         .sheet(item: $model.deviceToEdit) { device in EditDeviceSheet(model: model, device: device) }
-        .sheet(item: $model.grazrAccountsDevice) { device in GrazrAccountsSheet(model: model, device: device) }
         .sheet(item: $model.sshAuthenticationRequest) { request in
             SSHAuthenticationSheet(model: model, request: request)
         }
@@ -1568,8 +1567,6 @@ struct NewAgentSheet: View {
     @State private var kind = ""
     @State private var workspaceID: String = ""
     @State private var arguments = ""
-    /// A grazr account for the agent alone; "" is the shared rotation.
-    @State private var grazrAccountID = ""
 
     /// Initializing a remote device is not a user request to change spaces.
     private var deviceSelection: Binding<UUID> {
@@ -1577,7 +1574,6 @@ struct NewAgentSheet: View {
             guard id != deviceID else { return }
             deviceID = id
             workspaceID = ""
-            grazrAccountID = ""
             if !kinds.contains(kind) { kind = kinds.first ?? "" }
         })
     }
@@ -1596,26 +1592,6 @@ struct NewAgentSheet: View {
 
     private var yoloArguments: String? {
         AgentLaunchArguments.yoloArguments(for: kind)
-    }
-
-    /// grazr on the chosen device, for a Claude agent only.
-    private var grazrReport: GrazrReport? {
-        guard kind == "claude", let report = session.grazrReport, !report.accounts.isEmpty else { return nil }
-        return report
-    }
-
-    private var grazrAccount: GrazrAccount? {
-        grazrReport?.accounts.first { $0.id == grazrAccountID }
-    }
-
-    private var grazrHint: String {
-        guard let grazrAccount else {
-            return String(localized: "grazr moves the agent between accounts as they run low.")
-        }
-        guard grazrAccount.hasToken(now: Date()) else {
-            return String(localized: "Sign in to \(grazrAccount.name) in a terminal first; the agent starts once that is done.")
-        }
-        return String(localized: "Runs only on this account; the shared rotation skips it.")
     }
 
     private var parsedArguments: [String]? {
@@ -1766,25 +1742,6 @@ struct NewAgentSheet: View {
                         .controlSize(.small)
                         .padding(.top, ui(4))
                     }
-
-                    if let report = grazrReport {
-                        Spacer().frame(height: ui(8))
-
-                        SheetSectionLabel("ACCOUNT")
-                        Picker("", selection: $grazrAccountID) {
-                            Text("Shared rotation").tag("")
-                            ForEach(report.sortedAccounts) { account in
-                                Text(account.hasToken(now: Date()) ? account.name : "\(account.name)…")
-                                    .tag(account.id)
-                            }
-                        }
-                        .labelsHidden()
-                        .fixedSize()
-                        Text(grazrHint)
-                            .font(.system(size: ui(10.5)))
-                            .foregroundStyle(Theme.textTertiary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
                 }
             }
             .padding(ui(16))
@@ -1800,8 +1757,7 @@ struct NewAgentSheet: View {
                         device: chosenDevice,
                         kind: kind,
                         workspaceID: workspaceID.isEmpty ? nil : workspaceID,
-                        args: parsedArguments ?? [],
-                        grazrAccount: grazrAccount
+                        args: parsedArguments ?? []
                     )
                     dismiss()
                 }

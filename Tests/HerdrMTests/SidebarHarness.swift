@@ -18,15 +18,13 @@ final class SidebarHarness {
     private let scroll: NSScrollView
 
     /// - Parameters: number of fake workspaces / agents shown in the sidebar.
-    /// - Parameter agentTokens: pane `tokens` map given to every fake agent
-    ///   (what grazr / herdr-agent-quota publish); nil leaves the agents untagged.
     /// - Parameter sheets: attach the app's New Agent / New Terminal / New Space
     ///   sheets, so a button press can be followed to the sheet it opens.
-    init(spaces: Int, agents: Int, terminals: Int = 0, agentTokens: [String: String]? = nil, agentKinds: [String] = [], device: Device = .local, sheets: Bool = false, appearance: NSAppearance.Name = .darkAqua, width: CGFloat = 260, height: CGFloat = 600, attentionDefaults: UserDefaults? = nil, configureModel: ((AppModel) throws -> Void)? = nil) throws {
+    init(spaces: Int, agents: Int, terminals: Int = 0, agentKinds: [String] = [], device: Device = .local, sheets: Bool = false, appearance: NSAppearance.Name = .darkAqua, width: CGFloat = 260, height: CGFloat = 600, attentionDefaults: UserDefaults? = nil, configureModel: ((AppModel) throws -> Void)? = nil) throws {
         let suiteName = attentionDefaults == nil ? "SidebarHarness.attention.\(UUID().uuidString)" : nil
         attentionSuiteName = suiteName
         let defaults = attentionDefaults ?? UserDefaults(suiteName: suiteName!)!
-        model = try Self.fakeModel(spaces: spaces, agents: agents, terminals: terminals, agentTokens: agentTokens, agentKinds: agentKinds, device: device, attentionDefaults: defaults)
+        model = try Self.fakeModel(spaces: spaces, agents: agents, terminals: terminals, agentKinds: agentKinds, device: device, attentionDefaults: defaults)
         try configureModel?(model)
         let sidebar = SidebarView(model: model, collapsed: .constant(false), width: width).frame(width: width, height: height)
         root = NSHostingView(rootView: sheets ? AnyView(sidebar.newItemSheets(model: model)) : AnyView(sidebar))
@@ -306,7 +304,7 @@ final class SidebarHarness {
 
     // MARK: - Fake data
 
-    private static func fakeModel(spaces: Int, agents: Int, terminals: Int, agentTokens: [String: String]?, agentKinds: [String], device: Device, attentionDefaults: UserDefaults) throws -> AppModel {
+    private static func fakeModel(spaces: Int, agents: Int, terminals: Int, agentKinds: [String], device: Device, attentionDefaults: UserDefaults) throws -> AppModel {
         let model = AppModel(attentionDefaults: attentionDefaults)
         model.devices = device == .local ? [device] : [.local, device]
         var state = DeviceSessionState()
@@ -315,8 +313,7 @@ final class SidebarHarness {
         }
         state.agents = try (0..<agents).map { i in
             let kind = agentKinds.indices.contains(i) ? agentKinds[i] : "claude"
-            var json: [String: Any] = ["agent": kind, "name": "Agent \(i + 1)", "workspace_id": "ws-0", "tab_id": "tab-\(i)", "pane_id": "pane-\(i)"]
-            if let agentTokens { json["tokens"] = agentTokens }
+            let json: [String: Any] = ["agent": kind, "name": "Agent \(i + 1)", "workspace_id": "ws-0", "tab_id": "tab-\(i)", "pane_id": "pane-\(i)"]
             return try decode(AgentInfo.self, json)
         }
         state.panes = try (0..<terminals).map { i in

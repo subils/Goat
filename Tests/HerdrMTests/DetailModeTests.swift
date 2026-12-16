@@ -29,10 +29,8 @@ final class DetailModeTests: XCTestCase {
 
     func testFilesCoverTheTerminalAndSelectingAnAgentUncoversIt() throws {
         let model = try modelWithSelectedClaudeAgent()
-        XCTAssertNotNil(model.usageDevice, "precondition: the selected local agent has a device to read")
         XCTAssertTrue(model.isClaudeHistorySelected, "precondition: a Claude agent is selected")
         model.openFileManager()
-        XCTAssertNil(model.usageDevice)
         XCTAssertFalse(model.isClaudeHistorySelected)
         model.selectAgent(PaneRef(deviceID: Device.local.id, paneID: "w1:p1"))
         XCTAssertEqual(model.detailMode, .terminal)

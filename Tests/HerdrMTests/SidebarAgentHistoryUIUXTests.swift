@@ -107,13 +107,4 @@ final class SidebarAgentHistoryUIUXTests: XCTestCase {
         XCTAssertTrue(sidebar.model.conversationHistory.isPresented, "invalid targets must not close another agent's open history")
     }
 
-    func testHistoryControlPreservesTaggedAndUntaggedCardHeights() throws {
-        let variants: [[String: String]?] = [nil, ["claude_usage": "5h 7% 3h21m · 7d 2% 6d18h"]]
-        for tokens in variants {
-            let claude = try SidebarHarness(spaces: 14, agents: 20, agentTokens: tokens)
-            let other = try SidebarHarness(spaces: 14, agents: 20, agentTokens: tokens, agentKinds: Array(repeating: "codex", count: 20))
-            XCTAssertEqual(claude.listHeight, other.listHeight, accuracy: 1, "a footer overlay must not add a row")
-            XCTAssertEqual(claude.listWidth, other.listWidth, accuracy: 1)
-        }
-    }
 }

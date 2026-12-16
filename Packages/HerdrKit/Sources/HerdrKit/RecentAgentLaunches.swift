@@ -11,22 +11,19 @@ public struct RecentAgentLaunch: Codable, Equatable, Sendable, Identifiable {
     /// The agent's folder, to open the space again when it was closed.
     public let directory: String?
     public let arguments: [String]
-    /// A grazr account the agent had to itself; nil for the shared rotation.
-    public let grazrAccountID: String?
     public let date: Date
 
     public var id: String { "\(deviceID.uuidString)|\(kind)|\(spaceLabel)" }
 
     public init(
         deviceID: UUID, kind: String, spaceLabel: String, directory: String?,
-        arguments: [String], grazrAccountID: String?, date: Date
+        arguments: [String], date: Date
     ) {
         self.deviceID = deviceID
         self.kind = kind
         self.spaceLabel = spaceLabel
         self.directory = directory
         self.arguments = arguments
-        self.grazrAccountID = grazrAccountID
         self.date = date
     }
 }

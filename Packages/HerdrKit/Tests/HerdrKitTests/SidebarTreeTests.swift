@@ -7,7 +7,7 @@ private func agent(_ paneID: String, tab: String? = "w1:t1", workspace: String =
         terminalID: "term-\(paneID)", agentKindRaw: "pi", name: nil, customTitle: nil,
         terminalTitle: nil, terminalTitleStripped: nil, agentStatusRaw: "idle",
         workspaceID: workspace, tabID: tab ?? "", paneID: paneID,
-        focused: false, cwd: nil, revision: 0, tokens: nil
+        focused: false, cwd: nil, revision: 0
     )
 }
 

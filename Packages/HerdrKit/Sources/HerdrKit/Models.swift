@@ -41,10 +41,6 @@ public struct AgentInfo: Codable, Sendable, Identifiable, Equatable {
     public let focused: Bool?
     public let cwd: String?
     public let revision: Int?
-    /// Plugin-published pane tokens (`pane.report_metadata`): grazr's account
-    /// tag and Claude stats, herdr-agent-quota's `quota_*`, radar's glyphs, …
-    /// Missing on older servers and on panes no plugin has tagged yet.
-    public let tokens: [String: String]?
     public var agentSession: AgentSessionRef? = nil
     /// The server's completion-event sequence; nil on servers before protocol
     /// 22. Only snapshots carry it: a status event clears it on the pane, and
@@ -72,7 +68,6 @@ public struct AgentInfo: Codable, Sendable, Identifiable, Equatable {
             focused: focused,
             cwd: cwd,
             revision: revision,
-            tokens: tokens,
             agentSession: agentSession,
             completionSeq: completionSeq
         )
@@ -172,7 +167,6 @@ public struct AgentInfo: Codable, Sendable, Identifiable, Equatable {
         case focused
         case cwd
         case revision
-        case tokens
         case agentSession = "agent_session"
         case completionSeq = "completion_seq"
     }

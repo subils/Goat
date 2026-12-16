@@ -86,6 +86,9 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   build left is neither read nor deleted: the Keychain items of services
   `sb.moe.herdrm.relay`, `sb.moe.herdrm.tailcat-token` and `sb.moe.herdrm.tailcat-client-key`,
   and `relay-phones.json` in Application Support.
+- Agent Usage, grazr (accounts, sync, automatic model switch) and the plugin actions that
+  only grazr's window used are gone too, the user's decision of 16/12/2026. Their old
+  settings and saved launches still open.
 - Small hooks for these in `AppModel`, `ContentView`, `SidebarView` and `HerdrMApp`
   (`git diff v0.7.4`). Upstream's UI tests for its
   sidebar lists went with them. The UI tests open windows and take the focus.

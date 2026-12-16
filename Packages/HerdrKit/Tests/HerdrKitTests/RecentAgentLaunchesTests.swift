@@ -9,7 +9,7 @@ final class RecentAgentLaunchesTests: XCTestCase {
                         args: [String] = [], at seconds: TimeInterval = 0) -> RecentAgentLaunch {
         RecentAgentLaunch(
             deviceID: device ?? local, kind: kind, spaceLabel: space, directory: "/Users/me/\(space)",
-            arguments: args, grazrAccountID: nil, date: Date(timeIntervalSince1970: seconds)
+            arguments: args, date: Date(timeIntervalSince1970: seconds)
         )
     }
 
@@ -63,6 +63,17 @@ final class RecentAgentLaunchesTests: XCTestCase {
         RecentAgentLaunches.save(list, to: defaults)
         XCTAssertEqual(RecentAgentLaunches.load(from: defaults), list)
         defaults.removePersistentDomain(forName: "RecentAgentLaunchesTests")
+    }
+
+    /// Launches saved by versions that could pin one to a grazr account.
+    func testLoadsLaunchesSavedWithAGrazrAccount() throws {
+        let name = "RecentAgentLaunchesTests3"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        let id = UUID().uuidString
+        let saved = #"[{"deviceID":"\#(id)","kind":"claude","spaceLabel":"a","arguments":[],"grazrAccountID":"x","date":0}]"#
+        defaults.set(Data(saved.utf8), forKey: RecentAgentLaunches.defaultsKey)
+        XCTAssertEqual(RecentAgentLaunches.load(from: defaults).map(\.spaceLabel), ["a"])
+        defaults.removePersistentDomain(forName: name)
     }
 
     func testUnreadableDefaultsLoadEmpty() throws {

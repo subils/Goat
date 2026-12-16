@@ -38,6 +38,10 @@ HerdrM up to 0.7.4, the version it comes from. The format is based on
 
 - **HerdrM's sidebar lists** and *Group Sidebar by Space*. Agents are listed by state, spaces above them.
 
+- **Agent Usage**, the opt-in row that ran provider commands to show limits.
+
+- **grazr and plugin actions**: Claude accounts and their sync, the account picker in *New Agent*, and the automatic model switch. Recent launches saved with an account still open, without it.
+
 - **Automatic updates.** They would have installed HerdrM over Goat.
 
 - **Machine Stats and the Project panel**. The sidebar no longer samples CPU, RAM and disk, and the titlebar and menus no longer open a project inspector.

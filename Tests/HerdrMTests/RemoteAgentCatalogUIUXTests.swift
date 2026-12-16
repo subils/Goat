@@ -20,7 +20,7 @@ final class RemoteAgentCatalogUIUXTests: XCTestCase {
         defer { defaults.set(oldHistory, forKey: RecentAgentLaunches.defaultsKey) }
         RecentAgentLaunches.save((1...RecentAgentLaunches.limit).map { index in
             RecentAgentLaunch(deviceID: device.id, kind: "claude", spaceLabel: "Recent project \(index)",
-                              directory: nil, arguments: [], grazrAccountID: nil, date: Date())
+                              directory: nil, arguments: [], date: Date())
         })
         let sidebar = try SidebarHarness(spaces: 1, agents: 0, device: device, sheets: true)
         sidebar.model.sessions[device.id]?.agentCatalog = .loaded(kinds: ["claude", "codex"])
