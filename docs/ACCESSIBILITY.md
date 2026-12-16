@@ -3,7 +3,7 @@
 herdrm is used with VoiceOver, dictation apps and inline autocomplete tools, all
 of which read the app through the macOS accessibility API. A control they can't
 find or name is a control those users don't have. These rules apply to the
-macOS app and to HerdrMobile.
+whole app.
 
 Apple's references:
 

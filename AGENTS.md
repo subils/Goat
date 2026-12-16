@@ -19,8 +19,7 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
 
 - Only what is seen is called Goat. Code, module, `Packages`, the Application Support
   folder (`HerdrM`) and the Keychain items (`sb.moe.herdrm.*`) keep their names: upstream
-  still merges, and devices and passwords need no copying. "Herdrm on iPhone" is the
-  author's own app and keeps its name.
+  still merges, and devices and passwords need no copying.
 - `LegacyDefaults.migrateToGoat` copies the settings of `sb.moe.herdrm` once and leaves
   the originals. Font size 15 and sidebar width 268 were not the user's choice, so they
   are skipped; other values are divided by 1.3, as they are now sizes at 100 %.
@@ -80,6 +79,10 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   room for another agent: `HostCapacity`, fed by `HostSample`, one short `ssh` read when an
   agent is created. `projects.json` in Application Support, if an older build wrote it, is
   no longer read.
+- Also removed at the root, as this Mac doesn't use them: the iPhone app and all it needed
+  (`HerdrMobile`, `HerdrSSH`, the relay and its pairing, the chat transcripts). Keep them
+  out when merging. Data an older build left is neither read nor deleted: the Keychain
+  items of service `sb.moe.herdrm.relay` and `relay-phones.json` in Application Support.
 - Small hooks for these in `AppModel`, `ContentView`, `SidebarView` and `HerdrMApp`
   (`git diff v0.7.4`). Upstream's UI tests for the old sidebar lists were not updated.
 - Build with `scripts/local-build.sh` from a normal terminal (XcodeGen lives in
@@ -90,29 +93,17 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
 
 ## Layout
 
-- `Packages/HerdrKit` — SPM library (macOS + iOS): NDJSON-over-Unix-socket RPC
+- `Packages/HerdrKit` — SPM library: NDJSON-over-Unix-socket RPC
   (`SocketRPC`), models, `Device`/`DeviceStore` (persisted to
   `~/Library/Application Support/HerdrM/devices.json`). macOS-only files are
   `#if os(macOS)`-gated: `SSHTunnel` (OpenSSH forward), `HerdrService` facade,
   `ShellEnvironment`, `LocalServer`, `DeviceFileService`, `SSHCredentialStore`.
-- `Packages/HerdrSSH` — SPM library (iOS 18+): libssh2 + OpenSSL as prebuilt
-  arm64 xcframeworks (`Artifacts/PROVENANCE.md`), ported from Heeler's
-  HeelerSSH. `SSHConnection` does `direct-streamlocal` to the remote herdr
-  socket (one channel per RPC), PTY exec channels for terminal attach.
 - `Sources/HerdrM` — macOS SwiftUI app (XcodeGen `project.yml`). The terminal is
   libghostty (`GhosttyTerminal` product of Lakr233/libghostty-spm, Metal): each
   pane is a host-managed `InMemoryTerminalSession` fed by `TerminalProcess`, a
   local `forkpty` byte pump. `LineBreakTerminalView` subclasses ghostty's
   `AppTerminalView` and keeps herdrm's own behavior (light-mode ANSI adapter,
   ⌘-editing-key readline chords via `session.sendInput`, agent-aware paste).
-- `Sources/HerdrMobile` — iOS/iPadOS SwiftUI app (`HerdrMobile` target, iOS 18,
-  iPhone + iPad). Devices are SSH hosts (Ed25519 device key in Keychain or
-  password; TOFU host keys); RPC over `HerdrSSH`; terminal is the same libghostty
-  `InMemoryTerminalSession`, fed by the SSH PTY channel, display-first behind an
-  APC bootstrap marker + native composer (`agent.prompt`) + key bar
-  (`pane.send_input` keys). Macs without a public IP pair by QR code and are
-  reached through Herdrm's relay: SSH inside an end-to-end encrypted Noise
-  session ([docs/RELAY.md](docs/RELAY.md); the relay server is a private repo).
 - `design/` — design canvas working files (`*.dc.html` artboards + `canvas.json`).
 
 ## Build & test
@@ -122,8 +113,6 @@ make build      # xcodegen + xcodebuild → build/Build/Products/Debug/Goat.app
 make run
 make kit-test   # HerdrKit integration tests (need a running local herdr)
 HERDRM_E2E_SSH_TARGET=user@host make kit-test   # + remote SSH E2E
-make mobile-build  # HerdrMobile + HerdrSSH compile (arm64 Simulator)
-make ssh-test      # HerdrSSH Swift Testing on iOS Simulator
 ```
 
 xcodebuild needs `-skipPackagePluginValidation`; the Makefile passes it. Building
@@ -148,9 +137,6 @@ updater; `git show v0.7.4:AGENTS.md` describes it.
 
 Read these paths line by line in any PR:
 - `.github/workflows/`.
-- `Packages/HerdrSSH/Artifacts/`: prebuilt binaries. `SHA256SUMS` sits beside them, so a
-  PR can change both; `verify-native.sh` checks slices, targets and the
-  OpenSSL signature, but only a rebuild from `Sources.lock` proves where a binary came from.
 - `project.yml`, `Package.swift`, `Makefile`: new dependencies, build scripts, or signing changes.
 - Third-party Actions and downloads in workflows are pinned by commit SHA or checksum; keep them pinned.
 

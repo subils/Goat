@@ -3,8 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "HerdrKit",
-    // iOS 18 to match HerdrTailcat's embedded tailcat xcframework (and HerdrSSH).
-    platforms: [.macOS(.v14), .iOS(.v18)],
+    platforms: [.macOS(.v14)],
     products: [
         .library(name: "HerdrKit", targets: ["HerdrKit"])
     ],

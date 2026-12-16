@@ -24,13 +24,15 @@ HerdrM up to 0.7.4, the version it comes from. The format is based on
 
 ### Fixed
 
-- **No Keychain question at launch**. The relay's keys are read when iPhone access is turned on, and the tailcat key when a tailcat device or *Show Key* needs it, not at every start.
+- **No Keychain question at launch**. No secret is read until something needs it.
 
 ### Changed
 
 - **The title bar is one line.** The traffic lights, the sidebar button and the tabs sit level at every size.
 
 ### Removed
+
+- **iPhone access**: the phone app, the relay, its pairing and the *iPhone* settings. This Mac's SSH devices are not affected.
 
 - **Automatic updates.** They would have installed HerdrM over Goat.
 

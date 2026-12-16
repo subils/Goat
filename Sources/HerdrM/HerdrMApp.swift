@@ -22,15 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Before any session starts, so a reaped socket can never be one of ours.
         SSHTunnel.reapOrphanedForwards()
 
-        // The test host is a fresh ad-hoc build each run: the Keychain would
-        // ask about every item the installed app owns. Tests use their own.
-        if !LaunchEnvironment.isTestHost {
-            // Local change: no Keychain secret is read at launch. Each ad-hoc build is a
-            // new app to macOS, which would ask about every one of them. (Upstream moved
-            // the items of its old bundle id here: `KeychainServiceMigration`.)
-            // Herdrm on iPhone reaches this Mac through the relay while it's on.
-            MainActor.assumeIsolated { RelayHostController.shared.startIfEnabled() }
-        }
+        // Local change: no Keychain secret is read at launch. Each ad-hoc build is a new
+        // app to macOS, which would ask about every one of them.
 
         // `pkill Goat` (and launchd) send SIGTERM, whose default action ends the
         // process on the spot: this delegate never hears of it and every ssh child
@@ -445,8 +438,6 @@ struct SettingsView: View {
                 .tabItem { Label("Agents", systemImage: "sparkles") }
             NotificationSettingsView()
                 .tabItem { Label("Notifications", systemImage: "bell") }
-            RelaySettingsView()
-                .tabItem { Label("iPhone", systemImage: "iphone") }
             TailcatSettingsView(model: model)
                 .tabItem { Label("Tailcat", systemImage: "key") }
             AboutSettingsView()
