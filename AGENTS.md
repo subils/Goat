@@ -55,8 +55,8 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
 - Closing tabs, agents and spaces never asks (`AppModel.closeRequest` runs at once).
 - `Sources/HerdrM/WorkspaceSidebar.swift`: search, spaces with a colour, agents of every
   space grouped as Needs input / Done / Working / Idle with the time in that state. Times
-  are only known from when the app opened. Upstream's lists are still there:
-  `defaults write com.gsubils.goat sidebar.classicLists -bool true`.
+  are only known from when the app opened. Upstream's lists, and grouping them by space,
+  are gone.
 - The terminal font is JetBrains Mono Medium, as in Herdr. Its TTFs and OFL are in
   `Resources/Fonts`; `registerBundledFonts` registers every bundled TTF. A named family
   takes the chosen weight by style name (`TerminalDefaults.face`) when it has it.
@@ -87,7 +87,8 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   `sb.moe.herdrm.relay`, `sb.moe.herdrm.tailcat-token` and `sb.moe.herdrm.tailcat-client-key`,
   and `relay-phones.json` in Application Support.
 - Small hooks for these in `AppModel`, `ContentView`, `SidebarView` and `HerdrMApp`
-  (`git diff v0.7.4`). Upstream's UI tests for the old sidebar lists were not updated.
+  (`git diff v0.7.4`). Upstream's UI tests for its
+  sidebar lists went with them. The UI tests open windows and take the focus.
 - Build with `scripts/local-build.sh` from a normal terminal (XcodeGen lives in
   `build-tools/`, ignored by git), then replace `/Applications/Goat.app` with Goat closed. Its output,
   `build.noindex/`, is hidden from Spotlight. Don't rebuild over a copy that is running.

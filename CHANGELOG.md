@@ -36,6 +36,8 @@ HerdrM up to 0.7.4, the version it comes from. The format is based on
 
 - **Tailcat tunnels.** Other machines are reached over SSH. A tailcat device saved by HerdrM is skipped, and stays in the file the two apps share.
 
+- **HerdrM's sidebar lists** and *Group Sidebar by Space*. Agents are listed by state, spaces above them.
+
 - **Automatic updates.** They would have installed HerdrM over Goat.
 
 - **Machine Stats and the Project panel**. The sidebar no longer samples CPU, RAM and disk, and the titlebar and menus no longer open a project inspector.

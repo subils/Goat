@@ -9,7 +9,7 @@ final class TerminalSelectionFocusTests: XCTestCase {
 
     override func setUpWithError() throws {
         _ = NSApplication.shared
-        harness = try SidebarHarness(spaces: 1, agents: 3, pinnedHeaders: false)
+        harness = try SidebarHarness(spaces: 1, agents: 3)
         ids = harness.model.visibleAgents.map { AppModel.AttachedEntry.agent($0).id }
     }
 

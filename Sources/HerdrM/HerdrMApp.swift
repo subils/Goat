@@ -130,7 +130,6 @@ struct HerdrMApp: App {
     @AppStorage(TerminalDefaults.tabLayoutKey) private var tabLayoutEnabled = true
     @AppStorage(UsageDefaults.showKey) private var showsUsageStats = false
     @AppStorage(UsageDefaults.agentsKey) private var usageAgents = UsageDefaults.defaultAgents
-    @AppStorage(SidebarDefaults.groupBySpaceKey) private var groupSidebarBySpace = false
     @FocusedValue(\.appModel) private var focusedModel
     @FocusedValue(\.splitAxis) private var focusedSplitAxis
     @FocusedValue(\.tabLayoutActive) private var focusedTabLayoutActive
@@ -203,9 +202,6 @@ struct HerdrMApp: App {
                     .keyboardShortcut("-", modifiers: .command)
                 Button("Default Size") { InterfaceScale.shared.reset() }
                     .keyboardShortcut("0", modifiers: .command)
-                Divider()
-                // Same key the sidebar's own button and Settings write.
-                Toggle("Group Sidebar by Space", isOn: $groupSidebarBySpace)
             }
 
             // No updater: upstream's would install HerdrM over this app.
@@ -827,7 +823,6 @@ struct TerminalSettingsView: View {
 struct AppearanceSettingsView: View {
     @AppStorage("app.theme") private var themePreference = "system"
     @AppStorage(AppLanguage.defaultsKey) private var language = AppLanguage.system.rawValue
-    @AppStorage(SidebarDefaults.groupBySpaceKey) private var groupSidebarBySpace = false
     @AppStorage(SidebarDefaults.statusSymbolsKey) private var statusSymbols = false
 
     var body: some View {
@@ -864,16 +859,6 @@ struct AppearanceSettingsView: View {
                 .font(.system(size: ui(11)))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-
-            Toggle(isOn: $groupSidebarBySpace) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Group sidebar by space")
-                    Text("List each space's panes under it: a tab's first pane, then the panes split off it. Agents and Terminals stay as sections, collapsed.")
-                        .font(.system(size: ui(10.5)))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
 
             Toggle(isOn: $statusSymbols) {
                 VStack(alignment: .leading, spacing: 1) {

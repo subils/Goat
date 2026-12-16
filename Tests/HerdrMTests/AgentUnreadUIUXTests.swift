@@ -29,7 +29,7 @@ final class AgentUnreadUIUXTests: XCTestCase {
     }
 
     func testOpenedCompletionStaysReadAfterReconnectRebuildsItsObservation() throws {
-        let sidebar = try SidebarHarness(spaces: 1, agents: 1, pinnedHeaders: false)
+        let sidebar = try SidebarHarness(spaces: 1, agents: 1)
         let model = sidebar.model
         let entry = try XCTUnwrap(model.visibleAgents.first)
         let deviceID = entry.device.id
@@ -59,7 +59,7 @@ final class AgentUnreadUIUXTests: XCTestCase {
     }
 
     func testVisibleCompletionAcknowledgesTheIncomingSnapshotBeforeSessionAssignment() throws {
-        let sidebar = try SidebarHarness(spaces: 1, agents: 1, pinnedHeaders: false)
+        let sidebar = try SidebarHarness(spaces: 1, agents: 1)
         let model = sidebar.model
         let entry = try XCTUnwrap(model.visibleAgents.first)
         let deviceID = entry.device.id
@@ -99,7 +99,7 @@ final class AgentUnreadUIUXTests: XCTestCase {
     }
 
     func testReconnectDoesNotReplayOldCompletionsButKeepsAnOfflineCompletion() throws {
-        let sidebar = try SidebarHarness(spaces: 1, agents: 24, pinnedHeaders: false)
+        let sidebar = try SidebarHarness(spaces: 1, agents: 24)
         let model = sidebar.model
         let deviceID = try XCTUnwrap(model.visibleAgents.first).device.id
         let completed = model.session(deviceID).agents.enumerated().map { index, original in
@@ -136,7 +136,7 @@ final class AgentUnreadUIUXTests: XCTestCase {
     }
 
     func testStatusEventWaitsForCompletionSnapshotAndDoesNotConsumeIt() throws {
-        let sidebar = try SidebarHarness(spaces: 1, agents: 1, pinnedHeaders: false)
+        let sidebar = try SidebarHarness(spaces: 1, agents: 1)
         let model = sidebar.model
         let entry = try XCTUnwrap(model.visibleAgents.first)
         let deviceID = entry.device.id
@@ -160,7 +160,7 @@ final class AgentUnreadUIUXTests: XCTestCase {
         let suite = "AgentUnreadUIUXTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let sidebar = try SidebarHarness(spaces: 1, agents: 1, pinnedHeaders: false,
+        let sidebar = try SidebarHarness(spaces: 1, agents: 1,
                                          attentionDefaults: defaults)
         let model = sidebar.model
         let entry = try XCTUnwrap(model.visibleAgents.first)
@@ -185,7 +185,6 @@ final class AgentUnreadUIUXTests: XCTestCase {
             XCTAssertTrue(model.isUnread(entry), "A sequence-less status event did not read the result")
             XCTAssertTrue(AppModel(attentionDefaults: defaults).isUnread(entry),
                           "A relaunch during recovery must retain the result")
-            XCTAssertEqual(model.attention(in: space), .unreadDone)
             sidebar.settleSidebar()
             XCTAssertTrue(sidebar.actionRowNames().contains("Agent 1, Unread"),
                           "The recovering Agent still exposes its unread badge")
@@ -220,12 +219,11 @@ final class AgentUnreadUIUXTests: XCTestCase {
         model.sessions[deviceID]?.agents = [serverRead]
         model.updateSnapshotAttention(agents: [serverRead], deviceID: deviceID)
         XCTAssertFalse(model.isUnread(entry), "An actual idle snapshot with a sequence still acknowledges it")
-        XCTAssertEqual(model.attention(in: space), .none)
         XCTAssertFalse(AppModel(attentionDefaults: defaults).isUnread(entry))
     }
 
     func testLegacyActivityEventsStillProduceOneSnapshotCompletion() throws {
-        let sidebar = try SidebarHarness(spaces: 1, agents: 1, pinnedHeaders: false)
+        let sidebar = try SidebarHarness(spaces: 1, agents: 1)
         let model = sidebar.model
         let entry = try XCTUnwrap(model.visibleAgents.first)
         let deviceID = entry.device.id
@@ -246,7 +244,7 @@ final class AgentUnreadUIUXTests: XCTestCase {
     }
 
     func testLegacyCompletionAfterUnknownShowsDotUntilOpened() throws {
-        let sidebar = try SidebarHarness(spaces: 1, agents: 1, pinnedHeaders: false)
+        let sidebar = try SidebarHarness(spaces: 1, agents: 1)
         let model = sidebar.model
         let entry = try XCTUnwrap(model.visibleAgents.first)
         let deviceID = entry.device.id
@@ -267,7 +265,7 @@ final class AgentUnreadUIUXTests: XCTestCase {
     }
 
     func testOpeningAnotherAgentFromFilesDoesNotReadTheCoveredAgent() throws {
-        let sidebar = try SidebarHarness(spaces: 1, agents: 2, pinnedHeaders: false)
+        let sidebar = try SidebarHarness(spaces: 1, agents: 2)
         let entries = sidebar.model.visibleAgents
         sidebar.model.selectAgent(entries[0].ref)
         let id = AppModel.AttachedEntry.agent(entries[0]).id
@@ -293,7 +291,7 @@ final class AgentUnreadUIUXTests: XCTestCase {
     }
 
     func testAutomaticSelectionWhileFilesCoverTerminalKeepsResultUnread() throws {
-        let sidebar = try SidebarHarness(spaces: 1, agents: 2, pinnedHeaders: false)
+        let sidebar = try SidebarHarness(spaces: 1, agents: 2)
         let entries = sidebar.model.visibleAgents
         sidebar.model.selectAgent(entries[0].ref)
         sidebar.model.detailMode = .files
@@ -308,7 +306,7 @@ final class AgentUnreadUIUXTests: XCTestCase {
     }
 
     func testOpeningUnreadAgentClearsOnlyItsDot() throws {
-        let sidebar = try SidebarHarness(spaces: 1, agents: 2, pinnedHeaders: false)
+        let sidebar = try SidebarHarness(spaces: 1, agents: 2)
         let entries = sidebar.model.visibleAgents
         finish(entries[0], in: sidebar.model)
         finish(entries[1], in: sidebar.model)
@@ -320,7 +318,7 @@ final class AgentUnreadUIUXTests: XCTestCase {
     }
 
     func testClickingAlreadySelectedAgentAcknowledgesItsResult() throws {
-        let sidebar = try SidebarHarness(spaces: 1, agents: 1, pinnedHeaders: false)
+        let sidebar = try SidebarHarness(spaces: 1, agents: 1)
         let entry = try XCTUnwrap(sidebar.model.visibleAgents.first)
         sidebar.model.selectAgent(entry.ref)
         finish(entry, in: sidebar.model)
@@ -330,18 +328,17 @@ final class AgentUnreadUIUXTests: XCTestCase {
     }
 
     func testClickingCurrentSpaceAcknowledgesShownAgent() throws {
-        let sidebar = try SidebarHarness(spaces: 1, agents: 1, pinnedHeaders: false)
+        let sidebar = try SidebarHarness(spaces: 1, agents: 1)
         let entry = try XCTUnwrap(sidebar.model.visibleAgents.first)
         sidebar.model.selectAgent(entry.ref)
         finish(entry, in: sidebar.model)
         XCTAssertTrue(sidebar.model.isUnread(entry))
         try sidebar.clickSpaceTitle("Space 1")
         XCTAssertFalse(sidebar.model.isUnread(entry))
-        XCTAssertEqual(sidebar.model.attention(in: try XCTUnwrap(sidebar.model.visibleSpaces.first)), .none)
     }
 
     func testVisibleCompletionIsReadButCoveredCompletionStaysUnread() throws {
-        let sidebar = try SidebarHarness(spaces: 1, agents: 1, pinnedHeaders: false)
+        let sidebar = try SidebarHarness(spaces: 1, agents: 1)
         let entry = try XCTUnwrap(sidebar.model.visibleAgents.first)
         sidebar.model.selectAgent(entry.ref)
         let id = AppModel.AttachedEntry.agent(entry).id
@@ -365,7 +362,7 @@ final class AgentUnreadUIUXTests: XCTestCase {
         let suite = "AgentUnreadUIUXTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        var first: SidebarHarness? = try SidebarHarness(spaces: 1, agents: 2, pinnedHeaders: false,
+        var first: SidebarHarness? = try SidebarHarness(spaces: 1, agents: 2,
                                                        attentionDefaults: defaults)
         let firstModel = try XCTUnwrap(first?.model)
         let entries = firstModel.visibleAgents
@@ -386,7 +383,7 @@ final class AgentUnreadUIUXTests: XCTestCase {
         first = nil
 
         // A new real AppModel loads the same persisted state through the harness.
-        let reopened = try SidebarHarness(spaces: 1, agents: 2, pinnedHeaders: false, attentionDefaults: defaults)
+        let reopened = try SidebarHarness(spaces: 1, agents: 2, attentionDefaults: defaults)
         let model = reopened.model
         model.sessions[deviceID]?.agents = done
         XCTAssertFalse(model.isUnread(entries[0]), "Reading A before quitting remains acknowledged")
@@ -419,7 +416,7 @@ final class AgentUnreadUIUXTests: XCTestCase {
         let suite = "AgentUnreadUIUXTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let sidebar = try SidebarHarness(spaces: 1, agents: 1, pinnedHeaders: false, attentionDefaults: defaults)
+        let sidebar = try SidebarHarness(spaces: 1, agents: 1, attentionDefaults: defaults)
         let model = sidebar.model
         let entry = try XCTUnwrap(model.visibleAgents.first)
         let deviceID = entry.device.id
@@ -446,7 +443,7 @@ final class AgentUnreadUIUXTests: XCTestCase {
         let suite = "AgentUnreadUIUXTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let sidebar = try SidebarHarness(spaces: 1, agents: 1, pinnedHeaders: false, attentionDefaults: defaults)
+        let sidebar = try SidebarHarness(spaces: 1, agents: 1, attentionDefaults: defaults)
         let model = sidebar.model
         let entry = try XCTUnwrap(model.visibleAgents.first)
         let deviceID = entry.device.id
@@ -470,7 +467,7 @@ final class AgentUnreadUIUXTests: XCTestCase {
     }
 
     func testOpeningASpaceLandsOnAnUnreadResultDuringRecovery() throws {
-        let sidebar = try SidebarHarness(spaces: 1, agents: 2, pinnedHeaders: false)
+        let sidebar = try SidebarHarness(spaces: 1, agents: 2)
         let model = sidebar.model
         let entries = model.visibleAgents
         XCTAssertEqual(entries.count, 2)

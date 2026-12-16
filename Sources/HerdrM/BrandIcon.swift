@@ -112,26 +112,6 @@ enum BrandIconLoader {
     }
 }
 
-/// Agent-kind icon + label, used in sidebar rows and the detail header.
-struct AgentKindBadge: View {
-    let kind: String
-    var iconSize: CGFloat = ui(11)
-    var fontSize: CGFloat = ui(11.5)
-    var color: Color = Theme.textTertiary
-
-    var body: some View {
-        HStack(spacing: ui(4)) {
-            if let resource = BrandIconLoader.agentIcon(for: kind) {
-                BrandIcon(resource: resource, size: iconSize)
-                    .foregroundStyle(color)
-            }
-            Text(kind)
-                .font(.system(size: fontSize))
-                .foregroundStyle(color)
-        }
-    }
-}
-
 /// Small tinted chip naming the device a row belongs to. Each device gets a
 /// stable distinct color, so identical OS icons (two Macs) stay tellable apart.
 struct DeviceChip: View {

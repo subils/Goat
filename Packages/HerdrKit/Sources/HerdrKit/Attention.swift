@@ -1,28 +1,5 @@
 import Foundation
 
-/// One glyph for a Space, using the same marks as an agent row.
-/// Strongest state inside the space wins: needs input → unread → working.
-public enum SpaceAttention: Equatable, Sendable {
-    case blocked
-    case unreadDone
-    case working
-    case none
-
-    public static func rollup<S: Sequence>(_ agents: S) -> SpaceAttention
-    where S.Element == (status: AgentStatus, unreadDone: Bool) {
-        var sawUnreadDone = false
-        var sawWorking = false
-        for agent in agents {
-            if agent.status == .blocked { return .blocked }
-            if agent.status == .working { sawWorking = true }
-            else if agent.unreadDone { sawUnreadDone = true }
-        }
-        if sawUnreadDone { return .unreadDone }
-        if sawWorking { return .working }
-        return .none
-    }
-}
-
 /// Keys a "finished while you weren't looking" flag. herdr has no viewed
 /// state; this lives entirely in the GUI.
 public struct AgentUnreadKey: Codable, Hashable, Sendable {

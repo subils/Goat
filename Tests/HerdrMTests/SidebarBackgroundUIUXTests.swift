@@ -14,7 +14,7 @@ final class SidebarBackgroundUIUXTests: XCTestCase {
         let sidebar = try SidebarHarness(spaces: 14, agents: 20, terminals: 20)
         let surfaces = sidebar.materialSurfaces
 
-        XCTAssertGreaterThanOrEqual(surfaces.count, 1 + SidebarHarness.Header.allCases.count, "the body and each section header")
+        XCTAssertGreaterThanOrEqual(surfaces.count, 1, "the body")
         let blending = surfaces.filter { $0.blending == .behindWindow && $0.state != .inactive }
         XCTAssertTrue(blending.isEmpty, "\(blending.count) of \(surfaces.count) surfaces blend what is behind the window")
     }

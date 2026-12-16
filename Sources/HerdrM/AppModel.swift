@@ -190,11 +190,6 @@ final class AppModel: ObservableObject {
     private var conversationLastVisible = false
     private var conversationResumeNeedsLatest = false
     @Published var selectedSpace: SpaceRef?
-    /// Explicit navigation can reveal a pane's row even when it is selected.
-    /// Terminal input focus and status refreshes never increment this.
-    @Published private(set) var sidebarRevealGeneration = 0
-    /// Sidebar selection and terminal input focus preserve the list's position.
-    @Published private(set) var sidebarSelectionGeneration = 0
     @Published var selectedPane: PaneRef? {
         didSet {
             // Refreshes can change selection in a background or covered window.
@@ -747,42 +742,6 @@ final class AppModel: ObservableObject {
 
     // MARK: - Sidebar tree
 
-    /// One sidebar row: an agent or terminal entry at a depth in the pane tree.
-    /// `isChild` marks a secondary pane of its tab (drawn with a pane glyph).
-    struct SidebarRow: Identifiable {
-        let entry: AttachedEntry
-        let indent: Int
-        let isChild: Bool
-
-        var id: String { entry.id }
-        var agent: AgentEntry? { if case .agent(let agent) = entry { return agent } else { return nil } }
-        var terminal: TerminalEntry? { if case .terminal(let terminal) = entry { return terminal } else { return nil } }
-    }
-
-    /// Group the sidebar's Spaces section as a tree (space, tab main pane,
-    /// children). Persisted by SidebarView's `@AppStorage`; mirrored here so the
-    /// sections' expansion can react to it.
-    @Published var groupSidebarBySpace = false
-
-    /// Spaces the user collapsed in grouped mode, by `SpaceEntry.id`. Stored
-    /// inverted so every space starts expanded.
-    @Published var collapsedSpaces: Set<String> =
-        Set(UserDefaults.standard.stringArray(forKey: AppModel.collapsedSpacesKey) ?? [])
-    {
-        didSet { UserDefaults.standard.set(Array(collapsedSpaces).sorted(), forKey: AppModel.collapsedSpacesKey) }
-    }
-    static let collapsedSpacesKey = "sidebar.collapsedSpaces"
-
-    func isSpaceExpanded(_ entry: SpaceEntry) -> Bool { !collapsedSpaces.contains(entry.id) }
-
-    func toggleSpaceExpanded(_ entry: SpaceEntry) {
-        if collapsedSpaces.contains(entry.id) {
-            collapsedSpaces.remove(entry.id)
-        } else {
-            collapsedSpaces.insert(entry.id)
-        }
-    }
-
     /// One device's panes grouped as the sidebar shows them.
     func sidebarTree(for device: Device) -> [SidebarTree.SpaceGroup] {
         let state = session(device.id)
@@ -792,129 +751,6 @@ final class AppModel: ObservableObject {
             tabs: state.tabs,
             workspaces: state.workspaces
         )
-    }
-
-    /// The row entry for a pane. A tab label names the tab, so it stands in for
-    /// the pane only while the tab is that one pane; once the tab is split every
-    /// pane shows its own title (herdr name or OSC title, then cwd). Otherwise
-    /// all of them would rename together whenever the tab did, as with herdr's
-    /// auto-title following a `cd` in one pane, or calling an agent's tab "Shell"
-    /// after a shell was split off it.
-    private func attachedEntry(for leaf: SidebarTree.Leaf, device: Device, sharesTab: Bool) -> AttachedEntry {
-        switch leaf {
-        case .agent(let agent):
-            return .agent(sharesTab
-                ? AgentEntry(device: device, agent: agent, tabLabel: nil)
-                : agentEntry(device: device, agent: agent))
-        case .terminal(let pane):
-            let tab = sharesTab ? nil : session(device.id).tabs.first { $0.tabID == pane.tabID }
-            // `ordinaryTerminalPanes` only keeps panes with a terminal id.
-            return .terminal(TerminalEntry(device: device, pane: pane, tab: tab, terminalID: pane.terminalID ?? ""))
-        }
-    }
-
-    /// Rows of one section of the flat list. A tab's panes list under its main
-    /// pane, in the main pane's section: a shell split off an agent sits under
-    /// that agent in Agents, a shell split off a shell under it in Terminals. An
-    /// agent is always in Agents, so an agent split off a shell sits there at
-    /// the top level, with nothing to hang it on.
-    private func sectionRows(agents wantAgents: Bool) -> [SidebarRow] {
-        var rows: [SidebarRow] = []
-        for device in devicesInScope {
-            for space in sidebarTree(for: device) {
-                if let selected = selectedSpace,
-                   selected.deviceID != device.id || selected.workspaceID != space.workspaceID {
-                    continue
-                }
-                for tab in space.tabs {
-                    let mainIsAgent: Bool
-                    if case .agent = tab.main.leaf { mainIsAgent = true } else { mainIsAgent = false }
-                    let shared = !tab.main.children.isEmpty
-                    if mainIsAgent == wantAgents {
-                        rows.append(SidebarRow(
-                            entry: attachedEntry(for: tab.main.leaf, device: device, sharesTab: shared),
-                            indent: 0,
-                            isChild: false
-                        ))
-                    }
-                    for child in tab.main.children {
-                        let childIsAgent: Bool
-                        if case .agent = child.leaf { childIsAgent = true } else { childIsAgent = false }
-                        let entry = attachedEntry(for: child.leaf, device: device, sharesTab: true)
-                        if mainIsAgent == wantAgents, mainIsAgent || !childIsAgent {
-                            // Under its main: anything split off an agent, a shell split off a shell.
-                            rows.append(SidebarRow(entry: entry, indent: 1, isChild: true))
-                        } else if wantAgents, childIsAgent, !mainIsAgent {
-                            // An agent split off a shell: in Agents, nothing to hang it on.
-                            rows.append(SidebarRow(entry: entry, indent: 0, isChild: false))
-                        }
-                    }
-                }
-            }
-        }
-        return rows
-    }
-
-    /// The Agents section: agent mains with everything split off them, plus
-    /// agents split off a shell.
-    var agentSectionRows: [SidebarRow] { sectionRows(agents: true) }
-    /// The Terminals section: shell mains with the shells split off them.
-    var terminalSectionRows: [SidebarRow] { sectionRows(agents: false) }
-
-    /// Top-level agent entries of the Agents section, the drag reorder list:
-    /// each one stands for its tab, which is what `tab.move` moves.
-    var draggableAgents: [AgentEntry] { agentSectionRows.filter { $0.indent == 0 }.compactMap(\.agent) }
-    var draggableTerminals: [TerminalEntry] { terminalSectionRows.filter { $0.indent == 0 }.compactMap(\.terminal) }
-
-    /// Grouped mode: every pane of a space, each tab's main at indent 1 and its
-    /// children at indent 2, in tab order.
-    func spaceTreeRows(_ entry: SpaceEntry) -> [SidebarRow] {
-        guard let space = sidebarTree(for: entry.device).first(where: { $0.workspaceID == entry.workspace.workspaceID })
-        else { return [] }
-        var rows: [SidebarRow] = []
-        for tab in space.tabs {
-            let shared = !tab.main.children.isEmpty
-            rows.append(SidebarRow(
-                entry: attachedEntry(for: tab.main.leaf, device: entry.device, sharesTab: shared),
-                indent: 1,
-                isChild: false
-            ))
-            for child in tab.main.children {
-                rows.append(SidebarRow(
-                    entry: attachedEntry(for: child.leaf, device: entry.device, sharesTab: true),
-                    indent: 2,
-                    isChild: true
-                ))
-            }
-        }
-        return rows
-    }
-
-    func attention(in entry: SpaceEntry) -> SpaceAttention {
-        let agents = session(entry.device.id).agents.filter {
-            $0.workspaceID == entry.workspace.workspaceID
-        }
-        return SpaceAttention.rollup(agents.map {
-            (
-                status: $0.status,
-                unreadDone: unreadAgents.contains(
-                    AgentUnreadKey(deviceID: entry.device.id, paneID: $0.paneID)
-                )
-            )
-        })
-    }
-
-    var scopeAttention: SpaceAttention {
-        SpaceAttention.rollup(devicesInScope.flatMap { device in
-            session(device.id).agents.map {
-                (
-                    status: $0.status,
-                    unreadDone: unreadAgents.contains(
-                        AgentUnreadKey(deviceID: device.id, paneID: $0.paneID)
-                    )
-                )
-            }
-        })
     }
 
     private func workspaceRank(deviceID: UUID, workspaceID: String) -> Int {
@@ -930,10 +766,6 @@ final class AppModel: ObservableObject {
         session(deviceID).tabs
             .filter { $0.workspaceID == workspaceID }
             .map(\.tabID)
-    }
-
-    var scopeAgentCount: Int {
-        devicesInScope.reduce(0) { $0 + session($1.id).agents.count }
     }
 
     var selectedEntry: AgentEntry? {
@@ -954,14 +786,6 @@ final class AppModel: ObservableObject {
         return nil
     }
 
-    /// The right-hand terminal's location, separate from the sidebar's filter.
-    /// Standalone shells and covering panels do not display an attached pane.
-    var displayedPaneSpace: SpaceRef? {
-        guard !isDetailCovered, selectedShellID == nil,
-              let entry = selectedAttachedEntry else { return nil }
-        return SpaceRef(deviceID: entry.device.id, workspaceID: entry.workspaceID)
-    }
-
     /// The Space highlight is the Agent/Terminal list filter, so it must
     /// always contain the selected row. Every path that selects a pane outside
     /// the filter (a grouped-tree row in another space, the machine-stats
@@ -974,11 +798,6 @@ final class AppModel: ObservableObject {
         selectedSpace = nil
     }
 
-    private func revealDisplayedSpaceInSidebar() {
-        guard displayedPaneSpace != nil else { return }
-        sidebarRevealGeneration += 1
-    }
-
     var isClaudeHistorySelected: Bool {
         guard !isDetailCovered, selectedShellID == nil,
               let entry = selectedEntry else { return false }
@@ -987,7 +806,7 @@ final class AppModel: ObservableObject {
 
     /// A sidebar action belongs to its live pane, even when another agent is
     /// currently selected. Bind that pane before presenting any saved messages.
-    func toggleConversationHistory(for ref: PaneRef, revealInSidebar: Bool = true) {
+    func toggleConversationHistory(for ref: PaneRef) {
         guard device(ref.deviceID) != nil,
               let agent = session(ref.deviceID).agents.first(where: { $0.paneID == ref.paneID }),
               ["claude", "claude-code"].contains(agent.agent.lowercased()) else { return }
@@ -995,7 +814,7 @@ final class AppModel: ObservableObject {
             conversationHistory.close()
             return
         }
-        selectAgent(ref, revealInSidebar: revealInSidebar)
+        selectAgent(ref)
         synchronizeConversationHistory()
         conversationHistory.open()
     }
@@ -1340,10 +1159,7 @@ final class AppModel: ObservableObject {
     /// in place. Moving input focus must not move the sidebar away from its rows.
     func focusVisiblePane(_ ref: PaneRef) {
         guard visiblePaneRefs.contains(ref) else { return }
-        if ref != selectedPane {
-            sidebarSelectionGeneration += 1
-            selectedPane = ref
-        }
+        if ref != selectedPane { selectedPane = ref }
         markSelectedAgentRead()
     }
 
@@ -1380,11 +1196,6 @@ final class AppModel: ObservableObject {
         showNewAgent = true
     }
 
-    func showNewTerminal(in space: SpaceRef) {
-        newItemSpace = space
-        showNewTerminal = true
-    }
-
     /// The space a New Agent / New Terminal sheet should open on.
     func takeNewItemSpace() -> SpaceRef? {
         defer { newItemSpace = nil }
@@ -1393,11 +1204,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func selectSpace(_ ref: SpaceRef?, revealInSidebar: Bool = true) {
-        if !revealInSidebar { sidebarSelectionGeneration += 1 }
-        defer {
-            if revealInSidebar { revealDisplayedSpaceInSidebar() }
-        }
+    func selectSpace(_ ref: SpaceRef?) {
         selectedSpace = ref
         selectedShellID = nil
         if let entry = selectedAttachedEntry {
@@ -1445,7 +1252,6 @@ final class AppModel: ObservableObject {
         selectedShellID = nil
         isFileManagerActive = false
         markSelectedAgentRead()
-        revealDisplayedSpaceInSidebar()
         // Only the search sheet needs the deferred request: its dismissal restores the
         // parent window's previous responder after the view tree has asked for focus.
         // `showSearch` is still true here — SearchView calls this before dismissing.
@@ -1551,13 +1357,11 @@ final class AppModel: ObservableObject {
         selectedShellID = nil
     }
 
-    func selectAgent(_ ref: PaneRef, revealInSidebar: Bool = true) {
-        if !revealInSidebar { sidebarSelectionGeneration += 1 }
+    func selectAgent(_ ref: PaneRef) {
         selectedPane = ref
         selectedShellID = nil
         isFileManagerActive = false
         markSelectedAgentRead()
-        if revealInSidebar { revealDisplayedSpaceInSidebar() }
     }
 
     var selectedShell: ShellSession? {
@@ -2719,89 +2523,6 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Closes every space the sidebar lists (the device filter's scope).
-    func requestCloseAllSpaces() {
-        let spaces = visibleSpaces
-        guard !spaces.isEmpty else { return }
-        closeRequest = CloseRequest(
-            title: String(localized: "Close all \(spaces.count) spaces\(closeAllScope)?"),
-            message: String(localized: "Every terminal and agent in them will be closed.")
-        ) { [weak self] in
-            guard let self else { return }
-            self.closeAll(spaces.map { ($0.device, $0.workspace.workspaceID) }) { service, workspaceID in
-                try await service.closeWorkspace(workspaceID: workspaceID)
-            }
-            if let selected = self.selectedSpace, spaces.contains(where: { $0.ref == selected }) {
-                self.selectedSpace = nil
-            }
-        }
-    }
-
-    /// Closes every agent the Agents section lists.
-    func requestCloseAllAgents() {
-        let agents = visibleAgents
-        guard !agents.isEmpty else { return }
-        closeRequest = CloseRequest(
-            title: String(localized: "Close all \(agents.count) agents\(closeAllScope)?"),
-            message: String(localized: "Each agent and whatever it is running will be terminated. A space left with no panes closes too.")
-        ) { [weak self] in
-            self?.closeAll(agents.map { ($0.device, $0.agent.paneID) }) { service, paneID in
-                try await service.closePane(paneID: paneID)
-            }
-        }
-    }
-
-    /// Closes every terminal the Terminals section lists.
-    func requestCloseAllTerminals() {
-        let terminals = visibleTerminals
-        guard !terminals.isEmpty else { return }
-        closeRequest = CloseRequest(
-            title: String(localized: "Close all \(terminals.count) terminals\(closeAllScope)?"),
-            message: String(localized: "Each terminal and whatever it is running will be terminated. A space left with no panes closes too.")
-        ) { [weak self] in
-            self?.closeAll(terminals.map { ($0.device, $0.pane.paneID) }) { service, paneID in
-                try await service.closePane(paneID: paneID)
-            }
-        }
-    }
-
-    /// " in Space 3", " on Mac Studio", or nothing for every device.
-    private var closeAllScope: String {
-        if let space = selectedSpace {
-            return String(localized: " in \(spaceName(deviceID: space.deviceID, workspaceID: space.workspaceID))")
-        }
-        if let device = filteredDevice, devices.count > 1 {
-            return String(localized: " on \(device.name)")
-        }
-        return ""
-    }
-
-    /// Runs `close` for each target, device by device, then refreshes each
-    /// device once. The first failure is shown; the rest still run.
-    private func closeAll(_ targets: [(Device, String)], close: @escaping (HerdrService, String) async throws -> Void) {
-        Task {
-            var firstError: String?
-            var devices: [Device] = []
-            for (device, _) in targets where !devices.contains(where: { $0.id == device.id }) {
-                devices.append(device)
-            }
-            for device in devices {
-                let service = service(for: device)
-                for target in targets where target.0.id == device.id {
-                    do {
-                        try await close(service, target.1)
-                    } catch HerdrError.rpc(let code, _) where code == "pane_not_found" || code == "workspace_not_found" {
-                        // Closed already, along with a pane or space closed before it.
-                    } catch {
-                        if firstError == nil { firstError = actionErrorMessage(error, device: device) }
-                    }
-                }
-                await refresh(device.id)
-            }
-            if let firstError { actionError = firstError }
-        }
-    }
-
     /// The label of the space that closing `ref` would empty, or nil when the
     /// space keeps other panes. herdr removes a space together with its last pane.
     private func spaceClosedWithPane(_ ref: PaneRef) -> String? {
@@ -2944,37 +2665,6 @@ final class AppModel: ObservableObject {
                 actionError = actionErrorMessage(error, device: source.device)
             }
         }
-    }
-
-    /// Reorders an agent tab by dropping it on another agent in the same space.
-    /// Cross-space and cross-device drops are ignored (`tab.move` is in-workspace).
-    func moveAgent(_ source: AgentEntry, onto target: AgentEntry, placeAfter: Bool) {
-        guard source.device.id == target.device.id,
-              source.agent.workspaceID == target.agent.workspaceID
-        else { return }
-        moveTab(
-            device: source.device,
-            workspaceID: source.agent.workspaceID,
-            moving: source.agent.tabID,
-            onto: target.agent.tabID,
-            placeAfter: placeAfter
-        )
-    }
-
-    /// Same `tab.move` path as agents. Cross-space / cross-device drops are ignored.
-    func moveTerminal(_ source: TerminalEntry, onto target: TerminalEntry, placeAfter: Bool) {
-        guard source.device.id == target.device.id,
-              source.pane.workspaceID == target.pane.workspaceID,
-              let moving = source.tabID,
-              let onto = target.tabID
-        else { return }
-        moveTab(
-            device: source.device,
-            workspaceID: source.pane.workspaceID,
-            moving: moving,
-            onto: onto,
-            placeAfter: placeAfter
-        )
     }
 
     /// Not private: the tab strip (TabStrip.swift) reorders through it too.

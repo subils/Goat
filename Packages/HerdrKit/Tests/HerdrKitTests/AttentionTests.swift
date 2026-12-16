@@ -2,62 +2,6 @@ import XCTest
 @testable import HerdrKit
 
 final class AttentionTests: XCTestCase {
-    func testRollupPicksTheStrongestAgentState() {
-        XCTAssertEqual(
-            SpaceAttention.rollup([
-                (status: .working, unreadDone: false),
-                (status: .done, unreadDone: true),
-                (status: .blocked, unreadDone: false),
-            ]),
-            .blocked
-        )
-        XCTAssertEqual(
-            SpaceAttention.rollup([
-                (status: .working, unreadDone: false),
-                (status: .done, unreadDone: true),
-                (status: .done, unreadDone: false),
-            ]),
-            .unreadDone
-        )
-        XCTAssertEqual(
-            SpaceAttention.rollup([
-                (status: .working, unreadDone: false),
-                (status: .done, unreadDone: false),
-            ]),
-            .working
-        )
-        XCTAssertEqual(
-            SpaceAttention.rollup([
-                (status: .done, unreadDone: false),
-                (status: .idle, unreadDone: false),
-            ]),
-            .none
-        )
-        XCTAssertEqual(
-            SpaceAttention.rollup([
-                (status: .idle, unreadDone: false),
-            ]),
-            .none
-        )
-    }
-
-    func testRecoveringUnreadResultsRemainVisibleWithoutOverridingActiveState() {
-        for status in [AgentStatus.idle, .unknown] {
-            XCTAssertEqual(SpaceAttention.rollup([(status: status, unreadDone: true)]), .unreadDone)
-            XCTAssertEqual(SpaceAttention.rollup([(status: status, unreadDone: false)]), .none)
-            XCTAssertEqual(SpaceAttention.rollup([
-                (status: status, unreadDone: true),
-                (status: .working, unreadDone: false),
-            ]), .unreadDone, "An unread result keeps the same space priority during recovery")
-            XCTAssertEqual(SpaceAttention.rollup([
-                (status: status, unreadDone: true),
-                (status: .blocked, unreadDone: false),
-            ]), .blocked)
-        }
-        XCTAssertEqual(SpaceAttention.rollup([(status: .working, unreadDone: true)]), .working)
-        XCTAssertEqual(SpaceAttention.rollup([(status: .blocked, unreadDone: true)]), .blocked)
-    }
-
     func testInitialSnapshotDoesNotMarkUnread() throws {
         let agent = try decodeDone(paneID: "w1:p1")
         let device = UUID()

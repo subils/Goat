@@ -135,21 +135,3 @@ struct AgentStatusGlyph: View {
         }
     }
 }
-
-/// Space row uses the same glyph as an agent, for the strongest state inside.
-struct SpaceAttentionGlyph: View {
-    let attention: SpaceAttention
-
-    var body: some View {
-        switch attention {
-        case .blocked:
-            AgentStatusGlyph(status: .blocked)
-        case .unreadDone:
-            AgentStatusGlyph(status: .done, unreadDone: true)
-        case .working:
-            AgentStatusGlyph(status: .working)
-        case .none:
-            EmptyView()
-        }
-    }
-}

@@ -266,7 +266,7 @@ private struct AgentGroupList: View {
                                         let subagents = model.subagents(of: entry)
                                         ForEach(subagents) { subagent in
                                             SubagentRow(subagent: subagent, isLast: subagent == subagents.last) {
-                                                model.selectAgent(entry.ref, revealInSidebar: false)
+                                                model.selectAgent(entry.ref)
                                             }
                                         }
                                     }
@@ -324,7 +324,7 @@ private struct GroupedAgentRow: View {
         let group = AgentGroup(status: entry.agent.status, unread: model.isUnread(entry))
         let selected = !model.isDetailCovered && model.selectedShellID == nil && model.selectedPane == entry.ref
         let space = model.spaceName(deviceID: entry.device.id, workspaceID: entry.agent.workspaceID)
-        Button { model.selectAgent(entry.ref, revealInSidebar: false) } label: {
+        Button { model.selectAgent(entry.ref) } label: {
             HStack(spacing: ui(7)) {
                 ProgramMark(kind: entry.agent.agent).frame(width: ui(15))
                 (Text(space).foregroundStyle(selected || group != .idle ? Theme.text : Theme.textSecondary)
@@ -357,7 +357,7 @@ private struct GroupedAgentRow: View {
             Button("Rename…") { model.agentToRename = entry }
             if ["claude", "claude-code"].contains(entry.agent.agent.lowercased()) {
                 Button("Read full conversation") {
-                    model.toggleConversationHistory(for: entry.ref, revealInSidebar: false)
+                    model.toggleConversationHistory(for: entry.ref)
                 }
             }
             Divider()
@@ -423,11 +423,11 @@ extension AppModel {
         guard !list.isEmpty else { return }
         let shown = selectedShellID == nil && !isDetailCovered ? selectedPane : nil
         guard let index = list.firstIndex(where: { $0 == shown }) else {
-            selectAgent(offset > 0 ? list[0] : list[list.count - 1], revealInSidebar: false)
+            selectAgent(offset > 0 ? list[0] : list[list.count - 1])
             return
         }
         let target = list[(index + offset + list.count) % list.count]
-        if target != shown { selectAgent(target, revealInSidebar: false) }
+        if target != shown { selectAgent(target) }
     }
 
     /// Spaces by their place in the sidebar, worktrees included.

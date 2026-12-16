@@ -365,7 +365,7 @@ extension AppModel {
             let recent = recentPanes.lazy
                 .map { PaneRef(deviceID: $0.deviceID, paneID: $0.paneID) }
                 .first { panes.contains($0) }
-            selectAgent(recent ?? main, revealInSidebar: false)
+            selectAgent(recent ?? main)
         }
     }
 
@@ -378,11 +378,11 @@ extension AppModel {
                     && self.attachedEntry(for: pane)?.workspaceID == ref.workspaceID
             }
         guard let recent else {
-            selectSpace(ref, revealInSidebar: false)
+            selectSpace(ref)
             return
         }
         selectedSpace = ref
-        selectAgent(recent, revealInSidebar: false)
+        selectAgent(recent)
     }
 
     /// ⌘1 … ⌘8, and ⌘9 for the last tab, as browsers do.

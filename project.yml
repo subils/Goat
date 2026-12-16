@@ -17,11 +17,6 @@ packages:
     # on every bump (supply-chain discipline for a binary dependency). The
     # version scheme is <major.minor>.<UTC yyyymmdd>, so `from:` would drift.
     exactVersion: "1.6.20260909"
-  StickySectionHeaders:
-    # Sidebar section headers (pin + cover + scroll-linked fade). Pinned to a
-    # release tag; bump deliberately.
-    url: https://github.com/jt-wang/StickySectionHeaders
-    exactVersion: "1.0.0"
 targets:
   HerdrM:
     type: application
@@ -41,7 +36,6 @@ targets:
       # compiled-in Swift data, no extra download.
       - package: GhosttyTerminal
         product: GhosttyTheme
-      - package: StickySectionHeaders
     info:
       path: Sources/HerdrM/Info.plist
       properties:

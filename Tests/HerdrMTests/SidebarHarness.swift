@@ -5,12 +5,10 @@ import XCTest
 @testable import herdrm
 
 /// Hosts the real `SidebarView` with fake data and answers questions about
-/// what a user would see: which header is pinned, how tall the list is, and
-/// what a click on the pinned header does. All rendering/pixel mechanics live
-/// here so tests read as specs.
+/// what a user would see. All rendering and click mechanics live here so tests
+/// read as specs.
 @MainActor
 final class SidebarHarness {
-    enum Header: String, CaseIterable { case spaces, agents, terminals }
     enum ScrollTarget { case top, bottom, offset(CGFloat) }
 
     let model: AppModel
@@ -18,16 +16,13 @@ final class SidebarHarness {
     private let root: NSHostingView<AnyView>
     private let window: NSWindow
     private let scroll: NSScrollView
-    private var signatures: [Header: [Double]] = [:]
-    private var inputTerminals: [PaneRef: LineBreakTerminalView] = [:]
 
     /// - Parameters: number of fake workspaces / agents shown in the sidebar.
     /// - Parameter agentTokens: pane `tokens` map given to every fake agent
     ///   (what grazr / herdr-agent-quota publish); nil leaves the agents untagged.
     /// - Parameter sheets: attach the app's New Agent / New Terminal / New Space
     ///   sheets, so a button press can be followed to the sheet it opens.
-    /// - Parameter pinnedHeaders: learn the header titles for `pinnedHeader`; needs a list long enough to scroll.
-    init(spaces: Int, agents: Int, terminals: Int = 0, agentTokens: [String: String]? = nil, agentKinds: [String] = [], device: Device = .local, sheets: Bool = false, appearance: NSAppearance.Name = .darkAqua, pinnedHeaders: Bool = true, width: CGFloat = 260, height: CGFloat = 600, attentionDefaults: UserDefaults? = nil, configureModel: ((AppModel) throws -> Void)? = nil) throws {
+    init(spaces: Int, agents: Int, terminals: Int = 0, agentTokens: [String: String]? = nil, agentKinds: [String] = [], device: Device = .local, sheets: Bool = false, appearance: NSAppearance.Name = .darkAqua, width: CGFloat = 260, height: CGFloat = 600, attentionDefaults: UserDefaults? = nil, configureModel: ((AppModel) throws -> Void)? = nil) throws {
         let suiteName = attentionDefaults == nil ? "SidebarHarness.attention.\(UUID().uuidString)" : nil
         attentionSuiteName = suiteName
         let defaults = attentionDefaults ?? UserDefaults(suiteName: suiteName!)!
@@ -44,7 +39,6 @@ final class SidebarHarness {
         root.layoutSubtreeIfNeeded()
         scroll = try XCTUnwrap(Self.firstScrollView(in: root), "sidebar scroll view")
         settle()
-        if pinnedHeaders { try learnHeaderSignatures() }
     }
 
     deinit {
@@ -82,27 +76,6 @@ final class SidebarHarness {
         settle()
     }
 
-    /// Click the title of whatever header is pinned at the top.
-    func clickPinnedHeader() throws {
-        let r = scroll.contentView.convert(scroll.contentView.bounds, to: nil)
-        try click(at: NSPoint(x: r.minX + 40, y: r.maxY - 14))
-        settle(seconds: 0.6) // disclosure toggle animates for 0.2s
-    }
-
-    /// Click the small button at the right end of whatever header is pinned.
-    func clickPinnedHeaderButton() throws {
-        let r = scroll.contentView.convert(scroll.contentView.bounds, to: nil)
-        try click(at: NSPoint(x: r.maxX - 28, y: r.maxY - 14))
-        settle(seconds: 0.6)
-    }
-
-    /// Press a section header's button the way VoiceOver does, by its name.
-    func pressHeaderButton(_ header: Header, named name: String) throws {
-        let button = try XCTUnwrap(headerButtonElements(header).first { $0.name == name }, "no \(name) button on \(header)")
-        AccessibilityProbe.press(button)
-        settle(seconds: 0.8) // a sheet slides in
-    }
-
     /// Select the first fake agent, the way clicking its row does.
     func selectFirstAgent() {
         guard let device = model.devices.first, let agent = model.sessions[device.id]?.agents.first else { return }
@@ -114,15 +87,6 @@ final class SidebarHarness {
     /// mount a terminal for an agent that has never been opened.
     func clickAgentTitleWithoutSettling(_ title: String) throws {
         try click(atScreen: paneRowFrame(title))
-    }
-
-    func clickTerminalTitleWithoutSettling(_ title: String) throws {
-        try click(atScreen: paneRowFrame(title))
-    }
-
-    func pressPaneTitle(_ title: String) throws {
-        AccessibilityProbe.press(try paneTitle(title))
-        settle()
     }
 
     func paneRowFrame(_ title: String) throws -> CGRect {
@@ -148,46 +112,6 @@ final class SidebarHarness {
     func mountTerminal(_ view: LineBreakTerminalView, focus: Bool = false) {
         root.addSubview(view)
         if focus { window.makeFirstResponder(view) }
-    }
-
-    /// Real terminal mouse handling beside the sidebar, without starting a
-    /// PTY, SSH connection or agent. Keep the sidebar's existing geometry.
-    func mountInputTerminals(for panes: [PaneRef]) {
-        let sidebarSize = root.frame.size
-        let paneWidth: CGFloat = 280
-        let contentSize = NSSize(width: sidebarSize.width + paneWidth * CGFloat(panes.count),
-                                 height: sidebarSize.height)
-        let content = NSView(frame: NSRect(origin: .zero, size: contentSize))
-        root.removeFromSuperview()
-        window.contentView = content
-        window.setContentSize(contentSize)
-        root.autoresizingMask = []
-        root.frame = NSRect(origin: .zero, size: sidebarSize)
-        content.addSubview(root)
-        for (index, pane) in panes.enumerated() {
-            let view = LineBreakTerminalView(frame: NSRect(
-                x: sidebarSize.width + paneWidth * CGFloat(index) + 10, y: 12,
-                width: paneWidth - 20, height: sidebarSize.height - 24))
-            view.mouseReportingEnabled = false
-            // DetailView.attachChild's own activation binding, not a copy.
-            view.onActivate = DetailView.inputActivation(for: pane, in: model)
-            content.addSubview(view)
-            inputTerminals[pane] = view
-        }
-        settle()
-    }
-
-    func clickInputTerminal(_ pane: PaneRef) throws {
-        let view = try XCTUnwrap(inputTerminals[pane], "no input terminal for \(pane)")
-        let point = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
-        let content = try XCTUnwrap(window.contentView)
-        let target = try XCTUnwrap(content.hitTest(content.superview?.convert(point, from: nil) ?? point))
-        XCTAssertTrue(target === view, "The click must reach the actual terminal view")
-        let (down, up) = try mouseClick(at: point)
-        target.mouseDown(with: down)
-        target.mouseUp(with: up)
-        settle()
-        XCTAssertTrue(window.firstResponder === view, "The input terminal must still receive keyboard focus")
     }
 
     var terminalFirstResponder: NSResponder? { window.firstResponder }
@@ -216,21 +140,10 @@ final class SidebarHarness {
         settle()
     }
 
-    /// Click, with the mouse, the disclosure chevron on a space's row (grouped mode).
-    func clickSpaceDisclosure(_ space: String) throws {
-        try click(atScreen: XCTUnwrap(spaceDisclosure(space).frame))
-        settle(seconds: 0.6) // the fold animates for 0.2s
-    }
-
     /// Click, with the mouse, the title of a space's row.
     func clickSpaceTitle(_ space: String) throws {
         try click(atScreen: spaceTitle(space).frame!)
         settle()
-    }
-
-    /// Titles in the menu a right-click on a space's row opens.
-    func spaceMenu(_ space: String) throws -> [String] {
-        try spaceRowMenu(space).items.map { $0.isSeparatorItem ? "-" : $0.title }
     }
 
     /// Right-click a space's row and choose `title` from its menu.
@@ -241,28 +154,6 @@ final class SidebarHarness {
         guard index != -1 else { return }
         menu.performActionForItem(at: index)
         settle(seconds: 0.8) // a sheet slides in
-    }
-
-    /// Close whatever sheet is attached, as Cancel does.
-    func dismissSheet() {
-        model.showNewAgent = false
-        model.showNewTerminal = false
-        model.showNewSpace = false
-        settle(seconds: 0.8) // the sheet slides out
-    }
-
-    /// Choose a device using the native popup's selection action.
-    func selectSheetDevice(from current: String, to name: String) throws {
-        let sheet = try XCTUnwrap(window.sheets.first)
-        let popup = try XCTUnwrap(Self.popup(named: current, in: XCTUnwrap(sheet.contentView)))
-        let menu = try XCTUnwrap(popup.menu)
-        let index = menu.indexOfItem(withTitle: name)
-        XCTAssertNotEqual(index, -1, "no device \(name)")
-        guard index != -1 else { return }
-        // SwiftUI's picker binding is updated by the menu item's action,
-        // not by selecting the NSPopUpButton's displayed item programmatically.
-        menu.performActionForItem(at: index)
-        settle()
     }
 
     private static func popup(named title: String, in view: NSView) -> NSPopUpButton? {
@@ -312,12 +203,6 @@ final class SidebarHarness {
         settle()
     }
 
-    /// What VoiceOver reads for the disclosure chevron on a space's row.
-    func spaceDisclosureName(_ space: String) throws -> String? {
-        settle()
-        return try spaceDisclosure(space).name
-    }
-
     var accessibilityDump: String {
         AccessibilityProbe.elements(in: window).map { "\($0.role) \($0.name ?? "-") \($0.identifier ?? "-") \($0.frame.map { "\($0)" } ?? "-")" }.joined(separator: "\n")
     }
@@ -341,20 +226,6 @@ final class SidebarHarness {
         )
     }
 
-    /// The leftmost button level with the space's title and before it.
-    private func spaceDisclosure(_ space: String) throws -> AccessibilityProbe.Element {
-        let title = try XCTUnwrap(spaceTitle(space).frame)
-        return try XCTUnwrap(
-            AccessibilityProbe.elements(in: window)
-                .filter { e in
-                    guard e.role == "AXButton", let f = e.frame else { return false }
-                    return f.maxX <= title.minX && (title.minY...title.maxY).contains(f.midY)
-                }
-                .min { $0.frame!.minX < $1.frame!.minX },
-            "no chevron on \(space)\n\(accessibilityDump)"
-        )
-    }
-
     /// Open an individual card's history through its independent AX action.
     func pressAgentHistoryButton(for entry: AppModel.AgentEntry) throws {
         AccessibilityProbe.press(try historyButton(for: entry))
@@ -372,30 +243,6 @@ final class SidebarHarness {
     }
 
     // MARK: - Observations
-
-    /// A space is revealed only when its row clears the pinned section header
-    /// and fits inside the real scroll viewport; an off-screen AX node is not enough.
-    func visibleSpaceRow(_ name: String) -> Bool {
-        let row = AccessibilityProbe.elements(in: window)
-            .filter { ($0.name == name || $0.name?.hasPrefix(name + ",") == true) && $0.frame != nil }
-            .max { $0.frame!.width < $1.frame!.width }
-        guard let frame = row?.frame, frame.height > 0 else { return false }
-        let inWindow = scroll.contentView.convert(scroll.contentView.bounds, to: nil)
-        let onScreen = window.convertToScreen(inWindow)
-        let screenTop = NSScreen.screens.first?.frame.maxY ?? 0
-        let visible = CGRect(x: onScreen.minX, y: screenTop - onScreen.maxY + 28,
-                             width: onScreen.width, height: max(0, onScreen.height - 28))
-        return visible.contains(frame)
-    }
-
-    /// An Agent or Terminal row, by the same viewport rule as `visibleSpaceRow`.
-    func visiblePaneRow(_ title: String) -> Bool {
-        visibleSpaceRow(title)
-    }
-
-    func paneRowIsSelected(_ title: String) throws -> Bool {
-        try paneTitle(title).isSelected == true
-    }
 
     func spaceRowIsSelected(_ name: String) throws -> Bool {
         try spaceTitle(name).isSelected == true
@@ -426,29 +273,11 @@ final class SidebarHarness {
         try XCTUnwrap(agentHistoryButtons.first { $0.identifier == "sidebar.agent.history.\(entry.id)" }, "history button for \(entry.agent.paneID)")
     }
 
-    /// Names VoiceOver reads for the buttons on a section header.
-    func headerButtons(_ header: Header) -> [String] {
-        headerButtonElements(header).compactMap(\.name)
-    }
-
     /// Names of the sidebar's top action rows (New Agent … Search), top to bottom.
     func actionRowNames() -> [String] {
         AccessibilityProbe.elements(in: window)
             .filter { $0.role == "AXButton" && $0.identifier == nil }
             .compactMap(\.name)
-    }
-
-    /// Names of the buttons on the sheet attached to the sidebar's window; empty when there is none.
-    var sheetButtons: [String] {
-        let all = AccessibilityProbe.elements(in: window)
-        guard let start = all.firstIndex(where: { $0.role == "AXSheet" }) else { return [] }
-        return all[start...].filter { $0.role == "AXButton" }.compactMap(\.name)
-    }
-
-    private func headerButtonElements(_ header: Header) -> [AccessibilityProbe.Element] {
-        AccessibilityProbe.elements(in: window).filter {
-            $0.role == "AXButton" && $0.identifier == "sidebar.section.\(header.rawValue)"
-        }
     }
 
 
@@ -460,87 +289,6 @@ final class SidebarHarness {
             return own + view.subviews.flatMap(walk)
         }
         return walk(root).map { ($0.blendingMode, $0.state) }
-    }
-
-    /// The header currently pinned at the top of the list, by its rendered title.
-    var pinnedHeader: Header? {
-        guard let band = try? headerBand() else { return nil }
-        let scored = signatures.map { ($0.key, Self.changedFraction($0.value, band)) }
-        guard let best = scored.min(by: { $0.1 < $1.1 }), best.1 < 0.02 else { return nil }
-        return best.0
-    }
-
-    /// How strongly a space row's name (left half) and its agent count (last
-    /// quarter) stand out from the row's own background, as WCAG contrast.
-    func spaceRowInk(_ name: String) throws -> (name: Double, count: Double) {
-        // Space rows are read as their label alone, so the row is the label's
-        // line across the full width of the All Spaces row (a button, read whole).
-        let elements = AccessibilityProbe.elements(in: window)
-        func widest(_ n: String) throws -> CGRect {
-            try XCTUnwrap(elements.filter { $0.name == n || $0.name?.hasPrefix(n + ",") == true }
-                .compactMap(\.frame).max { $0.width < $1.width }, "no row named \(n)")
-        }
-        let column = try widest("All Spaces")
-        let label = try widest(name)
-        let row = CGRect(x: column.minX, y: label.midY - column.height / 2, width: column.width, height: column.height)
-        let screenTop = NSScreen.screens[0].frame.maxY
-        let inWindow = window.convertFromScreen(NSRect(x: row.minX, y: screenTop - row.maxY, width: row.width, height: row.height))
-        let r = root.convert(inWindow, from: nil)
-        let rep = try XCTUnwrap(root.bitmapImageRepForCachingDisplay(in: root.bounds))
-        root.cacheDisplay(in: root.bounds, to: rep)
-        let scale = CGFloat(rep.pixelsWide) / root.bounds.width
-        let top = root.isFlipped ? r.minY : root.bounds.height - r.maxY
-        let nameInk = luminances(rep, scale: scale, x: r.minX..<r.midX, y: top..<(top + r.height))
-        let countInk = luminances(rep, scale: scale, x: (r.maxX - r.width / 4)..<r.maxX, y: top..<(top + r.height))
-        let background = Self.background(nameInk + countInk)
-        return (Self.ink(nameInk, on: background), Self.ink(countInk, on: background))
-    }
-
-    /// How strongly the top header's title and its trailing button stand out
-    /// from the header's own background: the WCAG contrast of the pixel that
-    /// differs most from it, in the title area and in the button area.
-    func headerInk() throws -> (title: Double, button: Double) {
-        let rep = try XCTUnwrap(root.bitmapImageRepForCachingDisplay(in: root.bounds))
-        root.cacheDisplay(in: root.bounds, to: rep)
-        let scale = CGFloat(rep.pixelsWide) / root.bounds.width
-        let r = scroll.contentView.convert(scroll.contentView.bounds, to: root)
-        let top = root.isFlipped ? r.minY : root.bounds.height - r.maxY
-        // Header layout: 8pt side padding, a 20pt trailing button.
-        let title = luminances(rep, scale: scale, x: (r.minX + 8)..<(r.minX + 90), y: (top + 4)..<(top + 24))
-        let button = luminances(rep, scale: scale, x: (r.maxX - 8 - 20)..<(r.maxX - 8), y: (top + 4)..<(top + 24))
-        let background = Self.background(title + button)
-        return (Self.ink(title, on: background), Self.ink(button, on: background))
-    }
-
-    /// WCAG relative luminance of every pixel in a region given in points.
-    private func luminances(_ rep: NSBitmapImageRep, scale: CGFloat, x: Range<CGFloat>, y: Range<CGFloat>) -> [Double] {
-        var out: [Double] = []
-        for py in Int(y.lowerBound * scale)..<Int(y.upperBound * scale) {
-            for px in Int(x.lowerBound * scale)..<Int(x.upperBound * scale) {
-                guard let c = rep.colorAt(x: px, y: py)?.usingColorSpace(.sRGB) else { continue }
-                out.append(0.2126 * Self.linear(c.redComponent) + 0.7152 * Self.linear(c.greenComponent) + 0.0722 * Self.linear(c.blueComponent))
-            }
-        }
-        return out
-    }
-
-    /// Ink is thin, so most of a region is background. An empty sample
-    /// (the region landed off-render on this run) returns a neutral 1.0 so
-    /// the contrast assertions fail as failures — subscripting an empty
-    /// array here trapped SIGTRAP and took the whole suite down with it.
-    private static func background(_ values: [Double]) -> Double {
-        values.isEmpty ? 1.0 : values.sorted()[values.count / 2]
-    }
-
-    /// Contrast of the pixel that differs most from the background.
-    private static func ink(_ values: [Double], on background: Double) -> Double {
-        values.map { (max($0, background) + 0.05) / (min($0, background) + 0.05) }.max() ?? 1
-    }
-
-    /// WCAG relative luminance of one sRGB channel.
-    private static func linear(_ c: CGFloat) -> Double {
-        let c = Double(c)
-        return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
     }
 
     /// Render the whole sidebar to a PNG (for eyeballing a layout change).
@@ -583,43 +331,6 @@ final class SidebarHarness {
     }
 
     // MARK: - Mechanics
-
-    /// Learn what each title looks like by rendering it at rest (Spaces) or
-    /// pinned after scrolling past the previous sections (Agents, Terminals).
-    private func learnHeaderSignatures() throws {
-        scroll(.top)
-        signatures[.spaces] = try headerBand()
-        scroll(.bottom)
-        let last: Header = model.visibleTerminals.isEmpty && model.shellSessions.isEmpty ? .agents : .terminals
-        signatures[last] = try headerBand()
-        scroll(.top)
-        XCTAssertGreaterThan(Self.changedFraction(signatures[.spaces]!, signatures[last]!), 0.03, "known-yes: titles render differently")
-    }
-
-    /// Luminance over the pinned header's title area (6–22pt below the list
-    /// top, 12–90pt from its left edge).
-    private func headerBand() throws -> [Double] {
-        let rep = try XCTUnwrap(root.bitmapImageRepForCachingDisplay(in: root.bounds))
-        root.cacheDisplay(in: root.bounds, to: rep)
-        let scale = CGFloat(rep.pixelsWide) / root.bounds.width
-        let r = scroll.contentView.convert(scroll.contentView.bounds, to: root)
-        let x0 = r.minX
-        let y0 = root.isFlipped ? r.minY : root.bounds.height - r.maxY
-        var out: [Double] = []
-        for py in Int((y0 + 6) * scale)..<Int((y0 + 22) * scale) {
-            for px in Int((x0 + 12) * scale)..<Int((x0 + 90) * scale) {
-                guard let c = rep.colorAt(x: px, y: py)?.usingColorSpace(.sRGB) else { out.append(0); continue }
-                out.append(0.299 * Double(c.redComponent) + 0.587 * Double(c.greenComponent) + 0.114 * Double(c.blueComponent))
-            }
-        }
-        return out
-    }
-
-    /// Share of pixels whose luminance differs by more than 0.1.
-    private static func changedFraction(_ a: [Double], _ b: [Double]) -> Double {
-        guard a.count == b.count, !a.isEmpty else { return 1 }
-        return Double(zip(a, b).filter { abs($0 - $1) > 0.1 }.count) / Double(a.count)
-    }
 
     /// Click the middle of a rect given in accessibility screen coordinates.
     /// The press goes to whichever view AppKit hit-tests there, the way a real

@@ -22,7 +22,7 @@ final class RemoteAgentCatalogUIUXTests: XCTestCase {
             RecentAgentLaunch(deviceID: device.id, kind: "claude", spaceLabel: "Recent project \(index)",
                               directory: nil, arguments: [], grazrAccountID: nil, date: Date())
         })
-        let sidebar = try SidebarHarness(spaces: 1, agents: 0, device: device, sheets: true, pinnedHeaders: false)
+        let sidebar = try SidebarHarness(spaces: 1, agents: 0, device: device, sheets: true)
         sidebar.model.sessions[device.id]?.agentCatalog = .loaded(kinds: ["claude", "codex"])
 
         try sidebar.chooseFromSpaceMenu("Space 1", String(localized: "New Agent…"))
@@ -38,7 +38,7 @@ final class RemoteAgentCatalogUIUXTests: XCTestCase {
     }
 
     func testOpeningNewAgentShowsOnlyTheDetectedRemoteKinds() throws {
-        let sidebar = try SidebarHarness(spaces: 1, agents: 0, device: remote, sheets: true, pinnedHeaders: false)
+        let sidebar = try SidebarHarness(spaces: 1, agents: 0, device: remote, sheets: true)
         sidebar.model.sessions[remote.id]?.agentCatalog = .loaded(kinds: ["codex"])
 
         try sidebar.chooseFromSpaceMenu("Space 1", String(localized: "New Agent…"))
@@ -49,7 +49,7 @@ final class RemoteAgentCatalogUIUXTests: XCTestCase {
     }
 
     func testEmptyRemoteCatalogExplainsThatNoCLIWasFound() throws {
-        let sidebar = try SidebarHarness(spaces: 1, agents: 0, device: remote, sheets: true, pinnedHeaders: false)
+        let sidebar = try SidebarHarness(spaces: 1, agents: 0, device: remote, sheets: true)
         sidebar.model.sessions[remote.id]?.agentCatalog = .loaded(kinds: [])
 
         try sidebar.chooseFromSpaceMenu("Space 1", String(localized: "New Agent…"))

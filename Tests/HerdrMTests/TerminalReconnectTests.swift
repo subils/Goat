@@ -17,11 +17,11 @@ final class TerminalReconnectTests: XCTestCase {
     private func checkRecovery(exitCode: Int32) throws {
         let device = Device(name: "test-server", kind: .ssh(target: "test.invalid"))
         let sidebar = try SidebarHarness(spaces: 1, agents: 4, terminals: 1, device: device,
-                                         pinnedHeaders: false, width: 600)
+                                         width: 600)
         let agents = sidebar.model.visibleAgents.map { AppModel.AttachedEntry.agent($0) }
         let shell = AppModel.AttachedEntry.terminal(try XCTUnwrap(sidebar.model.visibleTerminals.first))
         let otherDevice = Device(name: "other-server", kind: .ssh(target: "other.invalid"))
-        let otherSidebar = try SidebarHarness(spaces: 1, agents: 1, device: otherDevice, pinnedHeaders: false)
+        let otherSidebar = try SidebarHarness(spaces: 1, agents: 1, device: otherDevice)
         let other = AppModel.AttachedEntry.agent(try XCTUnwrap(otherSidebar.model.visibleAgents.first))
         var ended: [String: Int32?] = [agents[0].id: exitCode, agents[1].id: 255, agents[2].id: 0, shell.id: 255, other.id: 255]
         var retries: [String: Int] = [agents[1].id: 2]

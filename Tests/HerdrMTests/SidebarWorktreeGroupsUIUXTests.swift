@@ -19,7 +19,7 @@ final class SidebarWorktreeGroupsUIUXTests: XCTestCase {
     }
 
     private func harness() throws -> SidebarHarness {
-        try SidebarHarness(spaces: 4, agents: 1, pinnedHeaders: false, height: 700) { model in
+        try SidebarHarness(spaces: 4, agents: 1, height: 700) { model in
             let id = try XCTUnwrap(model.devices.first).id
             model.sessions[id]?.workspaces = [
                 try Self.workspace("ws-0", "test1"),
