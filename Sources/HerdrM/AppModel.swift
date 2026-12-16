@@ -3228,6 +3228,21 @@ final class AppModel: ObservableObject {
     /// Creates a persistent shell tab on the selected Herdr device. Local and
     /// remote terminals use the same server-owned lifecycle and can be detached
     /// and reattached without killing the shell process.
+    /// Local change: Cmd-T opens a persistent terminal in the current space with no dialog.
+    /// The dialog only shows when there is no space to open it in.
+    func newTerminalInCurrentSpace() {
+        let deviceID = selectedAttachedEntry?.device.id ?? deviceFilter ?? Device.local.id
+        let space = takeNewItemSpace()
+            ?? session(deviceID).workspaces.first.map { SpaceRef(deviceID: deviceID, workspaceID: $0.workspaceID) }
+        guard let space, let device = device(space.deviceID),
+              session(space.deviceID).workspaces.contains(where: { $0.workspaceID == space.workspaceID })
+        else {
+            showNewTerminal = true
+            return
+        }
+        startNewTerminal(device: device, workspaceID: space.workspaceID)
+    }
+
     func startNewTerminal(device: Device, workspaceID: String) {
         Task {
             do {

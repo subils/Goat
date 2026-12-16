@@ -166,7 +166,7 @@ struct HerdrMApp: App {
                 Button("New Agent") { focusedModel?.showNewAgent = true }
                     .keyboardShortcut("n", modifiers: .command)
                     .disabled(focusedModel == nil)
-                Button("New Terminal") { focusedModel?.showNewTerminal = true }
+                Button("New Terminal") { focusedModel?.newTerminalInCurrentSpace() }
                     .keyboardShortcut("t", modifiers: .command)
                     .disabled(focusedModel == nil)
                 Button("New Space") { focusedModel?.showNewSpace = true }
