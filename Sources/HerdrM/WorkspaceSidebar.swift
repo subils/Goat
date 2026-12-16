@@ -317,7 +317,7 @@ private struct GroupedAgentRow: View {
         let space = model.spaceName(deviceID: entry.device.id, workspaceID: entry.agent.workspaceID)
         Button { model.selectAgent(entry.ref, revealInSidebar: false) } label: {
             HStack(spacing: 8) {
-                AgentMark(kind: entry.agent.agent).frame(width: 18)
+                ProgramMark(kind: entry.agent.agent).frame(width: 18)
                 (Text(space).foregroundStyle(selected || group != .idle ? Theme.text : Theme.textSecondary)
                     + Text(verbatim: " · \(entry.title)").foregroundStyle(Theme.textTertiary))
                     .font(.system(size: 12.5))
@@ -360,7 +360,7 @@ private struct GroupedAgentRow: View {
     private var mark: some View {
         switch group {
         case .working:
-            SpinnerView(color: group.color).frame(width: 11, height: 11)
+            WorkingSpinner(color: group.color).frame(width: 12, height: 12)
         case .needsInput:
             Image(systemName: "exclamationmark.circle.fill").font(.system(size: 11.5)).foregroundStyle(group.color)
         case .done:

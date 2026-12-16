@@ -351,6 +351,8 @@ final class AppModel: ObservableObject {
     /// Standalone terminals. Their views stay alive while deselected —
     /// unlike agents, a local shell has no server side to reattach to.
     @Published var shellSessions: [ShellSession] = []
+    /// Local addition: each pane's shell, for its header (see PaneHeader.swift).
+    @Published var paneShells: [PaneRef: String] = [:]
     @Published var selectedShellID: UUID? {
         didSet { synchronizeConversationHistory() }
     }

@@ -142,16 +142,7 @@ struct PaneRowLabel: View {
         HStack(spacing: 9) {
             switch entry {
             case .agent(let entry):
-                if let resource = BrandIconLoader.agentIcon(for: entry.agent.agent) {
-                    BrandIcon(resource: resource, size: 13)
-                        .foregroundStyle(Theme.textSecondary)
-                        .frame(width: 16)
-                } else {
-                    Image(systemName: "sparkle")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.textSecondary)
-                        .frame(width: 16)
-                }
+                ProgramMark(kind: entry.agent.agent).frame(width: 16)
                 Text(entry.title)
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.text)

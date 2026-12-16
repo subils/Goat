@@ -16,6 +16,14 @@ distribution: the licence is PolyForm Noncommercial.
 - `Sources/HerdrM/TabStrip.swift`: Chrome-style tabs of the current space in the title
   bar (click, close, middle-click, rename by double click, drag to reorder), plus the
   standalone shells. ⌘1–⌘9, ⇧⌘[ and ⇧⌘] switch tabs; ⌘W closes the tab.
+- `Sources/HerdrM/PaneHeader.swift`: the line over every terminal, after Herdr's own app:
+  program icon, name, folder, and at the right end the loader (working), "Needs you"
+  (blocked) or a dot (done, unread). It has its own row above the terminal (`headed(by:)`),
+  never over it. Tabs, sidebar, pane switcher and headers share `ProgramMark`, and tabs
+  keep their icon with the status after the title.
+- herdr sends no event on `cd`, so `FolderFollower` asks for the folder (`pane.get`) after
+  Return is pressed in a terminal and when another pane is shown; there is no polling. A
+  folder changed by anything else shows at the next snapshot or pane switch.
 - The accent is the blue of macOS's default buttons, #007AFF (`Theme.accent`), not upstream's terracotta. Claude's
   creature, brand icons and status colours keep theirs.
 - Closing tabs, agents and spaces never asks (`AppModel.closeRequest` runs at once).

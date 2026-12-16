@@ -480,6 +480,33 @@ public actor HerdrService {
         return Self.processInfoShowsShellInitialization(processInfo)
     }
 
+    /// The folder the pane's shell is in right now. herdr reads it when asked and sends
+    /// no event when it changes.
+    public func paneFolder(paneID: String) async throws -> String? {
+        let result = try await client().request(
+            method: "pane.get",
+            params: .object(["pane_id": .string(paneID)])
+        )
+        return result["pane"]?["cwd"]?.stringValue
+    }
+
+    /// The pane's shell (`zsh`), or nil while another program is in front of it.
+    public func paneShellName(paneID: String) async throws -> String? {
+        let result = try await client().request(
+            method: "pane.process_info",
+            params: .object(["pane_id": .string(paneID)])
+        )
+        return result["process_info"].flatMap(Self.shellName)
+    }
+
+    static func shellName(_ processInfo: JSONValue) -> String? {
+        guard let shell = integer(processInfo["shell_pid"]) else { return nil }
+        let name = processInfo["foreground_processes"]?.arrayValue?
+            .first { integer($0["pid"]) == shell }?["name"]?.stringValue?
+            .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+        return name?.isEmpty == false ? name : nil
+    }
+
     static func processInfoShowsShellInitialization(_ processInfo: JSONValue) -> Bool {
         guard let shellPID = integer(processInfo["shell_pid"]),
               integer(processInfo["foreground_process_group_id"]) == shellPID

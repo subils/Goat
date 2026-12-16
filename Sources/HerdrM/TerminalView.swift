@@ -2619,6 +2619,8 @@ enum ShellViewRegistry {
         views[id] = nil
     }
 
+    static func view(for id: UUID) -> LineBreakTerminalView? { views[id]?.view }
+
     static func focus(_ id: UUID) {
         DispatchQueue.main.async {
             guard let view = views[id]?.view, let window = view.window else { return }

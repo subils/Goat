@@ -89,13 +89,16 @@ struct TabStrip: View {
         let nextSelected = index + 1 < tabs.count && tabs[index + 1].id == selectedID
         return ZStack(alignment: .trailing) {
             HStack(spacing: 7) {
-                StripTabIcon(tab: tab)
+                ProgramMark(kind: tab.agentKind)
+                    .frame(width: 16, height: 14)
+                    .opacity(selected ? 1 : 0.6)
                 Text(tab.title)
                     .font(.system(size: 12.5, weight: selected ? .medium : .regular))
                     .foregroundStyle(selected ? Theme.text : Theme.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                StripTabStatus(tab: tab)
             }
             .padding(.leading, 11)
             .padding(.trailing, selected || hovered ? 27 : 10)
@@ -164,34 +167,23 @@ struct TabStrip: View {
     }
 }
 
-/// The tab's leading mark: what needs attention first, otherwise what runs in it.
-private struct StripTabIcon: View {
+/// After the title, as in Herdr: what the tab's agent is doing. Its icon stays.
+private struct StripTabStatus: View {
     let tab: StripTab
 
     var body: some View {
-        Group {
-            if tab.status == .working {
-                SpinnerView(color: AgentGroup.working.color).frame(width: 11, height: 11)
-            } else if tab.status == .blocked {
-                Image(systemName: "exclamationmark.circle.fill")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(AgentGroup.needsInput.color)
-            } else if let kind = tab.agentKind {
-                AgentMark(kind: kind)
-                    .overlay(alignment: .topTrailing) {
-                        if tab.unread {
-                            Circle().fill(AgentGroup.done.color)
-                                .frame(width: 6, height: 6)
-                                .offset(x: 3, y: -2)
-                        }
-                    }
-            } else {
-                Image(systemName: "terminal")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.textTertiary)
-            }
+        switch AgentGroup(status: tab.status, unread: tab.unread) {
+        case .working:
+            WorkingSpinner(color: AgentGroup.working.color).frame(width: 12, height: 12)
+        case .needsInput:
+            Image(systemName: "exclamationmark.circle.fill")
+                .font(.system(size: 11.5))
+                .foregroundStyle(AgentGroup.needsInput.color)
+        case .done:
+            Circle().fill(AgentGroup.done.color).frame(width: 7, height: 7)
+        case .idle:
+            EmptyView()
         }
-        .frame(width: 16, height: 14)
     }
 }
 

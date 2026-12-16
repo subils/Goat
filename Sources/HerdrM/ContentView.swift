@@ -319,6 +319,7 @@ struct DetailView: View {
     @ObservedObject var model: AppModel
     @Binding var sidebarCollapsed: Bool
     @State private var hasOpenedFileManager = false
+    @StateObject private var folders = FolderFollower()
     /// Persisted here (Settings toggles the same key); the model mirrors it because
     /// selection logic there decides which panes stay attached.
     @AppStorage(TerminalDefaults.tabLayoutKey) private var tabLayoutEnabled = true
@@ -332,6 +333,10 @@ struct DetailView: View {
             if model.isDetailCovered { Rectangle().fill(Theme.hairline).frame(height: 1) }
             detailContent
                 .onAppear { model.showsTabLayout = tabLayoutEnabled }
+                .onAppear { folders.start(model) }
+                .onChange(of: model.visiblePaneRefs) { _, _ in folders.check() }
+                .onChange(of: model.selectedShellID) { _, _ in folders.check() }
+                .onChange(of: model.shellSplitAxis) { _, _ in folders.check() }
                 .onChange(of: tabLayoutEnabled) { _, enabled in model.showsTabLayout = enabled }
                 // Losing the selected agent tears the SplitContainer down without
                 // resetting the axis, which would leave the same phantom split.
@@ -459,7 +464,14 @@ struct DetailView: View {
                 )
                     .id("shell-\(session.id)")
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
+                    .padding(.bottom, 8)
+                    .headed(by: PaneHeader(
+                        kind: nil, name: ownShellName(session.device),
+                        folder: session.device.isLocal
+                            ? AppModel.headerFolder(folders.ownShells[session.id], on: session.device)
+                            : session.device.name,
+                        onClick: { ShellViewRegistry.focus(session.id) }
+                    ))
                     // Solid backdrop inside the opacity compositing group so
                     // glyph AA on Ghostty's non-opaque Metal layer stays crisp
                     // (see attachChild) instead of rendering pale.
@@ -504,6 +516,7 @@ struct DetailView: View {
                                 canReturnToLive: model.conversationCanReturnToLive,
                                 onReturnToLive: { model.returnConversationToLive() }
                             )
+                            .padding(.top, PaneHeader.height)
                             .onAppear { model.setConversationHistoryVisible(true) }
                             .onDisappear { model.setConversationHistoryVisible(false) }
                         }
@@ -533,7 +546,13 @@ struct DetailView: View {
                     // server-side state to reattach to. updateNSView re-themes it.
                     .id("shell")
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
+                    .padding(.bottom, 8)
+                    .headed(by: PaneHeader(
+                        kind: nil, name: ownShellName(.local),
+                        folder: AppModel.headerFolder(folders.ownShells[FolderFollower.splitShell], on: .local),
+                        focused: model.activeSplitSide == .shell,
+                        onClick: { focusTerminal(model.splitShellView) }
+                    ))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.terminalBackground)
@@ -653,7 +672,10 @@ struct DetailView: View {
                         session,
                         isVisible: visibleIDs.contains(session.id),
                         isSelected: session.id == entry.id,
-                        inTabLayout: solved != nil
+                        inTabLayout: solved != nil,
+                        // The history column beside Claude starts below the header.
+                        headerOutset: model.isClaudeHistorySelected && rect.minX == 0 && rect.minY == 0
+                            ? ConversationHistoryOverlay.gutterWidth : 0
                     )
                     .frame(width: rect.width, height: rect.height)
                     .offset(x: rect.minX, y: rect.minY)
@@ -674,6 +696,13 @@ struct DetailView: View {
         }
     }
 
+    /// The app's own shells run the login shell; on another device, whichever it has.
+    private func ownShellName(_ device: Device) -> String {
+        guard device.isLocal, let shell = ProcessInfo.processInfo.environment["SHELL"], !shell.isEmpty
+        else { return String(localized: "Terminal") }
+        return (shell as NSString).lastPathComponent
+    }
+
     /// A click into a terminal's input. It selects that pane in place and never
     /// reveals it in the sidebar: the user is looking at the terminal, not the
     /// list. `SidebarHarness` binds its input terminals through this same
@@ -690,7 +719,8 @@ struct DetailView: View {
         _ session: AppModel.AttachedEntry,
         isVisible: Bool,
         isSelected: Bool,
-        inTabLayout: Bool
+        inTabLayout: Bool,
+        headerOutset: CGFloat
     ) -> some View {
         let attachmentCapabilities: AgentAttachmentCapabilities? = {
             guard case .agent(let agentEntry) = session else { return nil }
@@ -729,11 +759,15 @@ struct DetailView: View {
                 // throw away the very content this keeps alive.
                 .id("attach-\(session.id)-\(attachRetry[session.id] ?? 0)")
                 .padding(.horizontal, 10)
-                .padding(.vertical, 8)
+                .padding(.bottom, 8)
             if isVisible, endedAttach[session.id] != nil {
                 attachEndedOverlay(session)
             }
         }
+        .headed(by: model.paneHeader(
+            for: session,
+            focused: isSelected && (model.shellSplitAxis == nil || model.activeSplitSide == .agent)
+        ).padding(.leading, -headerOutset))
         // Ghostty's Metal layer is non-opaque (clear background), and the
         // `.opacity` below forces SwiftUI to composite this child offscreen —
         // where glyph anti-aliasing falls back to a transparent backdrop and
@@ -746,6 +780,7 @@ struct DetailView: View {
                 Rectangle()
                     .strokeBorder(Theme.accent.opacity(0.7), lineWidth: 1)
                     .padding(2)
+                    .padding(.leading, -headerOutset)
                     .allowsHitTesting(false)
             }
         }
