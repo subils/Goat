@@ -169,15 +169,4 @@ extension AppModel {
     func closeSubagentPane(_ ref: PaneRef, of link: SubagentPanes.Link) {
         closePane(ref, selectAfter: claudeAgent(session: link.session)?.ref)
     }
-
-    /// The Agents card's main row: main's terminal, even while a subagent's pane has the
-    /// keyboard.
-    func focusInspectedMain() {
-        guard let session = inspectableClaudeSession, let main = claudeAgent(session: session) else {
-            focusSelectedTerminal()
-            return
-        }
-        if selectedPane != main.ref { focusVisiblePane(main.ref) }
-        AttachViewRegistry.focus(AttachedEntry.agent(main).id)
-    }
 }

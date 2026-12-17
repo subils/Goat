@@ -245,7 +245,7 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   against a herdr started for the test (`HERDRM_E2E_ISOLATED_SOCKET`), never the user's.
 - **Right panel** (`Inspector*.swift`, `SubagentPanes.swift`; reader in HerdrKit
   `ClaudeInspector.swift`, `ClaudeSubagentFork.swift`). For the selected Claude agent on
-  this Mac, **Tasks** and **Agents** are cards beside the content card. One card system, Aster's: every one of them is `floatingCard()` with
+  this Mac, **Tasks**, **Agents** and **Usage** are cards beside the content card. One card system, Aster's: every one of them is `floatingCard()` with
   `Theme.cardGap` between them and to the window's edge, straight on `WindowMaterial`, no
   backdrop of their own and no dividers.
   - The bar and the terminal are one tile, `.terminal` (DetailView's `content` inside
@@ -304,8 +304,9 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
       herdr integration's SessionStart hook, `fork` included) or, until then, the pane just
       split (`SubagentPanes.opening`). `SubagentPanes.links` (UserDefaults
       `subagentPanes.links`, newest 200) maps a fork to its main and subagent: while a fork's
-      pane is selected the cards stay main's (`inspectableClaudeSession`), and the main row
-      focuses main's pane (`focusInspectedMain`). The fork is an ordinary herdr agent, so it
+      pane is selected the cards stay main's (`inspectableClaudeSession`). The Agents card
+      lists subagents only (user, 17/12/2026): no "main" row; back to main is the pane's ✕ or
+      the open subagent's row clicked again. The fork is an ordinary herdr agent, so it
       shows in the sidebar's agent list too.
     - Test only against an isolated server, with a `claude` wrapper adding `--setting-sources
       project,local` and the herdr hook in the test project's settings (without it nothing
@@ -331,6 +332,47 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     cards as they are until its first read (milliseconds), so going from one session with
     cards to another never folds them away and back. A leaving card fades above the
     terminal (`zIndex`), not under it.
+  - **Usage** (user, 17/12/2026: "podries posar el tercer bloc a baix d'agents l'ús de 5h i
+    setmanal amb una millor interfície que la de betterclaude, però treure la informació
+    d'allà"). The third card, under Agents (`TileLayout.standard`), and the only place
+    the subscription's use shows: the sidebar's meter is gone. `InspectorUsage.swift`;
+    the rules in HerdrKit `ClaudeUsage.swift` (`ClaudeUsageTests`); the file is the
+    goat-panel mod's (below), watched by `ClaudeUsageWatcher` (a vnode source on the
+    folder, no polling; `GOAT_USAGE_FILE` moves it).
+    - Drawn in the sidebar's language (user, 17/12/2026, after rejecting a first design
+      with thin bars: "no m'agrada gens"): one sidebar-row pill per window, "5h limit"
+      and "Week limit" (`UsagePill`: `Aster.rowHeight` tall, `rowRadius`, `rowPitch`
+      apart, label at `iconLeading`). The track is `Theme.itemWashSelected` (`rowPill` is
+      invisible on the cards' grey); the use fills it from the left, clipped to the pill,
+      as a soft tint: `itemWash` until 80 %, orange at 22 % from 80 %, `danger` at 24 %
+      from 95 % (`ClaudeUsage.Level`), the only values not taken from the theme. Inside:
+      the label (13, `text`), the percentage after it (13, `textTertiary`, `needsInputText`
+      or `dangerText` by level, tabular), and at the right the short reset ("45m", "2h 7m",
+      "2d 4h", "3d"; minutes round up; `ClaudeUsage.Window.resetText`) in 11.5
+      `textTertiary`; the exact time ("Resets Thursday at 08:00") in the tooltip. Nothing
+      else. A window Claude hasn't reported keeps its pill ("Not reported", empty), so
+      the card's height never changes.
+    - New figures spring the fill (`move`), roll the number (`numericText`) and fade the
+      tint (`quick`). The reset times come from a `TimelineView(.everyMinute)` (with
+      `max(context.date, Date())`: its date is the minute's start): one redraw a minute,
+      on the minute, and only while the card is on screen. Past `resetsAt` a window shows
+      0 %. `updatedAt` older than 10 minutes (`ClaudeUsage.staleAfter`) dims the pills to
+      50 %, with "Last updated N min ago" in the tooltip (the mod writes only on a
+      change, so idle figures dim too).
+    - A **compact** card (`TileCard.isCompact`): stacked in a column with an open card it
+      is as tall as its content (`UsageMetrics.cardHeight`, `TileGeometry`'s `compact`),
+      takes no share of the column (`normalised` keeps it at 0, so Tasks and Agents still
+      split evenly), has no handle beside it and never counts as holding a column open
+      (Tasks can't fold beside Usage alone). Alone in a column, beside cards, or docked
+      along the bottom, it fills its region as any card does (along the bottom: a
+      full-width strip). It sits under Tasks and Agents (`zIndex` 0.5), so coming in it
+      shows from under Agents as Agents makes room. Folded, its title bar shows both
+      figures ("36% · 73%"), faded in place (`summaryVisible`); open, the pills say it.
+    - It shows whenever the panel does (a Claude agent on this Mac, ⌥⌘I on) and the file
+      has a window, even with Tasks and Agents hidden; then it fills the right column
+      alone. ✕ hides it in that session (`CardPresence`, ids `["usage"]`, back when the
+      file goes and comes back, or from the bar's reopen button). Layouts saved before it
+      existed get it under Agents (`reopening`).
   - **What the lists show** (user's order, 17/12/2026: "a dalt els que no estan acabats…
     a mi només m'interessen els que s'estan fent i els que s'han acabat en els últims 5
     minuts"; Agents the same, and no blue "Show all" link: "no són dignes del disseny de
@@ -352,10 +394,22 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
       schedules a single `DispatchWorkItem` for `nextChange`, when the next finished item
       crosses 5 minutes; no polling, nothing per second. It also feeds `CardPresence`
       (open + recent ids), so the same wake hides a card that has nothing left.
+    - Rows in the sidebar's language (user, 17/12/2026: "estàs molt fora de tu"; exact
+      tokens, nothing invented): `panelRow` is a sidebar row, `Aster.rowHeight` pill
+      (taller only for a second line) `rowPitch` from the next, `rowRadius`, mark at
+      `iconLeading` in an `iconBox`, title after `iconGap` in 13 regular. The task in
+      progress and an open subagent take `itemWashSelected`, hover `itemWash`; no blue
+      block. Marks are 12 pt, one spinner (`RowSpinner`, `AgentGroup.working`'s colour), a
+      check in `AgentGroup.done`'s, a thin circle for pending. Second lines (blocked by,
+      a subagent's time, tools and tokens) are 11.5 `textTertiary`; an agent row is two
+      lines, its activity a third only when open. Headers (`InspectorCardHeader`) are the
+      sidebar's section titles: 11 semibold `textSecondary`, no icon, the short state in
+      `textTertiary` (never blue), one line (`fixedSize`; the state gives way in a narrow
+      card).
     - "N done" (`InspectorDisclosureRow`, shared by both cards, as Finder's sidebar
-      sections or Reminders' Show Completed): a light chevron in the marks' column that
-      turns, the count and "done" in `textSecondary` in the titles' column, the rows'
-      hover wash, never blue. Shut by default and not remembered (`@State`; the card body
+      sections or Reminders' Show Completed): a row like the others, a `textGhost`
+      chevron in the marks' column that turns, "N done" in `textTertiary` in the titles'
+      column, the rows' hover wash, never blue. Shut by default and not remembered (`@State`; the card body
       is keyed by session, so another session starts shut). The card keeps its tile's
       size: opening it grows the list inside the card's scroll.
     - Motion (`InspectorFoldingList`, one `ForEach` keyed by item with the "N done" row
@@ -435,7 +489,20 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
       completes any tracked task whose agent `$.agent.list()` no longer shows running
       (stopped, lost, resumed session). No turn is blocked or added.
     - The permission-mode label has no hook or setting either (engine-drawn; a
-      `PromptHint` tree replaces only the hint after it), so it stays.
+      `PromptHint` tree replaces only the hint after it), so it stays. Rechecked
+      17/12/2026 for "⏵⏵ bypass permissions on" (2.1.351, haiku, a throwaway herdr server
+      and project, `--setting-sources project,local`): every permission mode draws its
+      own label ("⏸ manual mode on", "⏵⏵ accept edits on", "⏵⏵ don't ask on", "⏵⏵ auto
+      mode on", "⏵⏵ bypass permissions on"), so no mode is both bypass and unlabelled.
+      `--dangerously-skip-permissions`, `--permission-mode bypassPermissions` and
+      `--settings <file>` with `permissions.defaultMode: "bypassPermissions"` all show the
+      bypass label; the same `defaultMode` in project or local settings is ignored (starts
+      in manual mode). `skipDangerousModePermissionPrompt` only skips the warning dialog;
+      `statusLine`, `CLAUDE_CODE_ACCESSIBILITY` and the other `CLAUDE_CODE_*` variables in
+      the binary leave the label (`CLAUDE_CODE_FOOTER_INDICATOR` is an internal session
+      indicator). What's left is Goat painting over that row of the terminal, not done:
+      it would have to find the row in Claude's output, would hide the mode when it is
+      changed with shift+tab, and breaks with any change to Claude's footer.
   - Claude Code mod `image-preview` (`Integrations/claude-code-image-preview`, same "goat"
     marketplace): a vendored fork of midudev's Image Preview 0.2.6 (better-claude, MIT;
     its LICENSE and authorship kept). Only the hover window differs: at most 320 points on
@@ -476,8 +543,12 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     (`tasks-complete`, `tasks-fold`, `tasks-fold-open`, `tasks-fold-first`, `done-open`,
     `done-close`, `done-open-interrupted`, `agents-finish`, `agents-fold`) capture only
     the cards' column, since a whole window takes longer than a frame to capture, and
-    write each frame's real time in `<name>.times` (about 50–70 ms apart).
-    `GOAT_INSPECTOR_SNAPSHOT_ONLY=lists` renders the lists alone (a few seconds), and
+    write each frame's real time in `<name>.times` (about 50–70 ms apart). Usage has stills
+    (`usage-stacked`, `-high`, `-stale`, `-partial`, `-alone`, `-folded`, `-bottom`, light
+    and dark) and films (`usage-appear`, `usage-fold` and `usage-change`, the column only;
+    `usage-alone-appear`, the window).
+    `GOAT_INSPECTOR_SNAPSHOT_ONLY=lists` renders the lists alone (a few seconds), `=usage`
+    the Usage card alone, and
     `-interface.scale "<real>1.8</real>"` another interface size without saving it (a
     plain number arrives as a string and is ignored).
 - **Prompt queue** (HerdrKit `PromptQueue.swift`; app `PromptQueueCenter.swift`,
@@ -547,17 +618,8 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   pill (the sidebar isn't cards); drag to move live, double click to reset (animated).
   Heights come from the share alone, never from the lists' content, so collapsing Idle or
   a new subagent moves nothing.
-- Usage meter (`UsageMeter.swift`): the Claude subscription's 5-hour and weekly usage, out
-  of Claude's terminal footer, at the sidebar's foot above the bottom bar: "5h" and "Week",
-  a hairline bar and the percentage each (tabular figures), grey up to 75 %, accent past
-  it, orange past 90 %, the reset time in the tooltip; value changes animate. Re-checked
-  once a minute (`TimelineView`), so a window past its `resetsAt` shows 0 %, as the mod
-  draws it. It reads
-  `~/Library/Application Support/HerdrM/claude-usage.json` (written by a Claude Code mod
-  outside this repo, atomic rename; `fiveHour`/`week` with `percent` and ISO-8601
-  `resetsAt`), watching the folder with a file-system source, no polling. Lenient decode
-  (`ClaudeUsage.decode`): unknown keys ignored, a missing window left out, no file or no
-  usable window shows nothing (API-key users).
+- No usage meter in the sidebar (17/12/2026): the subscription's use is the right panel's
+  Usage card (above), its only place. The sidebar's foot is the bottom bar alone.
 - The terminal font is JetBrains Mono Medium, as in Herdr, and fixed. Its TTFs and OFL are
   in `Resources/Fonts`; `registerBundledFonts` registers every bundled TTF. Medium goes to
   Ghostty by style name (`TerminalDefaults.face`).
@@ -716,7 +778,8 @@ of switching panes and spaces. Never point it at the user's server or Goat.
   re-renders the window's whole hosting view each frame, and keeps doing so with the window
   hidden: ~3 ms a frame, 8–10 % of the main thread at 30 fps. Continuous motion is Core
   Animation on a layer (`WorkingSpinner`), which costs the app nothing per frame.
-  `TimelineView(.periodic)` with a long period (the sidebar's 20 s, the usage meter's 60 s)
+  `TimelineView(.periodic)` with a long period (the sidebar's 20 s, the Usage card's
+  `.everyMinute`)
   is fine.
 - Every view observes the whole `AppModel`, so any published write re-runs every body,
   and every kept-alive terminal's `updateNSView`. Keep those cheap: `GhosttyRuntime`'s

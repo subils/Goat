@@ -6,14 +6,41 @@ import SwiftUI
 // its own, as Aster's content card does. Colours come from `Theme` and sizes from
 // `InspectorMetrics` through `ui()`, so a restyle or the interface size reaches it all.
 
+/// The sidebar's measures, on a card: its rows, its section labels, its marks.
 enum InspectorMetrics {
-    static var headerHeight: CGFloat { ui(38) }
+    /// A card's title bar: the sidebar's section label (`labelHeight`) and the 6 pt the
+    /// Agents header adds over it (`SidebarListSplit`'s header).
+    static var headerHeight: CGFloat { Aster.labelHeight + ui(6) }
     static var padding: CGFloat { ui(10) }
-    static var rowRadius: CGFloat { ui(8) }
-    static var glyph: CGFloat { ui(14) }
+    static var rowRadius: CGFloat { Aster.rowRadius }
+    /// Rows keep the sidebar's distance from the card's edges.
+    static var rowInset: CGFloat { Aster.sideInset }
+    /// The marks' box and the mark in it: the sidebar's icon box and its 12 pt square.
+    static var glyph: CGFloat { Aster.iconBox }
+    static var mark: CGFloat { ui(12) }
     static var title: CGFloat { ui(13) }
     static var detail: CGFloat { ui(11.5) }
-    static var caption: CGFloat { ui(10.5) }
+    static var caption: CGFloat { ui(11.5) }
+    /// Inside a row's pill: one 13 pt line is exactly the sidebar's 31 pt pill.
+    static var rowPadding: CGFloat { (Aster.rowHeight - ui(16)) / 2 }
+}
+
+extension View {
+    /// The sidebar's row on a card: Aster's pill (`rowHeight` tall at least, `rowRadius`),
+    /// rows `rowPitch` apart, the icon box `iconLeading` in and the title `iconGap` after
+    /// it. Selected (open, in progress) it has the card's neutral selected fill; hover the
+    /// lighter wash. A row of two lines grows the pill, as little as it needs.
+    func panelRow(selected: Bool, hovered: Bool = false, indent: CGFloat = 0) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Aster.rowRadius, style: .continuous)
+        return padding(.leading, Aster.iconLeading + indent)
+            .padding(.trailing, ui(10))
+            .padding(.vertical, InspectorMetrics.rowPadding)
+            .frame(minHeight: Aster.rowHeight)
+            .background(shape.fill(Theme.itemWash).opacity(hovered && !selected ? 1 : 0).hoverFade(hovered))
+            .background(shape.fill(Theme.itemWashSelected).opacity(selected ? 1 : 0).animation(Motion.quick, value: selected))
+            .padding(.vertical, (Aster.rowPitch - Aster.rowHeight) / 2)
+            .contentShape(Rectangle())
+    }
 }
 
 /// A card's title bar: what it is, a short state, fold and close. It's also what you
@@ -22,6 +49,9 @@ struct InspectorCardHeader: View {
     let section: InspectorSection
     let summary: String?
     var summaryColor: Color = Theme.textTertiary
+    /// False keeps the summary laid out but unseen, so it fades in place with the card's
+    /// own motion instead of being inserted where the header will be.
+    var summaryVisible = true
     let folded: Bool
     /// Nil when it can't fold: it isn't stacked with an open card.
     let fold: (() -> Void)?
@@ -29,20 +59,20 @@ struct InspectorCardHeader: View {
     @State private var hovered = false
 
     var body: some View {
-        HStack(spacing: ui(7)) {
-            Image(systemName: section.symbol)
-                .font(.system(size: ui(11.5), weight: .medium))
-                .foregroundStyle(Theme.textTertiary)
-                .frame(width: ui(16))
+        // The sidebar's section label ("Spaces", "Agents"): small, semibold, grey, 12 pt in.
+        HStack(spacing: ui(6)) {
             Text(section.title)
-                .font(.system(size: ui(12.5), weight: .semibold))
-                .foregroundStyle(Theme.text)
+                .foregroundStyle(Theme.textSecondary)
+                // Never broken over two lines in a narrow card: the summary gives way.
+                .lineLimit(1)
+                .fixedSize()
             if let summary {
                 Text(verbatim: summary)
-                    .font(.system(size: InspectorMetrics.caption, weight: .medium))
                     .foregroundStyle(summaryColor)
                     .monospacedDigit()
                     .lineLimit(1)
+                    // Scoped to the opacity: the text's place keeps the card's spring.
+                    .animation(Motion.quick) { $0.opacity(summaryVisible ? 1 : 0) }
             }
             Spacer(minLength: ui(4))
             if let fold {
@@ -54,7 +84,8 @@ struct InspectorCardHeader: View {
                 .opacity(hovered ? 1 : 0.55)
                 .accessibilityIdentifier("inspector.\(section.rawValue).close")
         }
-        .padding(.leading, ui(12))
+        .font(.system(size: ui(11), weight: .semibold))
+        .padding(.leading, Aster.labelLeading)
         .padding(.trailing, ui(6))
         .frame(height: InspectorMetrics.headerHeight)
         .contentShape(Rectangle())
@@ -75,7 +106,7 @@ struct InspectorCardButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: ui(10), weight: .semibold))
+                .font(.system(size: ui(9.5), weight: .semibold))
                 .foregroundStyle(Theme.textTertiary)
                 .frame(width: ui(22), height: ui(22))
                 .background(Circle().fill(hovered ? AnyShapeStyle(Theme.itemWash) : AnyShapeStyle(.clear)))
@@ -131,7 +162,7 @@ struct InspectorFoldingList<Element: Identifiable & Equatable & Sendable, Row: V
 
     var body: some View {
         let entries = entries
-        VStack(alignment: .leading, spacing: ui(1)) {
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(entries) { entry in
                 switch entry {
                 case .item(let element, let older):
@@ -180,34 +211,26 @@ struct InspectorDisclosureRow: View {
 
     var body: some View {
         Button(action: toggle) {
-            HStack(spacing: ui(8)) {
+            HStack(spacing: Aster.iconGap) {
                 Image(systemName: "chevron.right")
                     .font(.system(size: ui(9), weight: .semibold))
-                    .foregroundStyle(Theme.textTertiary)
+                    .foregroundStyle(Theme.textGhost)
                     .rotationEffect(.degrees(expanded ? 90 : 0))
-                    .frame(width: InspectorMetrics.glyph, height: InspectorMetrics.glyph)
+                    .frame(width: InspectorMetrics.glyph, height: ui(16))
                 // Only the number rolls.
                 HStack(spacing: ui(3.5)) {
                     Text(verbatim: "\(count)")
                         .contentTransition(.numericText(value: Double(count)))
                     Text("done")
                 }
-                .font(.system(size: InspectorMetrics.detail, weight: .medium))
-                .foregroundStyle(Theme.textSecondary)
+                .font(.system(size: InspectorMetrics.title))
+                .foregroundStyle(Theme.textTertiary)
                 .monospacedDigit()
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, ui(6))
-            .frame(height: ui(28))
-            .background(
-                RoundedRectangle(cornerRadius: InspectorMetrics.rowRadius, style: .continuous)
-                    .fill(Theme.itemWash)
-                    .opacity(hovered ? 1 : 0)
-                    .hoverFade(hovered)
-            )
+            .panelRow(selected: false, hovered: hovered)
             // The card's own colour, unseen at rest: a row folding into it goes under it.
             .background(Rectangle().fill(Theme.floatingCard))
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .focusEffectDisabled()
@@ -281,11 +304,11 @@ struct InspectorTaskRow: View {
     let current: Bool
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: ui(8)) {
+        HStack(alignment: .top, spacing: Aster.iconGap) {
             glyph
-                .frame(width: InspectorMetrics.glyph, height: InspectorMetrics.glyph)
+                .frame(width: InspectorMetrics.mark, height: InspectorMetrics.mark)
+                .frame(width: InspectorMetrics.glyph, height: ui(16))
                 .animation(Motion.quick, value: task.status)
-                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + ui(4.5) }
             VStack(alignment: .leading, spacing: ui(2)) {
                 Text(verbatim: current ? (task.activeForm ?? task.subject) : task.subject)
                     .font(.system(size: InspectorMetrics.title, weight: current ? .medium : .regular))
@@ -293,7 +316,7 @@ struct InspectorTaskRow: View {
                     // "Writing tests" becomes "Write tests" at once: two lines fading
                     // across each other read as a blur.
                     .contentTransition(.identity)
-                    .lineLimit(3)
+                    .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                 if blocked {
                     Label {
@@ -307,14 +330,8 @@ struct InspectorTaskRow: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, ui(6))
-        .padding(.vertical, ui(5))
-        .background(
-            RoundedRectangle(cornerRadius: InspectorMetrics.rowRadius, style: .continuous)
-                .fill(Theme.accentWash)
-                .opacity(current ? 1 : 0)
-                .animation(Motion.quick, value: current)
-        )
+        // The one in progress has the selected row's neutral pill, as in the sidebar.
+        .panelRow(selected: current)
         .accessibilityElement(children: .combine)
         .accessibilityValue(statusText)
         .accessibilityIdentifier("inspector.task.\(task.id)")
@@ -341,16 +358,16 @@ struct InspectorTaskRow: View {
         switch task.status {
         case .completed:
             Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: InspectorMetrics.glyph))
-                .foregroundStyle(Theme.success)
+                .font(.system(size: InspectorMetrics.mark))
+                .foregroundStyle(AgentGroup.done.color)
                 .transition(.opacity)
         case .inProgress:
-            WorkingSpinner(color: Theme.working)
+            RowSpinner(color: AgentGroup.working.color)
                 .transition(.opacity)
         case .pending:
             Circle()
-                .strokeBorder(Theme.textGhost, lineWidth: 1.5)
-                .padding(ui(1))
+                .strokeBorder(Theme.textGhost, lineWidth: ui(1.2))
+                .padding(ui(0.5))
                 .transition(.opacity)
         }
     }
@@ -369,19 +386,16 @@ enum InspectorAgents {
 /// main, then working agents, then the ones that ended in the last five minutes; older
 /// ones behind "N done", as Tasks.
 struct InspectorAgentsBody: View {
-    let main: ClaudeMainAgent
     let work: RecentWork<ClaudeAgentSummary>
     let openAgentIDs: [String]
-    let openMain: () -> Void
     let toggle: (String) -> Void
 
+    /// Subagents only (user, 17/12/2026): main is the terminal beside the card, and the open
+    /// subagent's row or its pane's ✕ goes back to it.
     var body: some View {
-        VStack(alignment: .leading, spacing: ui(1)) {
-            InspectorMainRow(main: main, action: openMain)
-            InspectorFoldingList(work: work, name: "agents") { agent, older in
-                InspectorAgentRow(agent: agent, selected: openAgentIDs.contains(agent.id)) { toggle(agent.id) }
-                    .modifier(InspectorTravel(trigger: "\(agent.status != .working)|\(older)"))
-            }
+        InspectorFoldingList(work: work, name: "agents") { agent, older in
+            InspectorAgentRow(agent: agent, selected: openAgentIDs.contains(agent.id)) { toggle(agent.id) }
+                .modifier(InspectorTravel(trigger: "\(agent.status != .working)|\(older)"))
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Agents")
@@ -401,69 +415,23 @@ struct InspectorRowChrome<Mark: View, Title: View, Details: View>: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(alignment: .top, spacing: ui(8)) {
+            HStack(alignment: .top, spacing: Aster.iconGap) {
                 mark
-                    .frame(width: InspectorMetrics.glyph, height: InspectorMetrics.glyph)
-                    .padding(.top, ui(2))
+                    .frame(width: InspectorMetrics.mark, height: InspectorMetrics.mark)
+                    .frame(width: InspectorMetrics.glyph, height: ui(16))
                 VStack(alignment: .leading, spacing: ui(2)) {
                     title
                     details
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.leading, ui(6) + indent)
-            .padding(.trailing, ui(6))
-            .padding(.vertical, ui(6))
-            .background(
-                RoundedRectangle(cornerRadius: InspectorMetrics.rowRadius, style: .continuous)
-                    .fill(selected ? AnyShapeStyle(Theme.itemWashSelected) : (hovered ? AnyShapeStyle(Theme.itemWash) : AnyShapeStyle(.clear)))
-            )
-            .contentShape(Rectangle())
+            .panelRow(selected: selected, hovered: hovered, indent: indent)
         }
         .buttonStyle(.plain)
         .focusEffectDisabled()
         .onHover { hovered = $0 }
         .hoverFade(hovered)
         .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
-struct InspectorMainRow: View {
-    let main: ClaudeMainAgent
-    let action: () -> Void
-
-    var body: some View {
-        InspectorRowChrome(selected: false, action: action) {
-            if main.status == .working {
-                WorkingSpinner(color: Theme.working)
-            } else {
-                Image(systemName: "terminal")
-                    .font(.system(size: ui(11), weight: .medium))
-                    .foregroundStyle(Theme.textTertiary)
-            }
-        } title: {
-            Text("main")
-                .font(.system(size: InspectorMetrics.title, weight: .medium))
-                .foregroundStyle(Theme.text)
-        } details: {
-            Text(verbatim: details)
-                .font(.system(size: InspectorMetrics.detail))
-                .foregroundStyle(Theme.textTertiary)
-                .monospacedDigit()
-                .lineLimit(1)
-        }
-        .help("The session itself: a click puts the keyboard in its terminal")
-        .accessibilityIdentifier("inspector.agent.main")
-    }
-
-    private var details: String {
-        let status: String
-        switch main.status {
-        case .working: status = String(localized: "Working")
-        case .idle: status = String(localized: "Waiting for you")
-        case .notRunning: status = String(localized: "Not running")
-        }
-        return main.tokens > 0 ? "\(status) · \(InspectorFormat.tokens(main.tokens)) tokens" : status
     }
 }
 
@@ -483,7 +451,7 @@ struct InspectorAgentRow: View {
                         .foregroundStyle(Theme.textTertiary)
                 }
                 Text(verbatim: agent.name)
-                    .font(.system(size: InspectorMetrics.title, weight: agent.status == .working ? .medium : .regular))
+                    .font(.system(size: InspectorMetrics.title))
                     .foregroundStyle(agent.status == .done ? Theme.textSecondary : Theme.text)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -495,7 +463,8 @@ struct InspectorAgentRow: View {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         detailLine(InspectorFormat.details(agent, now: context.date))
                     }
-                    if let activity = agent.activity {
+                    // The last tool only on the agent open beside main: two lines a row.
+                    if selected, let activity = agent.activity {
                         Text(verbatim: activity)
                             .font(.system(size: InspectorMetrics.detail))
                             .foregroundStyle(Theme.textGhost)
@@ -531,18 +500,18 @@ struct InspectorAgentMark: View {
     var body: some View {
         switch status {
         case .working:
-            WorkingSpinner(color: Theme.working)
+            RowSpinner(color: AgentGroup.working.color)
         case .done:
             Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: InspectorMetrics.glyph))
-                .foregroundStyle(Theme.success)
+                .font(.system(size: InspectorMetrics.mark))
+                .foregroundStyle(AgentGroup.done.color)
         case .interrupted:
             Image(systemName: "pause.circle.fill")
-                .font(.system(size: InspectorMetrics.glyph))
-                .foregroundStyle(Theme.warning)
+                .font(.system(size: InspectorMetrics.mark))
+                .foregroundStyle(Theme.textTertiary)
         case .stopped:
             Image(systemName: "stop.circle")
-                .font(.system(size: InspectorMetrics.glyph))
+                .font(.system(size: InspectorMetrics.mark))
                 .foregroundStyle(Theme.textGhost)
         }
     }

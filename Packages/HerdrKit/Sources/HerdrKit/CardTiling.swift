@@ -12,6 +12,13 @@ public enum TileCard: Hashable, Codable, Sendable {
     case terminal
     case tasks
     case agents
+    /// The subscription's 5-hour and weekly use: a short readout of its own height.
+    case usage
+
+    /// Stacked with other open cards, it is as tall as its content (`TileGeometry`'s
+    /// `compact`), takes no share of the column and has no handle; alone, or beside
+    /// cards, it fills its region as any card does.
+    public var isCompact: Bool { self == .usage }
 }
 
 /// `row`: children side by side, left to right. `column`: stacked, top to bottom.
@@ -33,6 +40,11 @@ public indirect enum TileNode: Codable, Equatable, Sendable {
     case card(TileCard)
     /// Children along `axis`, with each one's share of the room; the shares add up to 1.
     case split(TileAxis, [TileNode], [Double])
+
+    var isCompactCard: Bool {
+        if case .card(let card) = self { return card.isCompact }
+        return false
+    }
 
     public var cards: [TileCard] {
         switch self {
@@ -87,6 +99,9 @@ public indirect enum TileNode: Codable, Equatable, Sendable {
             }
         }
         if flat.count == 1 { return flat[0] }
+        if axis == .column {
+            for (index, child) in flat.enumerated() where child.isCompactCard { flatShares[index] = 0 }
+        }
         let total = flatShares.reduce(0, +)
         let normal = total > 0 ? flatShares.map { $0 / total } : Array(repeating: 1 / Double(flat.count), count: flat.count)
         return .split(axis, flat, normal)
@@ -124,10 +139,10 @@ public struct TileLayout: Codable, Equatable, Sendable {
         self.spots = spots
     }
 
-    /// The terminal, with Tasks over Agents in a column on its right.
+    /// The terminal, with Tasks over Agents in a column on its right and Usage at its foot.
     public static let standard = TileLayout(root: .split(.row, [
         .card(.terminal),
-        .split(.column, [.card(.tasks), .card(.agents)], [0.5, 0.5]),
+        .split(.column, [.card(.tasks), .card(.agents), .card(.usage)], [0.5, 0.5, 0]),
     ], [0.72, 0.28]))
 
     public var cards: [TileCard] { root.cards }
@@ -175,6 +190,8 @@ public struct TileLayout: Codable, Equatable, Sendable {
         switch card {
         case .tasks where contains(.agents): return copy.inserting(card, .top, of: .agents)
         case .agents where contains(.tasks): return copy.inserting(card, .bottom, of: .tasks)
+        case .usage where contains(.agents): return copy.inserting(card, .bottom, of: .agents)
+        case .usage where contains(.tasks): return copy.inserting(card, .bottom, of: .tasks)
         default: return copy.inserting(card, toOuter: .right, share: 0.28)
         }
     }
@@ -182,12 +199,17 @@ public struct TileLayout: Codable, Equatable, Sendable {
     /// `card` against `target`'s edge, taking `share` of the target's room.
     public func inserting(_ card: TileCard, _ edge: TileEdge, of target: TileCard, share: Double = 0.5) -> TileLayout {
         guard card != target, !contains(card), let path = root.path(to: target) else { return self }
-        let share = min(max(share, 0.1), 0.9)
+        // Stacked, a compact card takes nothing from its neighbour: it has its own height.
+        let share = card.isCompact && edge.axis == .column ? 0 : min(max(share, 0.1), 0.9)
         var copy = self
         if let last = path.last, case .split(let axis, var children, var shares)? = root.node(at: path.dropLast().map { $0 }),
            axis == edge.axis {
-            let taken = shares[last] * share
-            shares[last] -= taken
+            // A compact neighbour in a column has no share to give: take an even part.
+            let open = shares.filter { $0 > 0 }
+            let taken = shares[last] > 0 || card.isCompact
+                ? shares[last] * share
+                : open.reduce(0, +) / Double(max(open.count, 1))
+            shares[last] -= min(taken, shares[last])
             let at = edge.leading ? last : last + 1
             children.insert(.card(card), at: at)
             shares.insert(taken, at: at)
@@ -258,7 +280,7 @@ public struct TileLayout: Codable, Equatable, Sendable {
               case .split(.column, let children, _)? = root.node(at: Array(path.dropLast()))
         else { return false }
         if folded.contains(card) { return true }
-        return children.indices.contains { $0 != last && isOpen(children[$0]) }
+        return children.indices.contains { $0 != last && holdsColumn(children[$0]) }
     }
 
     public func togglingFold(_ card: TileCard) -> TileLayout {
@@ -273,6 +295,12 @@ public struct TileLayout: Codable, Equatable, Sendable {
         return true
     }
 
+    /// Whether `node` keeps a column open: open, and not a compact card, which is only
+    /// as tall as its content and would leave the rest of the column empty.
+    func holdsColumn(_ node: TileNode) -> Bool {
+        isOpen(node) && !node.isCompactCard
+    }
+
     /// Folding only means something in a column, and a column always keeps one card open.
     func tidied() -> TileLayout {
         var copy = self
@@ -284,11 +312,13 @@ public struct TileLayout: Codable, Equatable, Sendable {
         var reopen: [TileCard] = []
         root.forEachSplit { _, node in
             guard case .split(.column, let children, _) = node else { return }
-            let open = children.contains { child in
-                if case .card(let card) = child { return !copy.folded.contains(card) }
-                return true
+            guard !children.contains(where: copy.holdsColumn) else { return }
+            // The last card that can hold the column, else the last one.
+            let candidates = children.compactMap { child -> TileCard? in
+                if case .card(let card) = child { return card }
+                return nil
             }
-            if !open, case .card(let last)? = children.last { reopen.append(last) }
+            if let last = candidates.last(where: { !$0.isCompact }) ?? candidates.last { reopen.append(last) }
         }
         copy.folded.subtract(reopen)
         copy.spots = spots.filter { !copy.contains($0.key) }
@@ -298,7 +328,7 @@ public struct TileLayout: Codable, Equatable, Sendable {
     // MARK: Cards with nothing to show
 
     /// The cards that come and go with what they show, in the order they are taken out.
-    public static let automatic: [TileCard] = [.tasks, .agents]
+    public static let automatic: [TileCard] = [.tasks, .agents, .usage]
 
     /// As shown while `hidden` have nothing to show: without them, each keeping its place.
     public func hiding(_ hidden: Set<TileCard>) -> TileLayout {
@@ -341,29 +371,33 @@ public struct TileGeometry: Equatable, Sendable {
     /// Each split's rectangle, by path.
     public private(set) var regions: [[Int]: CGRect] = [:]
 
-    public init(_ layout: TileLayout, in rect: CGRect, gap: CGFloat, header: CGFloat) {
-        place(layout.root, path: [], in: rect, layout: layout, gap: gap, header: header)
+    /// `compact`: how tall a compact card is when stacked with open cards (its title and
+    /// content); nil gives it its title's height.
+    public init(_ layout: TileLayout, in rect: CGRect, gap: CGFloat, header: CGFloat, compact: CGFloat? = nil) {
+        place(layout.root, path: [], in: rect, layout: layout, gap: gap, header: header, compact: compact ?? header)
     }
 
-    private mutating func place(_ node: TileNode, path: [Int], in rect: CGRect, layout: TileLayout, gap: CGFloat, header: CGFloat) {
+    private mutating func place(_ node: TileNode, path: [Int], in rect: CGRect, layout: TileLayout, gap: CGFloat, header: CGFloat,
+                                compact: CGFloat) {
         switch node {
         case .card(let card):
             frames[card] = rect
         case .split(let axis, let children, let shares):
             regions[path] = rect
             let lengths = Self.lengths(children, shares: shares, axis: axis, total: axis == .row ? rect.width : rect.height,
-                                       layout: layout, gap: gap, header: header)
+                                       layout: layout, gap: gap, header: header, compact: compact)
+            let fixed = Self.fixedLengths(children, axis: axis, layout: layout, header: header, compact: compact)
             var position = axis == .row ? rect.minX : rect.minY
             for (index, child) in children.enumerated() {
                 let length = lengths[index]
                 let childRect = axis == .row
                     ? CGRect(x: position, y: rect.minY, width: length, height: rect.height)
                     : CGRect(x: rect.minX, y: position, width: rect.width, height: length)
-                place(child, path: path + [index], in: childRect, layout: layout, gap: gap, header: header)
+                place(child, path: path + [index], in: childRect, layout: layout, gap: gap, header: header, compact: compact)
                 position += length
                 if index < children.count - 1 {
-                    // No handle beside a folded card: its size is its title.
-                    if layout.isOpen(child), layout.isOpen(children[index + 1]) {
+                    // No handle beside a folded or compact card: its size is its own.
+                    if fixed[index] == nil, fixed[index + 1] == nil {
                         let gapRect = axis == .row
                             ? CGRect(x: position, y: rect.minY, width: gap, height: rect.height)
                             : CGRect(x: rect.minX, y: position, width: rect.width, height: gap)
@@ -375,12 +409,25 @@ public struct TileGeometry: Equatable, Sendable {
         }
     }
 
-    /// The children's lengths along the axis: a folded card its title, the rest by share.
+    /// In a column, the children whose height is their own: a folded card its title, a
+    /// compact card its content while an open card shares the column with it.
+    static func fixedLengths(_ children: [TileNode], axis: TileAxis, layout: TileLayout, header: CGFloat,
+                             compact: CGFloat) -> [CGFloat?] {
+        guard axis == .column else { return children.map { _ in nil } }
+        let held = children.contains(where: layout.holdsColumn)
+        return children.map { child in
+            if !layout.isOpen(child) { return header }
+            if child.isCompactCard, held { return compact }
+            return nil
+        }
+    }
+
+    /// The children's lengths along the axis: a folded card its title, a stacked compact
+    /// card its content, the rest by share.
     static func lengths(_ children: [TileNode], shares: [Double], axis: TileAxis, total: CGFloat,
-                        layout: TileLayout, gap: CGFloat, header: CGFloat) -> [CGFloat] {
+                        layout: TileLayout, gap: CGFloat, header: CGFloat, compact: CGFloat? = nil) -> [CGFloat] {
         let room = max(0, total - gap * CGFloat(children.count - 1))
-        let foldable = axis == .column
-        let fixed = children.map { foldable && !layout.isOpen($0) ? header : nil as CGFloat? }
+        let fixed = fixedLengths(children, axis: axis, layout: layout, header: header, compact: compact ?? header)
         let free = max(0, room - fixed.compactMap { $0 }.reduce(0, +))
         let openShares = children.indices.filter { fixed[$0] == nil }.map { shares.indices.contains($0) ? shares[$0] : 0 }
         let sum = openShares.reduce(0, +)
@@ -465,11 +512,11 @@ public enum TileResize {
     /// The split's shares after moving the handle after child `index` by `delta` points
     /// from where it was when `start` was measured. Both neighbours keep their minimum.
     public static func shares(for layout: TileLayout, path: [Int], index: Int, delta: CGFloat, start: TileGeometry,
-                              gap: CGFloat, header: CGFloat, card: (TileCard) -> CGSize) -> [Double]? {
+                              gap: CGFloat, header: CGFloat, compact: CGFloat? = nil, card: (TileCard) -> CGSize) -> [Double]? {
         guard case .split(let axis, let children, let shares)? = layout.root.node(at: path),
               let region = start.regions[path], children.indices.contains(index + 1) else { return nil }
         let lengths = TileGeometry.lengths(children, shares: shares, axis: axis, total: axis == .row ? region.width : region.height,
-                                           layout: layout, gap: gap, header: header)
+                                           layout: layout, gap: gap, header: header, compact: compact)
         let a = lengths[index], b = lengths[index + 1]
         let minA = minimum(children[index], axis: axis, layout: layout, gap: gap, header: header, card: card)
         let minB = minimum(children[index + 1], axis: axis, layout: layout, gap: gap, header: header, card: card)

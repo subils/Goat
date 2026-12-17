@@ -37,8 +37,11 @@ click. Each one runs in its real terminal.
   its own name, its space and a small state mark; an agent slides to its new place
   as its state changes. Claude Code's subagents appear under the agent that started
   them. Drag the Agents header to give agents or spaces more room.
-- **Your Claude usage, out of the way.** The 5-hour and weekly limits sit quietly
-  at the foot of the sidebar.
+- **Your Claude usage at a glance.** A Usage card under the others shows the
+  5-hour and weekly limits as two pills that fill as you use them, with the
+  percentage and when each resets; the fill turns orange, then red, only when a
+  limit is nearly used up, and figures that haven't been refreshed for a while
+  are dimmed.
 - **Move work between spaces by dragging.** Drop an agent, a tab or a pane on
   another space and it moves there without stopping.
 - **Two agents always in reach.** Drag an agent onto one of the two tiles at the
@@ -53,15 +56,15 @@ click. Each one runs in its real terminal.
   any agent herdr knows and it joins the list. Closing never asks.
 - **What Claude is doing, beside it.** Next to a Claude Code session, cards show
   its task list as it ticks off and the subagents it started, with their time and
-  tokens, only when there is one or the other: otherwise the terminal has the whole
-  window. Click one to read its chat in a card of its own. Drag a card by its title
+  tokens, only when there is one or the other, and your Claude usage under them.
+  Click a subagent to open it in Claude Code beside the main session. Drag a card by its title
   onto another card's side or into its place; the cards always fill the window, and
   the gaps between them resize them (double-click to even them out). ⌥⌘I leaves
   the terminal alone. Task lists come from the `goat-panel` mod below.
 - **No list twice.** With the [`goat-panel`](Integrations/claude-code-mod)
   Claude Code mod, Claude keeps its task list in Goat's Tasks card instead of
   above the prompt (kept current: each background agent gets its own task), hides its own agent rows while the panel is on (and moves them aside when a long prompt needs their room, so the line you type never drops off the bottom), and leaves
-  its usage meter to Goat. Install it in Claude Code with
+  its usage to Goat's Usage card. Install it in Claude Code with
   `/plugin install goat-panel --marketplace subils/Goat` and restart Claude.
 - **Pasted pictures at a glance.** The [`image-preview`](Integrations/claude-code-image-preview)
   mod, a fork of midudev's Image Preview, shows a pasted `[Image #N]` in a small

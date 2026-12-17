@@ -1,3 +1,4 @@
+import Combine
 import CoreServices
 import HerdrKit
 import SwiftUI
@@ -35,11 +36,40 @@ enum ClaudePanelSignal {
 }
 
 enum InspectorSection: String, CaseIterable, Codable, Sendable {
-    case tasks, agents
+    case tasks, agents, usage
 
-    var title: LocalizedStringKey { self == .tasks ? "Tasks" : "Agents" }
-    var symbol: String { self == .tasks ? "checklist" : "person.2" }
-    var card: TileCard { self == .tasks ? .tasks : .agents }
+    init?(_ card: TileCard) {
+        switch card {
+        case .terminal: return nil
+        case .tasks: self = .tasks
+        case .agents: self = .agents
+        case .usage: self = .usage
+        }
+    }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .tasks: "Tasks"
+        case .agents: "Agents"
+        case .usage: "Usage"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .tasks: "checklist"
+        case .agents: "person.2"
+        case .usage: "gauge.with.dots.needle.33percent"
+        }
+    }
+
+    var card: TileCard {
+        switch self {
+        case .tasks: .tasks
+        case .agents: .agents
+        case .usage: .usage
+        }
+    }
 }
 
 /// The layouts of the 200 sessions last changed. A session left as it started stores
@@ -123,10 +153,20 @@ final class InspectorModel: ObservableObject {
     private var clocks: [String: RecentSessionClock] = [:]
     /// The one timer for the lists: when the next finished item crosses five minutes.
     private var foldWake: DispatchWorkItem?
+    /// Whether the usage file has something to show. Not per session: the same figures
+    /// for every one, but ✕ hides the card in one session only.
+    private var hasUsage = false
+    private var usageWatch: AnyCancellable?
 
-    init() {
+    init(usage: ClaudeUsageWatcher? = nil) {
         worker.onUpdate = { [weak self] update in
             MainActor.assumeIsolated { self?.apply(update) }
+        }
+        guard let usage else { return }
+        usage.start()
+        hasUsage = usage.usage != nil
+        usageWatch = usage.$usage.map { $0 != nil }.removeDuplicates().dropFirst().sink { [weak self] has in
+            MainActor.assumeIsolated { self?.usageChanged(has) }
         }
     }
 
@@ -225,6 +265,8 @@ final class InspectorModel: ObservableObject {
         cards[.tasks, default: CardPresence()].update(
             Set(next.tasks.shown.map { "\($0.id)|\($0.subject)" }), now: now, immediate: immediate)
         cards[.agents, default: CardPresence()].update(Set(next.agents.shown.map(\.id)), now: now, immediate: immediate)
+        // The file comes and goes rarely, and never half-written: no wait.
+        cards[.usage, default: CardPresence()].update(hasUsage ? ["usage"] : [], now: now, immediate: true)
         presence[session] = cards
         guard session == sessionID else { return }
         foldWake?.cancel()
@@ -239,6 +281,16 @@ final class InspectorModel: ObservableObject {
             // A hair past the mark, so the item is past it when the timer fires.
             DispatchQueue.main.asyncAfter(deadline: .now() + max(0.02, due.timeIntervalSince(now) + 0.01), execute: work)
         }
+    }
+
+    /// The usage file appeared or went: Usage in or out, in the session on screen now and
+    /// in the others when they're next shown.
+    private func usageChanged(_ has: Bool) {
+        hasUsage = has
+        for session in presence.keys {
+            presence[session]?[.usage, default: CardPresence()].update(has ? ["usage"] : [], now: Date(), immediate: true)
+        }
+        refreshVisibility()
     }
 
     private func visibleNow(_ session: String, now: Date) -> (hidden: Set<TileCard>, dismissed: Set<TileCard>, due: Date?) {

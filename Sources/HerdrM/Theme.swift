@@ -41,6 +41,7 @@ enum Theme {
     static let needsInputText = dynamic(hex(0xB25000), NSColor.systemOrange)
     static let workingText = dynamic(hex(0x8F6414), hex(0xE0B36A))
     static let doneText = dynamic(hex(0x1B7842), hex(0x62C987))
+    static let dangerText = dynamic(hex(0xB83A30), hex(0xE2726A))
 
     // surfaces
     static let itemWash = dynamic(hex(0x141414, alpha: 0.06), hex(0xF0F0F0, alpha: 0.06))

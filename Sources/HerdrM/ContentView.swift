@@ -292,7 +292,7 @@ struct DetailView: View {
     /// selection logic there decides which panes stay attached.
     @AppStorage(TerminalDefaults.tabLayoutKey) private var tabLayoutEnabled = true
     /// Local addition: Tasks and Agents beside a Claude session.
-    @StateObject private var inspector = InspectorModel()
+    @StateObject private var inspector = InspectorModel(usage: .shared)
 
     var body: some View {
         // Local addition: the bar and the terminal are one tile among the inspector's

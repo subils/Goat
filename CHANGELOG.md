@@ -7,6 +7,7 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ### Fixed
 
+- **A card's title never breaks over two lines** in a narrow card ("Age / nts" with Tasks and Agents side by side): its short state gives way instead.
 - **A long prompt keeps its end and the footer on screen inside Goat.** Claude Code's fullscreen view gives everything under the transcript half the pane but lets the prompt take a third, so its task list or agent rows pushed the line being typed, the prompt's border and the footer below the last row. The goat-panel mod (0.3.1) now also moves the agent rows aside while the prompt needs their room when the panel is off; with the panel on they were already hidden and Claude's own task list is off. Restart Claude sessions started before the mod or with `CLAUDE_CODE_ENABLE_TODO_TOOLS` set.
 - **A click on a tab only selects it**: it no longer opens the ⌘K palette, which opens from ⌘K or the new search bar alone.
 - **The sidebar button no longer sits on the first tab** when ⌘B hides the sidebar: it drops onto the tab bar's line beside the traffic lights, the tabs make room for it, and it goes back when the sidebar opens, on the same spring as the sidebar.
@@ -18,6 +19,12 @@ All notable changes to Goat are documented in this file. The format is based on
 - A card or a gap dragged when the window lost focus no longer leaves the cards stuck mid-drag; closing a window while Claude's files change can no longer crash Goat.
 
 ### Changed
+
+- **A Usage card** under Tasks and Agents shows your Claude subscription's limits as two pills shaped like the sidebar's rows, "5h limit" and "Week limit": the use fills each from the left in a soft tint (grey, a light orange from 80 %, a light red from 95 %), with the percentage after the label and when it resets at the right ("2h 7m", "2d 4h"; the exact time in the tooltip). New figures slide and roll into place, the reset times change on the minute, and figures not refreshed for ten minutes are dimmed. Like the other cards it can be dragged, folded (its title then shows both figures) and closed per session; stacked, it is only as tall as its two pills. It shows whenever the cards do, even without tasks or agents. The usage meter at the foot of the sidebar is gone.
+
+- **Tasks and Agents look like the sidebar.** Their rows have the sidebar's height, spacing and corners, the task in progress and an open subagent take the sidebar's light selection instead of a blue block, the titles are the sidebar's small grey section titles, and all marks share one size and one spinner. A subagent shows its time, tools and tokens on a quiet second line, and what it is doing only while open.
+
+- **The Agents card lists subagents only.** The "main" row is gone: the ✕ in a subagent's pane, or a second click on its row, goes back to main.
 
 - **A search bar at the top of the sidebar**, above the pinned agents: a click opens the palette. **⌘K now closes the palette too**, as Esc does.
 

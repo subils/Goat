@@ -10,7 +10,8 @@ import SwiftUI
 // Metal, which a window capture doesn't see.
 //
 //   GOAT_INSPECTOR_SNAPSHOT=/some/folder build.noindex/Build/Products/Debug/Goat.app/Contents/MacOS/Goat
-//   (GOAT_INSPECTOR_SNAPSHOT_ONLY=lists for Tasks' and Agents' lists alone; add
+//   (GOAT_INSPECTOR_SNAPSHOT_ONLY=lists for Tasks' and Agents' lists alone, =usage for the
+//   Usage card alone; add
 //   `-interface.scale "<real>1.8</real>"` to see another interface size without saving it)
 enum InspectorSnapshots {
     static func runIfRequested() {
@@ -26,6 +27,12 @@ enum InspectorSnapshots {
         let data = Sample(now: Date())
         let wide = CGSize(width: 1440, height: 860)
         // GOAT_INSPECTOR_SNAPSHOT_ONLY=lists: only Tasks' and Agents' lists and their films.
+        if ProcessInfo.processInfo.environment["GOAT_INSPECTOR_SNAPSHOT_ONLY"] == "usage" {
+            let film = folder.appendingPathComponent("film", isDirectory: true)
+            try? FileManager.default.createDirectory(at: film, withIntermediateDirectories: true)
+            usage(data, to: folder, film: film, wide)
+            return
+        }
         if ProcessInfo.processInfo.environment["GOAT_INSPECTOR_SNAPSHOT_ONLY"] == "lists" {
             let film = folder.appendingPathComponent("film", isDirectory: true)
             try? FileManager.default.createDirectory(at: film, withIntermediateDirectories: true)
@@ -82,6 +89,60 @@ enum InspectorSnapshots {
         let terminalLeft = point(in: side.removing(.agents), wide, card: .terminal) { CGPoint(x: $0.minX + 60, y: $0.midY) }
         carried(data, side, card: .agents, path: [under, terminalLeft, under], wide, folder: film)
         lists(to: folder, film: film, wide)
+        usage(data, to: folder, film: film, wide)
+    }
+
+    // MARK: Usage
+
+    @MainActor
+    private static func usage(_ data: Sample, to folder: URL, film: URL, _ size: CGSize) {
+        let now = data.now
+        func usage(_ five: Double, _ week: Double, updated: TimeInterval = -60) -> ClaudeUsage {
+            ClaudeUsage(
+                fiveHour: .init(percent: five, resetsAt: now.addingTimeInterval(2 * 3_600 + 7 * 60 - 1)),
+                week: .init(percent: week, resetsAt: now.addingTimeInterval(2 * 86_400 + 5 * 3_600)),
+                updatedAt: now.addingTimeInterval(updated)
+            )
+        }
+        let calm = usage(36, 72.5)
+        let high = usage(86, 97)
+        let stale = usage(36, 72.5, updated: -25 * 60)
+        let partial = ClaudeUsage(fiveHour: nil, week: .init(percent: 4, resetsAt: now.addingTimeInterval(6 * 86_400)), updatedAt: now)
+        let alone = TileLayout.standard.hiding([.tasks, .agents])
+        for dark in [false, true] {
+            let suffix = dark ? "dark" : "light"
+            shot(scene(data, layout: .standard, usage: calm), size, dark, folder, "usage-stacked-\(suffix)")
+            shot(scene(data, layout: .standard, usage: high), size, dark, folder, "usage-high-\(suffix)")
+            shot(scene(data, layout: .standard, usage: stale), size, dark, folder, "usage-stale-\(suffix)")
+            shot(scene(data, layout: .standard, usage: partial), size, dark, folder, "usage-partial-\(suffix)")
+            shot(scene(data, layout: alone, usage: calm), size, dark, folder, "usage-alone-\(suffix)")
+            shot(scene(data, layout: TileLayout.standard.togglingFold(.usage), usage: calm), size, dark, folder, "usage-folded-\(suffix)")
+            shot(scene(data, layout: TileLayout.standard.moving(.usage, to: .outer(.bottom)), usage: calm), size, dark, folder,
+                 "usage-bottom-\(suffix)")
+        }
+        // The card coming in under Agents, and alone beside the terminal.
+        filmed(data, from: TileLayout.standard.hiding([.usage]), to: .standard, size, folder: film, name: "usage-appear", usage: calm, column: true)
+        filmed(data, from: TileLayout.standard.hiding(Set(TileLayout.automatic)), to: alone, size, folder: film,
+               name: "usage-alone-appear", usage: calm)
+        filmed(data, from: .standard, to: TileLayout.standard.togglingFold(.usage), size, folder: film, name: "usage-fold", usage: calm, column: true)
+        // New figures: the bars spring, the numbers roll, the colour turns past 80 %.
+        let stage = Stage(.standard)
+        stage.usage = usage(36, 72.5)
+        let host = NSHostingView(rootView: StageView(stage: stage, data: data).frame(width: size.width, height: size.height))
+        let window = offscreenWindow(host, size, dark: false)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        let column = CGRect(x: size.width - 430, y: size.height - 260, width: 430, height: 260)
+        let start = Date()
+        var times: [String] = []
+        for frame in 0..<16 {
+            RunLoop.current.run(until: start.addingTimeInterval(Double(frame) * 0.04))
+            if frame == 0 { stage.usage = usage(52, 84) }
+            times.append(String(format: "%02d %4.0f", frame, Date().timeIntervalSince(start) * 1000))
+            capture(host, film.appendingPathComponent(String(format: "usage-change-%02d.png", frame)), rect: column)
+        }
+        try? (times.joined(separator: "\n") + "\n").write(to: film.appendingPathComponent("usage-change.times"), atomically: true, encoding: .utf8)
+        window.orderOut(nil)
+        window.close()
     }
 
     // MARK: Lists that fold
@@ -147,7 +208,7 @@ enum InspectorSnapshots {
             Window {
                 InspectorFloatingLayout(
                     terminal: FakeClaudeTerminal(), floating: true, snapshot: stage.snapshot, work: stage.work,
-                    layout: .standard, actions: InspectorActions()
+                    usage: Sample(now: Date()).usage, layout: .standard, actions: InspectorActions()
                 )
             }
             .environment(\.inspectorDoneExpanded, stage.expanded)
@@ -297,7 +358,7 @@ enum InspectorSnapshots {
         }
         // Let go: the drag ends and the layout becomes what was shown.
         let area = inner(size)
-        let geometry = TileGeometry(layout.removing(card), in: area, gap: InspectorTiling.gap, header: InspectorMetrics.headerHeight)
+        let geometry = InspectorTiling.geometry(layout.removing(card), in: area)
         if let drop = geometry.drop(at: path.last!, area: area, outer: InspectorTiling.outerZone) {
             // As dropped() does it: no animation for the hand-over.
             stage.still = nil
@@ -321,7 +382,7 @@ enum InspectorSnapshots {
             }
         return Window {
             InspectorFloatingLayout(
-                terminal: terminal, floating: true, snapshot: data.snapshot, layout: .standard,
+                terminal: terminal, floating: true, snapshot: data.snapshot, usage: data.usage, layout: .standard,
                 actions: InspectorActions()
             )
         }
@@ -343,7 +404,7 @@ enum InspectorSnapshots {
         }
         return Window {
             InspectorFloatingLayout(
-                terminal: panes, floating: true, terminalCard: false, snapshot: data.snapshot, layout: .standard,
+                terminal: panes, floating: true, terminalCard: false, snapshot: data.snapshot, usage: data.usage, layout: .standard,
                 openAgentIDs: ["agent-tests"], actions: InspectorActions()
             )
         }
@@ -368,7 +429,7 @@ enum InspectorSnapshots {
     @MainActor
     private static func point(in layout: TileLayout, _ size: CGSize, card: TileCard, _ pick: (CGRect) -> CGPoint) -> CGPoint {
         let area = inner(size)
-        let frame = TileGeometry(layout, in: area, gap: InspectorTiling.gap, header: InspectorMetrics.headerHeight).frames[card] ?? area
+        let frame = InspectorTiling.geometry(layout, in: area).frames[card] ?? area
         return pick(frame)
     }
 
@@ -379,17 +440,17 @@ enum InspectorSnapshots {
     }
 
     @MainActor
-    private static func scene(_ data: Sample, layout: TileLayout, still: InspectorStill? = nil) -> some View {
-        scene(data.snapshot, layout: layout, still: still)
+    private static func scene(_ data: Sample, layout: TileLayout, still: InspectorStill? = nil, usage: ClaudeUsage? = nil) -> some View {
+        scene(data.snapshot, layout: layout, still: still, usage: usage ?? data.usage)
     }
 
     @MainActor
     private static func scene(_ snapshot: ClaudeSessionSnapshot, layout: TileLayout,
-                              still: InspectorStill? = nil) -> some View {
+                              still: InspectorStill? = nil, usage: ClaudeUsage? = Sample(now: Date()).usage) -> some View {
         Window {
             InspectorFloatingLayout(
                 terminal: FakeClaudeTerminal(),
-                floating: true, snapshot: snapshot, layout: layout,
+                floating: true, snapshot: snapshot, usage: usage, layout: layout,
                 actions: InspectorActions(), still: still
             )
         }
@@ -401,6 +462,7 @@ enum InspectorSnapshots {
         @Published var layout: TileLayout
         @Published var still: InspectorStill?
         @Published var request: InspectorLayoutRequest?
+        @Published var usage: ClaudeUsage?
         init(_ layout: TileLayout) { self.layout = layout }
     }
 
@@ -412,7 +474,7 @@ enum InspectorSnapshots {
             Window {
                 InspectorFloatingLayout(
                     terminal: FakeClaudeTerminal(),
-                    floating: true, snapshot: data.snapshot, layout: stage.layout, request: stage.request,
+                    floating: true, snapshot: data.snapshot, usage: stage.usage ?? data.usage, layout: stage.layout, request: stage.request,
                     actions: InspectorActions(setLayout: { stage.layout = $0 }), still: stage.still
                 )
             }
@@ -421,16 +483,26 @@ enum InspectorSnapshots {
 
     /// Changes the layout and captures what's on screen every 40 ms until it settles.
     @MainActor
-    private static func filmed(_ data: Sample, from: TileLayout, to: TileLayout, _ size: CGSize, folder: URL, name: String) {
+    private static func filmed(_ data: Sample, from: TileLayout, to: TileLayout, _ size: CGSize, folder: URL, name: String,
+                               usage: ClaudeUsage? = nil, column: Bool = false) {
         let stage = Stage(from)
+        stage.usage = usage
         let host = NSHostingView(rootView: StageView(stage: stage, data: data).frame(width: size.width, height: size.height))
         let window = offscreenWindow(host, size, dark: false)
         RunLoop.current.run(until: Date().addingTimeInterval(0.4))
         stage.request = InspectorLayoutRequest(layout: to)
         let start = Date()
-        for frame in 0..<14 {
+        // `column`: only the cards' column, so every 40 ms frame is caught (a whole window
+        // takes longer than a frame to capture), with each frame's time in `<name>.times`.
+        let rect = column ? CGRect(x: size.width - 430, y: 0, width: 430, height: size.height) : nil
+        var times: [String] = []
+        for frame in 0..<(column ? 16 : 14) {
             RunLoop.current.run(until: start.addingTimeInterval(Double(frame) * 0.04))
-            capture(host, folder.appendingPathComponent(String(format: "%@-%02d.png", name, frame)))
+            times.append(String(format: "%02d %4.0f", frame, Date().timeIntervalSince(start) * 1000))
+            capture(host, folder.appendingPathComponent(String(format: "%@-%02d.png", name, frame)), rect: rect)
+        }
+        if column {
+            try? (times.joined(separator: "\n") + "\n").write(to: folder.appendingPathComponent(name + ".times"), atomically: true, encoding: .utf8)
         }
         window.orderOut(nil)
         window.close()
@@ -477,8 +549,16 @@ enum InspectorSnapshots {
     /// A made-up session: a settings change with a plan and three helpers.
     private struct Sample {
         let snapshot: ClaudeSessionSnapshot
+        let now: Date
+        let usage: ClaudeUsage
 
         init(now: Date) {
+            self.now = now
+            usage = ClaudeUsage(
+                fiveHour: .init(percent: 36, resetsAt: now.addingTimeInterval(2 * 3_600 + 7 * 60 - 1)),
+                week: .init(percent: 72.5, resetsAt: now.addingTimeInterval(2 * 86_400 + 5 * 3_600)),
+                updatedAt: now.addingTimeInterval(-60)
+            )
             let tasks = ClaudeTaskList(tasks: [
                 ClaudeTask(id: "1", subject: "Read how Settings is built", status: .completed),
                 ClaudeTask(id: "2", subject: "Add an Appearance section", status: .completed, modified: now.addingTimeInterval(-90)),

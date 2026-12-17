@@ -17,6 +17,7 @@ import SwiftUI
 struct InspectorHost<Content: View>: View {
     @ObservedObject var model: AppModel
     @ObservedObject var inspector: InspectorModel
+    @ObservedObject private var usage = ClaudeUsageWatcher.shared
     var terminalCard = true
     @ViewBuilder let content: Content
     @AppStorage(InspectorDefaults.visibleKey) private var visible = true
@@ -32,6 +33,7 @@ struct InspectorHost<Content: View>: View {
             resetKey: inspector.sessionID,
             snapshot: inspector.snapshot,
             work: inspector.work,
+            usage: usage.usage,
             layout: inspector.layout,
             request: inspector.layoutRequest,
             openAgentIDs: session.map { session in
@@ -42,8 +44,7 @@ struct InspectorHost<Content: View>: View {
                 dismiss: { inspector.dismiss($0) },
                 toggleAgent: { id in
                     if let agent = inspector.agent(id) { model.toggleSubagentPane(agent) }
-                },
-                openMain: { model.focusInspectedMain() }
+                }
             )
         )
         .onChange(of: shown ? session : nil, initial: true) { _, session in inspector.follow(session) }
@@ -52,11 +53,10 @@ struct InspectorHost<Content: View>: View {
 
 struct InspectorActions {
     var setLayout: (TileLayout) -> Void = { _ in }
-    /// ✕ on Tasks or Agents: hidden in this session until something new turns up.
+    /// ✕ on a card: hidden in this session until something new turns up.
     var dismiss: (TileCard) -> Void = { _ in }
     /// A subagent opened in Claude Code beside main, or closed when it is open.
     var toggleAgent: (String) -> Void = { _ in }
-    var openMain: () -> Void = {}
 }
 
 /// A layout asked for from outside the cards (the titlebar's reopen buttons), to be
@@ -79,9 +79,16 @@ enum InspectorTiling {
         InspectorMetrics.headerHeight
     }
     static func minimum(_ card: TileCard) -> CGSize {
-        card == .terminal
-            ? CGSize(width: ui(260), height: ui(140))
-            : CGSize(width: ui(200), height: InspectorMetrics.headerHeight + ui(56))
+        switch card {
+        case .terminal: CGSize(width: ui(260), height: ui(140))
+        case .usage: CGSize(width: ui(200), height: UsageMetrics.cardHeight)
+        case .tasks, .agents: CGSize(width: ui(200), height: InspectorMetrics.headerHeight + ui(56))
+        }
+    }
+
+    /// Where every card goes: Usage, stacked with other cards, is as tall as its content.
+    static func geometry(_ layout: TileLayout, in area: CGRect) -> TileGeometry {
+        TileGeometry(layout, in: area, gap: gap, header: InspectorMetrics.headerHeight, compact: UsageMetrics.cardHeight)
     }
     /// Within this of the window's side, a dragged card docks along all of it.
     static var outerZone: CGFloat { ui(14) }
@@ -102,6 +109,8 @@ struct InspectorFloatingLayout<Terminal: View>: View {
     let snapshot: ClaudeSessionSnapshot
     /// What Tasks and Agents list now; nil works it out from `snapshot` alone (pictures).
     var work: RecentSessionWork? = nil
+    /// The subscription's use, for the Usage card.
+    var usage: ClaudeUsage? = nil
     let layout: TileLayout
     var request: InspectorLayoutRequest? = nil
     /// Subagents open in a pane of their own beside main (SubagentPanes.swift).
@@ -150,7 +159,7 @@ struct InspectorFloatingLayout<Terminal: View>: View {
     private var activeDrag: CardDrag? {
         if let drag { return drag }
         guard let still = still?.drag else { return nil }
-        let geometry = TileGeometry(layout.removing(still.card), in: area(size), gap: gap, header: InspectorMetrics.headerHeight)
+        let geometry = InspectorTiling.geometry(layout.removing(still.card), in: area(size))
         return CardDrag(card: still.card, pointer: still.pointer,
                         drop: geometry.drop(at: still.pointer, area: area(size), outer: InspectorTiling.outerZone), left: true)
     }
@@ -166,7 +175,7 @@ struct InspectorFloatingLayout<Terminal: View>: View {
         GeometryReader { proxy in
             let area = area(proxy.size)
             let geometry = floating
-                ? TileGeometry(shown, in: area, gap: gap, header: InspectorMetrics.headerHeight)
+                ? InspectorTiling.geometry(shown, in: area)
                 : nil
             let frames = geometry?.frames ?? [.terminal: CGRect(origin: .zero, size: proxy.size)]
             let drag = activeDrag
@@ -179,7 +188,9 @@ struct InspectorFloatingLayout<Terminal: View>: View {
                         .offset(x: frame.minX, y: frame.minY)
                         .transition(.opacity.combined(with: .scale(scale: 0.97)))
                         // A card leaving fades above the terminal growing into its place.
-                        .zIndex(card == .terminal ? 0 : 1)
+                        // Usage, under the others: coming in, it shows from under Agents as
+                        // Agents makes room, instead of fading in over Agents' rows.
+                        .zIndex(card == .terminal ? 0 : card == .usage ? 0.5 : 1)
                         // The terminal's top is the bar of tabs, which drag themselves (and the window):
                         // it moves when the others move around it, or swap into its place.
                         .simultaneousGesture(cardDrag(card), including: floating && card != .terminal ? .all : .subviews)
@@ -223,6 +234,7 @@ struct InspectorFloatingLayout<Terminal: View>: View {
             case .terminal: "0"
             case .tasks: "1"
             case .agents: "2"
+            case .usage: "3"
             }
         }
         return cards.sorted { rank($0) < rank($1) }
@@ -251,19 +263,26 @@ struct InspectorFloatingLayout<Terminal: View>: View {
                 .frame(width: frame.width, height: frame.height, alignment: .topLeading)
                 // Aster's one card system: the same card as Tasks and Agents.
                 .floatingCard(shown: terminalCard)
-        case .tasks, .agents:
-            let section: InspectorSection = card == .tasks ? .tasks : .agents
+        case .tasks, .agents, .usage:
+            let section = InspectorSection(card) ?? .tasks
             VStack(spacing: 0) {
                 header(section)
-                ScrollView {
-                    cardBody(section)
-                        // Another session starts with its done rows folded.
-                        .id(resetKey)
-                        .padding(.horizontal, ui(6))
-                        .padding(.bottom, ui(8))
+                if section == .usage {
+                    // Its own height, nothing to scroll.
+                    InspectorUsageBody(usage: usage)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    ScrollView {
+                        cardBody(section)
+                            // Another session starts with its done rows folded.
+                            .id(resetKey)
+                            .padding(.horizontal, InspectorMetrics.rowInset)
+                            .padding(.bottom, UsageMetrics.bottom)
+                    }
+                    .scrollIndicators(.automatic)
                 }
-                .scrollIndicators(.automatic)
             }
+            .clipped()
             .frame(width: frame.width, height: frame.height, alignment: .top)
             .floatingCard()
             .accessibilityElement(children: .contain)
@@ -273,16 +292,19 @@ struct InspectorFloatingLayout<Terminal: View>: View {
 
     private func header(_ section: InspectorSection) -> some View {
         let summary: String?
-        var color = Theme.textTertiary
+        let color = Theme.textTertiary
         switch section {
         case .tasks: summary = InspectorTasks.summary(snapshot.tasks)
         case .agents:
             summary = InspectorAgents.summary(snapshot.agents)
-            if InspectorAgents.working(snapshot.agents) > 0 { color = Theme.working }
+        case .usage:
+            // The figures beside the title, seen only while folded: open, the rows say it.
+            summary = InspectorUsage.summary(usage)
         }
         let card = section.card
         return InspectorCardHeader(
             section: section, summary: summary, summaryColor: color,
+            summaryVisible: section != .usage || shown.folded.contains(card),
             folded: shown.folded.contains(card),
             fold: shown.canFold(card) ? { change(to: layout.togglingFold(card)) } : nil,
             close: { actions.dismiss(card) }
@@ -302,11 +324,9 @@ struct InspectorFloatingLayout<Terminal: View>: View {
         case .tasks:
             InspectorTasksBody(list: snapshot.tasks, work: listed.tasks)
         case .agents:
-            InspectorAgentsBody(
-                main: snapshot.main, work: listed.agents, openAgentIDs: openAgentIDs,
-                openMain: actions.openMain,
-                toggle: actions.toggleAgent
-            )
+            InspectorAgentsBody(work: listed.agents, openAgentIDs: openAgentIDs, toggle: actions.toggleAgent)
+        case .usage:
+            InspectorUsageBody(usage: usage)
         }
     }
 
@@ -315,6 +335,7 @@ struct InspectorFloatingLayout<Terminal: View>: View {
         case .terminal: String(localized: "Terminal")
         case .tasks: String(localized: "Tasks")
         case .agents: String(localized: "Agents")
+        case .usage: String(localized: "Usage")
         }
     }
 
@@ -340,7 +361,7 @@ struct InspectorFloatingLayout<Terminal: View>: View {
     }
 
     private func terminalFrame(_ layout: TileLayout) -> CGSize {
-        TileGeometry(layout, in: area(size), gap: gap, header: InspectorMetrics.headerHeight).frames[.terminal]?.size ?? size
+        InspectorTiling.geometry(layout, in: area(size)).frames[.terminal]?.size ?? size
     }
 
     /// Holds the terminal at no more than it is now, nor than it will be.
@@ -396,7 +417,7 @@ struct InspectorFloatingLayout<Terminal: View>: View {
 
     private func moved(_ card: TileCard, _ value: DragGesture.Value) {
         guard floating, layout.cards.count > 1, resize == nil else { return }
-        let frames = TileGeometry(layout, in: area(size), gap: gap, header: InspectorMetrics.headerHeight).frames
+        let frames = InspectorTiling.geometry(layout, in: area(size)).frames
         guard let own = frames[card] else { return }
         if drag == nil {
             // Only by the title bar: inside, a drag selects text or scrolls.
@@ -412,7 +433,7 @@ struct InspectorFloatingLayout<Terminal: View>: View {
             current.left = true
             // Measured against the others without this card, which don't move while it's
             // carried, so the answer doesn't flicker as they make room.
-            let others = TileGeometry(layout.removing(card), in: area(size), gap: gap, header: InspectorMetrics.headerHeight)
+            let others = InspectorTiling.geometry(layout.removing(card), in: area(size))
             var drop = others.drop(at: value.location, area: area(size), outer: InspectorTiling.outerZone)
             if let landing = drop, layout.moving(card, to: landing).root == layout.root { drop = nil }
             if drop != current.drop {
@@ -478,7 +499,7 @@ struct InspectorFloatingLayout<Terminal: View>: View {
         if resize == nil {
             resize = HandleDrag(
                 handle: handle,
-                start: TileGeometry(layout, in: area(size), gap: gap, header: InspectorMetrics.headerHeight),
+                start: InspectorTiling.geometry(layout, in: area(size)),
                 layout: layout
             )
             heldTerminal = terminalFrame(layout)
@@ -488,7 +509,7 @@ struct InspectorFloatingLayout<Terminal: View>: View {
         let delta = resize.handle.axis == .row ? value.translation.width : value.translation.height
         guard let shares = TileResize.shares(
             for: resize.layout, path: resize.handle.path, index: resize.handle.index, delta: delta, start: resize.start,
-            gap: gap, header: InspectorMetrics.headerHeight, card: InspectorTiling.minimum
+            gap: gap, header: InspectorMetrics.headerHeight, compact: UsageMetrics.cardHeight, card: InspectorTiling.minimum
         ) else { return }
         let next = resize.layout.resizing(resize.handle.path, shares: shares)
         live = next
@@ -547,6 +568,7 @@ private struct InspectorDragLabel: View {
         case .terminal: "terminal"
         case .tasks: InspectorSection.tasks.symbol
         case .agents: InspectorSection.agents.symbol
+        case .usage: InspectorSection.usage.symbol
         }
     }
 

@@ -58,6 +58,7 @@ final class ContrastTests: XCTestCase {
             Case(name: "needsInputText", color: Theme.needsInputText, backgrounds: surfaces),
             Case(name: "workingText", color: Theme.workingText, backgrounds: surfaces),
             Case(name: "doneText", color: Theme.doneText, backgrounds: surfaces),
+            Case(name: "dangerText", color: Theme.dangerText, backgrounds: surfaces),
         ]
         for item in cases {
             for (where_, background) in item.backgrounds {

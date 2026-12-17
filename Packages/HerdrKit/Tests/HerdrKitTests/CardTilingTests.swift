@@ -8,8 +8,16 @@ final class CardTilingTests: XCTestCase {
     private let header: CGFloat = 38
     private func minSize(_ card: TileCard) -> CGSize { card == .terminal ? CGSize(width: 300, height: 160) : CGSize(width: 200, height: 100) }
 
+    private let compact: CGFloat = 120
+
+    /// Tasks over Agents beside the terminal, without Usage: the rules every card follows.
+    private let pair = TileLayout(root: .split(.row, [
+        .card(.terminal),
+        .split(.column, [.card(.tasks), .card(.agents)], [0.5, 0.5]),
+    ], [0.72, 0.28]))
+
     private func geometry(_ layout: TileLayout) -> TileGeometry {
-        TileGeometry(layout, in: area, gap: gap, header: header)
+        TileGeometry(layout, in: area, gap: gap, header: header, compact: compact)
     }
 
     /// Every card's frame inside the area, none overlapping, and together with the gaps
@@ -36,7 +44,7 @@ final class CardTilingTests: XCTestCase {
     }
 
     func testStandardFillsTheAreaAndStacksTheCardsFullHeight() {
-        let layout = TileLayout.standard
+        let layout = pair
         assertTiles(layout)
         let frames = geometry(layout).frames
         XCTAssertEqual(frames[.terminal]?.height, 600)
@@ -46,7 +54,7 @@ final class CardTilingTests: XCTestCase {
     }
 
     func testDraggingTasksBesideAgentsAndBackUnderIt() {
-        let side = TileLayout.standard.moving(.tasks, to: .edge(.agents, .left))
+        let side = pair.moving(.tasks, to: .edge(.agents, .left))
         assertTiles(side)
         let frames = geometry(side).frames
         XCTAssertEqual(frames[.tasks]?.height, 600, "alone in its column it takes all the height")
@@ -62,7 +70,12 @@ final class CardTilingTests: XCTestCase {
     }
 
     func testEveryCardMovesAnywhereWithoutHoles() {
-        var layout = TileLayout.standard
+        moveEverywhere(pair)
+        moveEverywhere(.standard)
+    }
+
+    private func moveEverywhere(_ start: TileLayout) {
+        var layout = start
         let cards = layout.cards
         for card in cards {
             for target in cards where target != card {
@@ -82,14 +95,14 @@ final class CardTilingTests: XCTestCase {
     }
 
     func testSwapTradesPlaces() {
-        let swapped = TileLayout.standard.swapping(.terminal, .agents)
+        let swapped = pair.swapping(.terminal, .agents)
         XCTAssertEqual(swapped.cards, [.agents, .tasks, .terminal])
-        XCTAssertEqual(geometry(swapped).frames[.agents], geometry(.standard).frames[.terminal])
-        XCTAssertEqual(geometry(swapped).frames[.terminal]?.height, geometry(.standard).frames[.agents]?.height)
+        XCTAssertEqual(geometry(swapped).frames[.agents], geometry(pair).frames[.terminal])
+        XCTAssertEqual(geometry(swapped).frames[.terminal]?.height, geometry(pair).frames[.agents]?.height)
     }
 
     func testClosingGivesTheRoomBackAndReopeningPutsItWhereItWas() {
-        let standard = TileLayout.standard
+        let standard = pair
         let closed = standard.removing(.tasks)
         assertTiles(closed)
         XCTAssertFalse(closed.contains(.tasks))
@@ -109,7 +122,7 @@ final class CardTilingTests: XCTestCase {
     }
 
     func testFoldingKeepsOneCardOpenPerColumn() {
-        let folded = TileLayout.standard.togglingFold(.tasks)
+        let folded = pair.togglingFold(.tasks)
         XCTAssertTrue(folded.folded.contains(.tasks))
         XCTAssertFalse(folded.canFold(.agents), "the last open card of a column stays open")
         let frames = geometry(folded).frames
@@ -121,11 +134,11 @@ final class CardTilingTests: XCTestCase {
         let side = folded.moving(.tasks, to: .edge(.agents, .right))
         XCTAssertFalse(side.folded.contains(.tasks))
         XCTAssertFalse(side.canFold(.tasks))
-        XCTAssertFalse(TileLayout.standard.canFold(.terminal))
+        XCTAssertFalse(pair.canFold(.terminal))
     }
 
     func testHandleDragKeepsMinimumsAndShares() throws {
-        let layout = TileLayout.standard
+        let layout = pair
         let start = geometry(layout)
         let handle = try XCTUnwrap(start.handles.first { $0.path == [] })
         let shares = try XCTUnwrap(TileResize.shares(for: layout, path: handle.path, index: handle.index, delta: -100,
@@ -142,7 +155,7 @@ final class CardTilingTests: XCTestCase {
     }
 
     func testDropZones() {
-        let g = geometry(.standard)
+        let g = geometry(pair)
         let terminal = g.frames[.terminal]!
         XCTAssertEqual(g.drop(at: CGPoint(x: terminal.midX, y: terminal.midY), area: area, outer: 16), .swap(.terminal))
         XCTAssertEqual(g.drop(at: CGPoint(x: terminal.midX, y: terminal.minY + 40), area: area, outer: 16), .edge(.terminal, .top))
@@ -154,13 +167,13 @@ final class CardTilingTests: XCTestCase {
     }
 
     func testLayoutRoundTripsThroughJSON() throws {
-        let layout = TileLayout.standard.togglingFold(.agents).removing(.tasks)
+        let layout = pair.togglingFold(.agents).removing(.tasks)
         let data = try JSONEncoder().encode(layout)
         XCTAssertEqual(try JSONDecoder().decode(TileLayout.self, from: data), layout)
     }
 
     func testCardsWithNothingToShowLeaveAndComeBackToTheirPlace() {
-        var layout = TileLayout.standard.moving(.tasks, to: .edge(.agents, .left))
+        var layout = pair.moving(.tasks, to: .edge(.agents, .left))
         let both: Set<TileCard> = [.tasks, .agents]
         let alone = layout.hiding(both)
         XCTAssertEqual(alone.cards, [.terminal], "nothing to show: the terminal takes it all")
@@ -168,11 +181,84 @@ final class CardTilingTests: XCTestCase {
         XCTAssertEqual(layout.hiding([.agents]).restoring([.agents]).root, layout.root)
         XCTAssertEqual(layout.hiding([.tasks]).restoring([.tasks]).root, layout.root)
         // Rearranged while one was out: it comes back beside its neighbour.
-        layout = TileLayout.standard
+        layout = pair
         let shown = layout.hiding([.tasks]).moving(.agents, to: .outer(.left))
         let back = shown.restoring([.tasks])
         XCTAssertEqual(back.cards.count, 3)
         XCTAssertEqual(back.root.path(to: .tasks)?.dropLast(), back.root.path(to: .agents)?.dropLast(), "in the same column as Agents")
+    }
+
+    // MARK: Usage, a compact card
+
+    func testUsageSitsUnderAgentsAtItsOwnHeight() {
+        let layout = TileLayout.standard
+        assertTiles(layout)
+        let frames = geometry(layout).frames
+        XCTAssertEqual(frames[.usage]?.height, compact)
+        XCTAssertEqual(frames[.usage]?.maxY, 600)
+        XCTAssertEqual(frames[.tasks]!.height, frames[.agents]!.height, accuracy: 1, "Tasks and Agents still share evenly")
+        XCTAssertEqual(frames[.tasks]!.height + gap + frames[.agents]!.height + gap + compact, 600)
+        XCTAssertEqual(geometry(layout).handles.count, 2, "no handle beside Usage")
+        XCTAssertEqual(layout.removing(.usage).root, pair.root, "without Usage the column is as before")
+    }
+
+    func testUsageAloneFillsItsColumn() {
+        let alone = TileLayout.standard.hiding([.tasks, .agents])
+        XCTAssertEqual(alone.cards, [.terminal, .usage])
+        assertTiles(alone)
+        XCTAssertEqual(geometry(alone).frames[.usage]?.height, 600)
+        XCTAssertEqual(alone.restoring([.tasks, .agents]).root, TileLayout.standard.root)
+        let nothing = TileLayout.standard.hiding(Set(TileLayout.automatic))
+        XCTAssertEqual(nothing.cards, [.terminal])
+        XCTAssertEqual(nothing.restoring(Set(TileLayout.automatic)).root, TileLayout.standard.root)
+        // Every subset of the cards that come and go leaves and comes back to its place.
+        let cards = TileLayout.automatic
+        for mask in 0..<(1 << cards.count) {
+            let hidden = Set(cards.indices.filter { mask & (1 << $0) != 0 }.map { cards[$0] })
+            let shown = TileLayout.standard.hiding(hidden)
+            assertTiles(shown)
+            XCTAssertEqual(shown.restoring(hidden).root, TileLayout.standard.root, "\(hidden)")
+        }
+    }
+
+    func testUsageFoldsButNeverHoldsAColumnOpen() {
+        let layout = TileLayout.standard
+        XCTAssertTrue(layout.canFold(.usage))
+        let folded = layout.togglingFold(.usage)
+        XCTAssertEqual(geometry(folded).frames[.usage]?.height, header)
+        assertTiles(folded)
+        // Tasks folds while Agents is open; then Agents is the column's last real card.
+        let tasksFolded = layout.togglingFold(.tasks)
+        XCTAssertFalse(tasksFolded.canFold(.agents), "Usage alone can't hold the column")
+        assertTiles(tasksFolded)
+        // With Agents gone, Tasks can't fold beside Usage alone.
+        let withoutAgents = layout.removing(.agents)
+        XCTAssertFalse(withoutAgents.canFold(.tasks))
+        XCTAssertEqual(geometry(withoutAgents).frames[.usage]?.height, compact)
+        assertTiles(withoutAgents)
+    }
+
+    func testUsageMovesAnywhereAndKeepsItsHeightOnlyWhenStacked() {
+        let side = TileLayout.standard.moving(.usage, to: .edge(.terminal, .right))
+        assertTiles(side)
+        XCTAssertEqual(geometry(side).frames[.usage]?.height, 600, "beside cards it fills its region")
+        let bottom = TileLayout.standard.moving(.usage, to: .outer(.bottom))
+        assertTiles(bottom)
+        XCTAssertEqual(geometry(bottom).frames[.usage]?.height, compact, "along the bottom: a strip")
+        XCTAssertEqual(geometry(bottom).frames[.usage]?.width, 1000)
+        // Something stacked against Usage takes an even part, never nothing.
+        let over = TileLayout.standard.removing(.tasks).moving(.agents, to: .outer(.left)).inserting(.tasks, .top, of: .usage)
+        assertTiles(over)
+        XCTAssertGreaterThan(geometry(over).frames[.tasks]!.height, 300)
+    }
+
+    func testLayoutsSavedBeforeUsageGetItUnderAgents() throws {
+        let old = pair.moving(.tasks, to: .edge(.agents, .left))
+        let data = try JSONEncoder().encode(old)
+        let restored = try JSONDecoder().decode(TileLayout.self, from: data).restoring(Set(TileLayout.automatic))
+        XCTAssertTrue(restored.contains(.usage))
+        XCTAssertEqual(restored.root.path(to: .usage)?.dropLast(), restored.root.path(to: .agents)?.dropLast())
+        assertTiles(restored)
     }
 
     func testCardPresenceWaitsAShortWhileAndDismissLastsUntilSomethingNew() {
