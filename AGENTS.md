@@ -190,6 +190,11 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     `codex-color.svg` and `Resources/OSIcons` only `apple.svg` and `linux.svg`. Claude is
     the creature (drawn in code), any other agent kind gets the `terminal` symbol, every
     Linux distribution gets Tux, and anything else the generic machine symbol.
+  - `Tests/TerminalColorFilterTests.swift`, upstream's tests for the light-mode adapter, which
+    no target built. The adapter itself (`LightTerminalANSIAdapter`) stays: the default
+    theme's light palette is derived through it, and it rewrites dark-designed RGB output
+    (Codex's `48;2;30;30;30` box, dark diff backgrounds) so it stays readable on white.
+    Ghostty's catalog themes don't cover that: they fix the palette, not 24-bit colours.
 - No New Agent (user's decision, 17/12/2026: "todo esto lo veo super innecesario"), as in
   Herdr: agents are born in a terminal. ⌘T or the tabs' + opens one, the user types
   `claude` (or any kind), and herdr's detection turns the pane into an agent. Gone with it:
