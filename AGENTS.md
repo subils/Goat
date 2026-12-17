@@ -66,6 +66,22 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   headers and ⌘K search. It is Anthropic's character: the owner of this repository knows
   it and chose to keep it, in the public version too (17/12/2026). Don't swap it for the
   Claude logo, and keep its credit in the README and `THIRD-PARTY-NOTICES.md`.
+- Claude Code mods (midudev's better-claude: Image Preview, Sub Meter, Commit) work in Goat
+  as in Herdr; checked 17/12/2026 with herdr 0.9.5 and Claude Code 2.1.351 against a
+  throwaway server and an invisible copy of Goat. What they rely on:
+  - Mouse motion: Ghostty reports it (any-event mode, set by `herdr … attach`), herdr passes
+    it on, including the pixel reports (mode 1016) Claude asks for. Hover regions and clicks
+    reach the mods.
+  - Pictures: Image Preview opens its picture in a window by the pointer, because panes get
+    `TERM_PROGRAM=herdr` from herdr and Claude finds herdr's terminal (`libghostty`) does not
+    draw images (`kittyGraphics=no` in `claude --debug`). Herdr's own client is the same.
+    Don't set `TERM_PROGRAM=ghostty` or `CLAUDE_CODE_FORCE_TERMINAL_IMAGES` for panes:
+    `herdr agent attach` and `terminal attach` never send pane images to Goat (only herdr's
+    full client does; 0.9.5 ignores `HERDR_ATTACH_GRAPHICS`), so the mod would think it drew
+    a picture that never shows.
+  - With the mod's "Preview in a window" off, its card is drawn in coloured cells, and in
+    Goat's light appearance the light adapter (`TerminalColorFilter`) recolours them like any
+    dark-theme output. Not fixed: the cells can't be told from Claude's own dark-theme art.
 - No macOS notifications (user's decision, 17/12/2026): they are off on the user's Mac and
   the alerts reach the notch through Droppy, from a Claude Code hook outside this repo.
   Goat only plays Glass (finished) or Funk (needs you), `AgentSound`, with its switch in
