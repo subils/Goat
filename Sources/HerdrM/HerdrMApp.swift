@@ -261,8 +261,8 @@ struct HerdrMApp: App {
                 Button("Previous Pane") { focusedModel?.focusPane(offset: -1) }
                     .keyboardShortcut(.leftArrow, modifiers: [.control, .shift])
                     .disabled(!tabLayoutActive)
-                // The sidebar's confirmed close, for the pane that has the keyboard.
-                Button("Close Pane…") { focusedModel?.closeSelectedPane() }
+                // Closes the pane that has the keyboard, without asking.
+                Button("Close Pane") { focusedModel?.closeSelectedPane() }
                     .keyboardShortcut("w", modifiers: [.command, .shift])
                     .disabled(focusedModel?.selectedAttachedEntry == nil)
 
@@ -325,8 +325,7 @@ struct HerdrMApp: App {
             }
             CommandGroup(replacing: .saveItem) {
                 // ⌘W closes the most local thing first: the split, then the
-                // selected standalone terminal, then the window. Server-owned
-                // panes close from their confirmed sidebar action instead.
+                // selected standalone terminal, then the selected tab, then the window.
                 Button(closeButtonTitle) {
                     if let model = focusedModel, model.shellSplitAxis != nil {
                         model.shellSplitAxis = nil
