@@ -142,12 +142,14 @@ final class InspectorModel: ObservableObject {
     /// session with cards to another with cards never folds them away and back.
     func follow(_ sessionID: String?) {
         guard sessionID != self.sessionID else { return }
+        // It runs inside a SwiftUI update (the host's onChange), where every published
+        // write re-runs the view graph at once: write only what changes.
         self.sessionID = sessionID
-        chats = [:]
-        layoutRequest = nil
+        if !chats.isEmpty { chats = [:] }
+        if layoutRequest != nil { layoutRequest = nil }
         presenceWake?.cancel()
         guard let sessionID else {
-            snapshot = ClaudeSessionSnapshot()
+            if snapshot != ClaudeSessionSnapshot() { snapshot = ClaudeSessionSnapshot() }
             worker.follow(nil, chats: [])
             return
         }
@@ -155,15 +157,17 @@ final class InspectorModel: ObservableObject {
         // have had one closed for good.
         arranged = (sessionLayouts[sessionID] ?? preferences.layout(sessionID)).restoring(Set(TileLayout.automatic))
         if let known = snapshots[sessionID] {
-            snapshot = known
+            if snapshot != known { snapshot = known }
             awaitingFirstRead = false
-            hidden = visibleNow(sessionID, now: Date()).hidden
-            dismissed = visibleNow(sessionID, now: Date()).dismissed
+            let state = visibleNow(sessionID, now: Date())
+            hidden = state.hidden
+            if dismissed != state.dismissed { dismissed = state.dismissed }
         } else {
             awaitingFirstRead = true
-            if hidden.count == TileLayout.automatic.count { snapshot = ClaudeSessionSnapshot() }
+            if hidden.count == TileLayout.automatic.count, snapshot != ClaudeSessionSnapshot() { snapshot = ClaudeSessionSnapshot() }
         }
-        layout = arranged.hiding(hidden)
+        let next = arranged.hiding(hidden)
+        if layout != next { layout = next }
         worker.follow(sessionID, chats: layout.chats)
     }
 

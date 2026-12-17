@@ -158,15 +158,25 @@ enum GhosttyRuntime {
 
     private static let defaultTheme = makeTheme()
 
+    /// What was last handed to the controller. Both run from every terminal view's
+    /// update, for each kept-alive terminal on each model change: building the config
+    /// asks the font manager about the family twice, so an unchanged call stops here.
+    private static var appliedTheme: GhosttyThemeDefinition??
+    private static var appliedFont: (size: Double, optionAsAlt: TerminalOptionAsAlt)?
+
     /// Installs the selected theme (issue #77), or HerdrM's light/dark palette
-    /// for nil. Runs from every view update; the controller dedupes.
+    /// for nil. Runs from every view update; only a change reaches the controller.
     static func applyTheme(_ theme: GhosttyThemeDefinition?) {
+        guard appliedTheme != .some(theme) else { return }
+        appliedTheme = .some(theme)
         controller.setTheme(theme?.toTerminalTheme() ?? defaultTheme)
     }
 
     /// Font settings are hot-applied; surfaces pick the change up without a
-    /// rebuild, so this runs from every view update — the controller dedupes.
+    /// rebuild, so this runs from every view update; only a change is built.
     static func applyFontSettings(fontSize: Double, optionAsAlt: TerminalOptionAsAlt) {
+        guard appliedFont?.size != fontSize || appliedFont?.optionAsAlt != optionAsAlt else { return }
+        appliedFont = (fontSize, optionAsAlt)
         controller.setTerminalConfiguration(fontConfiguration(fontSize: fontSize, optionAsAlt: optionAsAlt))
     }
 

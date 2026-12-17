@@ -557,6 +557,12 @@ of switching panes and spaces. Never point it at the user's server or Goat.
   Animation on a layer (`WorkingSpinner`), which costs the app nothing per frame.
   `TimelineView(.periodic)` with a long period (the sidebar's 20 s, the usage meter's 60 s)
   is fine.
+- Every view observes the whole `AppModel`, so any published write re-runs every body,
+  and every kept-alive terminal's `updateNSView`. Keep those cheap: `GhosttyRuntime`'s
+  `applyTheme` / `applyFontSettings` stop at an unchanged call (building the font config
+  asks the font manager twice). Write a `@Published` value only when it changes, above
+  all inside `onChange` (`InspectorModel.follow`): there each write re-runs the view
+  graph at once.
 
 ## Layout
 
