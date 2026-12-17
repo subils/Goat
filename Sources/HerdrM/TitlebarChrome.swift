@@ -10,17 +10,27 @@ enum TitlebarMetrics {
     static var line: CGFloat { Aster.lightsCentre }
     /// The first light's leading edge (the buttons are 14 pt, whatever the scale).
     static var lightsLeading: CGFloat { Aster.lightsCentre - 7 }
-    /// Where content may start in the card with the sidebar hidden: past the traffic
-    /// lights and the sidebar button, or at the edge in full screen.
-    static var leading: CGFloat {
-        WindowChrome.shared.isFullScreen ? ui(8) : Aster.sidebarButtonCentre + ui(13) + ui(8) - Aster.cardInset
+    /// The sidebar button's centre from the leading edge: Aster's, or past the lights with
+    /// a gap at small interface sizes, where the lights (which don't scale) come close.
+    static var buttonX: CGFloat { max(Aster.sidebarButtonCentre, WindowChrome.shared.lightsTrailing + ui(8) + ui(13)) }
+    /// The sidebar button's centre with the sidebar shown: beside the lights, on their line.
+    static var buttonShown: CGPoint { CGPoint(x: buttonX, y: Aster.lightsCentre) }
+    /// With the sidebar hidden it leads the tab bar: on the tabs' line, past the lights (or at
+    /// the card's edge in full screen, where they are gone).
+    static var buttonHidden: CGPoint {
+        CGPoint(x: WindowChrome.shared.isFullScreen ? Aster.cardInset + ui(10) + ui(13) : buttonX,
+                y: Aster.cardInset + Aster.barTop + Aster.barHeight / 2)
     }
+    /// Where the tabs start in the card with the sidebar hidden: past the sidebar button.
+    static var leading: CGFloat { buttonHidden.x + ui(13) + ui(8) - Aster.cardInset }
 }
 
 @Observable
 final class WindowChrome {
     static let shared = WindowChrome()
     var isFullScreen = false
+    /// The zoom button's trailing edge, as AppKit spaces the lights (`TrafficLightAligner`).
+    var lightsTrailing: CGFloat = 68
 }
 
 extension View {
@@ -100,6 +110,10 @@ struct TrafficLightAligner: NSViewRepresentable {
                     x: TitlebarMetrics.lightsLeading + CGFloat(index) * pitch,
                     y: (height - line - button.frame.height / 2).rounded()
                 ))
+            }
+            if let trailing = buttons.last?.frame.maxX, trailing != WindowChrome.shared.lightsTrailing {
+                // Out of the layout pass that called this.
+                DispatchQueue.main.async { WindowChrome.shared.lightsTrailing = trailing }
             }
         }
     }

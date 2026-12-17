@@ -76,7 +76,15 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     its state's colour when a server isn't connected; a click opens a small card with its
     name, address and state, and for a server Reconnect, Edit… and Remove: no context
     menu) and + to add a machine. Every machine's spaces and agents are always listed.
-  - One sidebar button, beside the traffic lights, whether the sidebar shows or not.
+  - One sidebar button (RootView's overlay), beside the traffic lights on their line while
+    the sidebar shows. Hidden with ⌘B, the button drops onto the tabs' line and leads the tab
+    bar (`TitlebarMetrics.buttonShown` / `buttonHidden`), and the bar's leading inset
+    (`TitlebarMetrics.leading`) keeps the tabs clear of it; it moves on `move`, started
+    with the sidebar's slide, so both land together (checked frame by frame, interrupted
+    too, light and dark, narrow, 80 / 130 / 180 %). Before 17/12/2026 it stayed on the
+    lights' line over the corner of the first tab. Its x is Aster's 98.6 pt, or past the
+    zoom button (`WindowChrome.lightsTrailing`, measured by `TrafficLightAligner`) at small
+    sizes, where the lights don't scale; in full screen it sits at the card's edge.
   - Floating cards (`floatingCard()`, tokens `Theme.floatingCard`, `cardEdge`,
     `cardShadow`, `cardRadius`, `cardShadowRadius/Y`, `cardGap`): the terminal's card, each
     pane of a split and any panel over the material (the inspector too) use them, so they
@@ -100,8 +108,8 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   ⌘+ / ⌘− / ⌘0 and Settings → General → *Interface size* change it, 80–180 %. New views
   must use `ui(_:)` too, or they stay small. The terminal's font size is multiplied by it.
 - `TitlebarChrome.swift`: the traffic lights sit where Aster has them, centred 21.6 pt from
-  the top and leading edges, and `TitlebarMetrics.leading` is where content may start
-  beside them when the sidebar is hidden.
+  the top and leading edges, and `TitlebarMetrics.leading` is where the tabs start in the
+  card when the sidebar is hidden, past the sidebar button.
 
 - `Sources/HerdrM/TabStrip.swift`: the tabs of the current space at the top of the card,
   as Aster's address bar, plus the standalone shells. One tab alone is a centred 481 pt

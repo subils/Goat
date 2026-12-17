@@ -18,13 +18,17 @@ struct RootView: View {
             }
             .background(WindowMaterial().ignoresSafeArea())
             .unpinsDroppedTiles()
-            // One sidebar button, beside the traffic lights whether the sidebar shows or not.
+            // One sidebar button, beside the traffic lights. With the sidebar hidden it drops
+            // onto the tabs' line and leads the bar (which makes room for it), on the
+            // sidebar's own spring, so the two move as one.
             .overlay(alignment: .topLeading) {
+                let spot = sidebarCollapsed ? TitlebarMetrics.buttonHidden : TitlebarMetrics.buttonShown
                 TitlebarIconButton(systemName: "sidebar.left",
                                    help: sidebarCollapsed ? "Show Sidebar (⌘B)" : "Hide Sidebar (⌘B)") {
                     sidebarCollapsed.toggle()
                 }
-                .offset(x: Aster.sidebarButtonCentre - ui(13), y: Aster.lightsCentre - ui(13))
+                .offset(x: spot.x - ui(13), y: spot.y - ui(13))
+                .animation(Motion.move, value: sidebarCollapsed)
                 .accessibilityIdentifier("titlebar.sidebar")
             }
             // ⌘K floats over the window as Aster's palette: no sheet, nothing dimmed. A click

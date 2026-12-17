@@ -10,7 +10,7 @@ struct SidebarView: View {
     var body: some View {
         VStack(spacing: 0) {
             // The traffic lights' row; the sidebar button lies over it (RootView), so it
-            // stays put when the sidebar hides.
+            // doesn't slide away with the sidebar: it drops onto the tabs' line instead.
             Color.clear
                 .frame(height: Aster.tilesTop)
                 .windowTitlebarInteraction()
