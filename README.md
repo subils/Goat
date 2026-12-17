@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/icon.png" width="128" alt="Goat icon: a white goat on blue">
+  <img src="docs/icon.png" width="128" alt="Goat icon: an ibex's horns seen head-on, in chrome on obsidian">
 </p>
 
 <h1 align="center">Goat</h1>

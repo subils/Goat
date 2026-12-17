@@ -34,9 +34,16 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   already run on the user's Mac. Goat reads only its own domain, `com.gsubils.goat`.
 - There is no updater: Sparkle, its feed and menu item are out, since upstream's update
   would install HerdrM over this app. Keep them out when merging.
-- The icon is `Sources/HerdrM/AppIcon.icon`: a solid #007AFF and one white layer,
-  `goat.svg`, made from the drawing the user chose (`Resources/AppIcon/Goat.svg`). Don't
-  redesign it.
+- The icon is **Lyre** (user's choice, 17/12/2026, after two rounds of proposals): an Alpine
+  ibex's horns seen head-on, one polished chrome object on obsidian, light from above and a soft
+  reflection on the floor. Brand colours: obsidian (#2A2B31 to #060607) and chrome.
+  `Sources/HerdrM/AppIcon.icon` is layered: the obsidian gradient as its fill, the horns as one
+  glass layer with specular light (`horns.svg`, a chrome gradient) and the floor glow under them
+  (`floor.svg`, no glass). The flat master is `Resources/AppIcon/Lyre.svg` and `docs/icon.png` its
+  512 px render; flat PNGs at 16, 32 and 64 px use their own drawing (thicker horns, wider gap, no
+  reflection). Don't redesign it. Turned down, don't bring back: the white goat in profile on blue
+  (too close to Herdr's ram), goat faces or eyes, horns cut into segments, a ram's spiral, cream
+  and black, a prompt as an eye.
 - **The look is Aster's** (user's decision, 17/12/2026; it replaces Herdr's measures): the
   Aster browser, measured on a screenshot at 0.74 px a point. Every size is in `enum Aster`
   (`AsterChrome.swift`) at 100 %, so the default 130 % is Aster scaled up (a 338 pt sidebar,

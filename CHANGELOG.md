@@ -7,6 +7,8 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ### Changed
 
+- **A new icon, Lyre**: an ibex's horns seen head-on, in polished chrome on obsidian. It is a layered Icon Composer icon, so macOS lights the chrome as glass, with a soft reflection under the horns.
+
 - **Grey text is easier to read**: secondary text and the states written in colour keep 4.5:1 contrast on the sidebar, the cards and the bar, in light and dark.
 
 - **The look of the Aster browser**, in light and dark. The terminal sits in a rounded card; the sidebar shows the desktop through the system's material under an even veil; spaces and agents are Aster's rows, with a light pill for the selected one; the tabs are an address bar (one tab is a centred pill with its folder and state, several share the bar as Safari's, and + at the end); ⌘K floats over the window as Aster's palette. At 100 % Goat has Aster's exact proportions; the default 130 % scales them up.
