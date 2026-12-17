@@ -71,7 +71,6 @@ struct SidebarView: View {
 enum SidebarDefaults {
     /// Status marks as herdr's own symbols (× ◐ ✓ ○ ·) instead of the
     /// spinner and unread dot.
-    static let statusSymbolsKey = "sidebar.statusSymbols"
 }
 
 /// The small "new" button at the right end of a section header. `title` is the tooltip

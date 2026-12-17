@@ -96,7 +96,7 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     `doneText`. `Theme.sidebarFaint` is for decoration only.
 - **Interface scale** (`InterfaceScale.swift`): every size in a view goes through `ui(_:)`,
   with Aster's measures at 100 % (above). The default is 130 %.
-  ⌘+ / ⌘− / ⌘0 and Settings → Appearance → *Interface size* change it, 80–180 %. New views
+  ⌘+ / ⌘− / ⌘0 and Settings → General → *Interface size* change it, 80–180 %. New views
   must use `ui(_:)` too, or they stay small. The terminal's font size is multiplied by it.
 - `TitlebarChrome.swift`: the traffic lights sit where Aster has them, centred 21.6 pt from
   the top and leading edges, and `TitlebarMetrics.leading` is where content may start
@@ -171,7 +171,7 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   the alerts reach the notch through Droppy, from a Claude Code hook outside this repo.
   Goat only plays Glass (finished) or Funk (needs you), `AgentSound`, at 40 % of the system
   level (`AgentSound.volume`; user: "baja un pelín los sonidos"), with its switch in
-  Settings → Sound. It never asks for notification permission; `notifications.enabled` is
+  Settings → General. It never asks for notification permission; `notifications.enabled` is
   no longer read. Don't bring UserNotifications back.
 - New spaces as in Herdr (`newSpaceNow`): nothing asked; the open space's folder (herdr's
   `new_cwd = "follow"`) or `~`, on that space's device, "Space N", then the name in edit.
@@ -466,7 +466,8 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     `GhosttyConfig` and its importer; theme files are still read). Fixed, as they were by
     default: JetBrains Mono Medium, line height 1.0, no font thickening, copy on select to
     the clipboard, and mouse reporting on (Claude Code's hover needs it; Shift still
-    selects locally). Settings → Terminal keeps theme, size, Option as Meta and tab panes.
+    selects locally). Settings → Terminal keeps theme, size and Option as Meta; tab panes are
+    Terminal › Show Tab Panes (⇧⌘L) only.
     `terminal.fontName`, `.fontWeight`, `.lineSpacing`, `.thinStrokes`, `.mouseReporting`
     and `.copyOnSelect` are no longer read.
   - Named herdr sessions on SSH devices: `Device.sessionName`, the session field and
@@ -490,6 +491,14 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     theme's light palette is derived through it, and it rewrites dark-designed RGB output
     (Codex's `48;2;30;30;30` box, dark diff backgrounds) so it stays readable on white.
     Ghostty's catalog themes don't cover that: they fix the palette, not 24-bit colours.
+- The polish of 17/12/2026 ("acaba de perfilar toda la app… cosas que no son
+  necesarias"): Settings is two panes, General (theme, interface size, sound) and
+  Terminal (theme, size, Option as Meta). Gone: the About pane (the app menu's About Goat
+  is the same panel), the tab-panes switch (it was the View menu's Terminal › Show Tab
+  Panes, ⇧⌘L, twice), *Use herdr status symbols* (with the calmer agent list only ⌘K
+  still drew them; `sidebar.statusSymbols` is no longer read), and the helper lines that
+  explained what the controls already said (Droppy, the terminal theme following the
+  app's, ⌘+ / ⌘− / ⌘0, Option-as-Meta's escape sequences). Menu items are title case.
 - No New Agent (user's decision, 17/12/2026: "todo esto lo veo super innecesario"), as in
   Herdr: agents are born in a terminal. ⌘T or the tabs' + opens one, the user types
   `claude` (or any kind), and herdr's detection turns the pane into an agent. Gone with it:

@@ -157,7 +157,7 @@ struct HerdrMApp: App {
             }
 
             CommandGroup(after: .sidebar) {
-                Button("Read full conversation") {
+                Button("Read Full Conversation") {
                     if let model = focusedModel, let entry = model.selectedEntry {
                         model.toggleConversationHistory(for: entry.ref)
                     }
@@ -328,15 +328,13 @@ struct SettingsView: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
+        // Two panes: what the app looks and sounds like, and the terminal. About is the
+        // app menu's; split panes are Terminal › Show Tab Panes.
         TabView {
-            AppearanceSettingsView()
-                .tabItem { Label("Appearance", systemImage: "paintbrush") }
+            GeneralSettingsView()
+                .tabItem { Label("General", systemImage: "gearshape") }
             TerminalSettingsView()
                 .tabItem { Label("Terminal", systemImage: "terminal") }
-            SoundSettingsView()
-                .tabItem { Label("Sound", systemImage: "speaker.wave.2") }
-            AboutSettingsView()
-                .tabItem { Label("About", systemImage: "info.circle") }
         }
         .frame(width: ui(460))
         .scaledControls()
@@ -346,7 +344,6 @@ struct SettingsView: View {
 struct TerminalSettingsView: View {
     @AppStorage(TerminalDefaults.fontSizeKey) private var fontSize = TerminalDefaults.defaultFontSize
     @AppStorage(TerminalDefaults.optionAsAltKey) private var optionAsAlt = TerminalOptionAsAlt.both
-    @AppStorage(TerminalDefaults.tabLayoutKey) private var tabLayout = true
     @AppStorage(TerminalThemeID.defaultsKey) private var themeID = TerminalThemeID.default
 
     @State private var showingThemes = false
@@ -388,17 +385,7 @@ struct TerminalSettingsView: View {
                 )) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Use Option as Meta key")
-                        Text("Option chords like ⌥B and ⌥F reach the terminal as Esc sequences. Turn off if your keyboard layout types characters with Option, like ⌥L for @ on a German layout.")
-                            .font(.system(size: ui(10.5)))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-
-                Toggle(isOn: $tabLayout) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Show every pane of the selected tab")
-                        Text("When a herdr tab is split, lay its panes out like the herdr TUI does and attach to each one. Off shows one pane at a time.")
+                        Text("Turn off if your keyboard types characters with Option, like ⌥L for @.")
                             .font(.system(size: ui(10.5)))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -418,7 +405,7 @@ struct TerminalSettingsView: View {
                 Text("Preview")
                     .font(.system(size: ui(11)))
                     .foregroundStyle(.secondary)
-                Text("❯ herdr agent attach w1:p1 — ABC 0123 {}")
+                Text(verbatim: "❯ claude  Fix the failing tests {0123}")
                     .font(Font(TerminalDefaults.font(name: TerminalDefaults.defaultFontName, size: ui(fontSize))))
                     .foregroundStyle(selectedTheme.map { Color(nsColor: $0.foregroundColor) } ?? Theme.defaultTerminalForeground)
                     .lineLimit(1)
@@ -431,9 +418,9 @@ struct TerminalSettingsView: View {
     }
 }
 
-struct AppearanceSettingsView: View {
+struct GeneralSettingsView: View {
     @AppStorage("app.theme") private var themePreference = "system"
-    @AppStorage(SidebarDefaults.statusSymbolsKey) private var statusSymbols = false
+    @AppStorage(AgentSound.key) private var sound = true
 
     var body: some View {
         Form {
@@ -460,66 +447,8 @@ struct AppearanceSettingsView: View {
                         .disabled(InterfaceScale.shared.factor == InterfaceScale.defaultFactor)
                 }
             }
-            Text("Sidebar, tabs, sheets and terminals together. ⌘+, ⌘− and ⌘0 change it too.")
-                .font(.system(size: ui(11)))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
 
-            Text("The terminal's default theme follows the app theme. Pick another in Terminal settings.")
-                .font(.system(size: ui(11)))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Toggle(isOn: $statusSymbols) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Use herdr status symbols")
-                    Text("Mark agents the way herdr's sidebar does: × needs input, ◐ working, ✓ done and not yet read, ○ idle, · unknown.")
-                        .font(.system(size: ui(10.5)))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .accessibilityIdentifier("settings.statusSymbols")
-        }
-        .padding(ui(20))
-    }
-}
-
-struct SoundSettingsView: View {
-    @AppStorage(AgentSound.key) private var sound = true
-
-    var body: some View {
-        Form {
-            Toggle("Play a sound when an agent finishes or needs input", isOn: $sound)
-            Text("Goat sends no macOS notifications. With Droppy installed, the alerts show in the notch.")
-                .font(.system(size: ui(11)))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(ui(20))
-    }
-}
-
-struct AboutSettingsView: View {
-    var body: some View {
-        Form {
-            HStack(spacing: ui(12)) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable().interpolation(.high)
-                    .frame(width: ui(64), height: ui(64))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: ui(2)) {
-                    Text(verbatim: "Goat").font(.system(size: ui(20), weight: .semibold))
-                    Text("Version \(AboutGoat.version)")
-                        .font(.system(size: ui(11.5)))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Text(AboutGoat.credits)
-                .font(.system(size: ui(11.5)))
-                .foregroundStyle(.secondary)
-                .tint(Theme.accent)
-                .fixedSize(horizontal: false, vertical: true)
+            Toggle("Play a sound when an agent finishes or needs you", isOn: $sound)
         }
         .padding(ui(20))
     }
