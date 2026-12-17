@@ -55,18 +55,8 @@ struct ShellSession: Identifiable, Equatable {
 
 @MainActor
 final class AppModel: ObservableObject {
+    /// All devices stay connected in parallel and all show in the sidebar.
     @Published var devices: [Device]
-    /// All devices stay connected in parallel; this only filters the sidebar.
-    @Published var deviceFilter: UUID? {
-        didSet {
-            // Persisted so a relaunch restores the last selection (nil = All
-            // Devices, which removes the key). Every reset path — removing the
-            // filtered device, a notification jump to another device — goes
-            // through this property, so the stored value can never go stale.
-            UserDefaults.standard.set(deviceFilter?.uuidString, forKey: Self.deviceFilterKey)
-        }
-    }
-    private static let deviceFilterKey = "device.filter"
     @Published var sessions: [UUID: DeviceSessionState] = [:] {
         didSet { synchronizeConversationHistory() }
     }
@@ -197,8 +187,6 @@ final class AppModel: ObservableObject {
     @Published var selectedShellID: UUID? {
         didSet { synchronizeConversationHistory() }
     }
-    /// In-window device panel (NSPopover crashes in ViewBridge on macOS 26+ betas).
-    @Published var showDevicePanel = false
     @Published var deviceToEdit: Device?
     @Published var sshAuthenticationRequest: SSHAuthenticationRequest?
     /// A name being edited in place (`InlineRename.swift`).
@@ -240,13 +228,6 @@ final class AppModel: ObservableObject {
         recentPanes = RecentPanes.load(from: recentPanesDefaults)
         let loaded = deviceStore.load()
         devices = loaded
-        // Restore the device filter only if that device still exists;
-        // otherwise fall back to All Devices.
-        if let raw = UserDefaults.standard.string(forKey: Self.deviceFilterKey),
-           let id = UUID(uuidString: raw),
-           loaded.contains(where: { $0.id == id }) {
-            deviceFilter = id
-        }
     }
 
     // MARK: - Derived state
@@ -277,18 +258,9 @@ final class AppModel: ObservableObject {
         return session.attachmentCapabilities.capabilities(for: agentKind)
     }
 
-    var filteredDevice: Device? {
-        deviceFilter.flatMap(device)
-    }
-
-    private var devicesInScope: [Device] {
-        if let filtered = filteredDevice { return [filtered] }
-        return devices
-    }
-
-    /// Aggregate connection state for the current scope (footer dot, hints).
+    /// Aggregate connection state across devices (footer dot, hints).
     var connection: ConnectionState {
-        let states = devicesInScope.map { session($0.id).connection }
+        let states = devices.map { session($0.id).connection }
         if let failed = states.first(where: { if case .failed = $0 { return true }; return false }) {
             return failed
         }
@@ -408,7 +380,7 @@ final class AppModel: ObservableObject {
     /// Each device's spaces in sidebar order: herdr's, with a repository's
     /// worktrees under its main checkout the way herdr's sidebar groups them.
     var visibleSpaces: [SpaceEntry] {
-        devicesInScope.flatMap { device in
+        devices.flatMap { device in
             let workspaces = session(device.id).workspaces
             return WorktreeGroups.entries(workspaces).map {
                 SpaceEntry(device: device, workspace: workspaces[$0.index], indented: $0.indented)
@@ -419,7 +391,7 @@ final class AppModel: ObservableObject {
     /// Agents across the scope, filtered by selected space, in herdr tab order
     /// (device → workspace → snapshot array) so sidebar drag matches the TUI.
     var visibleAgents: [AgentEntry] {
-        var entries = devicesInScope.flatMap { device in
+        var entries = devices.flatMap { device in
             session(device.id).agents.map { agentEntry(device: device, agent: $0) }
         }
         if let space = selectedSpace {
@@ -427,7 +399,7 @@ final class AppModel: ObservableObject {
                 $0.device.id == space.deviceID && $0.agent.workspaceID == space.workspaceID
             }
         }
-        let deviceRank = Dictionary(uniqueKeysWithValues: devicesInScope.enumerated().map { ($1.id, $0) })
+        let deviceRank = Dictionary(uniqueKeysWithValues: devices.enumerated().map { ($1.id, $0) })
         return entries.sorted { lhs, rhs in
             let d0 = deviceRank[lhs.device.id] ?? Int.max
             let d1 = deviceRank[rhs.device.id] ?? Int.max
@@ -455,13 +427,13 @@ final class AppModel: ObservableObject {
     }
 
     var visibleTerminals: [TerminalEntry] {
-        var entries = devicesInScope.flatMap { terminalEntries(for: $0) }
+        var entries = devices.flatMap { terminalEntries(for: $0) }
         if let space = selectedSpace {
             entries = entries.filter {
                 $0.device.id == space.deviceID && $0.pane.workspaceID == space.workspaceID
             }
         }
-        let deviceRank = Dictionary(uniqueKeysWithValues: devicesInScope.enumerated().map { ($1.id, $0) })
+        let deviceRank = Dictionary(uniqueKeysWithValues: devices.enumerated().map { ($1.id, $0) })
         return entries.sorted { lhs, rhs in
             let d0 = deviceRank[lhs.device.id] ?? Int.max
             let d1 = deviceRank[rhs.device.id] ?? Int.max
@@ -987,15 +959,6 @@ final class AppModel: ObservableObject {
         devices.count > 1
     }
 
-    /// Badges on sidebar/titlebar rows are scoped by the device filter: with a
-    /// single device selected every row belongs to it, so the badge says
-    /// nothing. ⌘K search and the New Space device picker stay on
-    /// `showsDeviceBadges` — search crosses all devices regardless of the
-    /// filter, and the pickers must stay reachable while filtered.
-    var showsRowDeviceBadges: Bool {
-        devices.count > 1 && deviceFilter == nil
-    }
-
     // MARK: - Selection
 
     /// The space a New Terminal sheet should open on.
@@ -1019,16 +982,6 @@ final class AppModel: ObservableObject {
         markSelectedAgentRead()
     }
 
-    func setDeviceFilter(_ id: UUID?) {
-        deviceFilter = id
-        if let id, let space = selectedSpace, space.deviceID != id {
-            selectedSpace = nil
-        }
-        if let id, let selected = selectedPane, selected.deviceID != id {
-            selectedPane = preferredVisibleAgent()?.ref ?? firstVisiblePaneRef
-        }
-    }
-
     /// When jumping into a space, land on whoever still needs a look — not
     /// merely the first tab.
     private func preferredVisibleAgent() -> AgentEntry? {
@@ -1044,9 +997,6 @@ final class AppModel: ObservableObject {
 
     /// Jump target used by the search sheet and by notification clicks.
     func reveal(_ ref: PaneRef) {
-        if let filter = deviceFilter, filter != ref.deviceID {
-            deviceFilter = nil
-        }
         selectedSpace = nil
         selectedPane = ref
         selectedShellID = nil
@@ -1162,7 +1112,6 @@ final class AppModel: ObservableObject {
             attachSessions.removeAll { $0.device.id == device.id }
             forgetRecentPanes(on: device.id)
             devices.removeAll { $0.id == device.id }
-            if deviceFilter == device.id { deviceFilter = nil }
             if selectedSpace?.deviceID == device.id { selectedSpace = nil }
             if selectedPane?.deviceID == device.id {
                 selectedPane = preferredVisibleAgent()?.ref ?? firstVisiblePaneRef
@@ -1317,7 +1266,6 @@ final class AppModel: ObservableObject {
         store.save(devices)
         startSession(device)
         probeOSIfNeeded(device)
-        setDeviceFilter(device.id)
     }
 
     func saveSSHPassword(_ password: String, for request: SSHAuthenticationRequest) {
@@ -1344,11 +1292,11 @@ final class AppModel: ObservableObject {
     }
 
     var hasReconnectableDevice: Bool {
-        devicesInScope.contains { isFailed($0.id) }
+        devices.contains { isFailed($0.id) }
     }
 
     func reconnectFailedDevices() {
-        for device in devicesInScope where isFailed(device.id) {
+        for device in devices where isFailed(device.id) {
             stopSession(device.id)
             startSession(device)
             probeOSIfNeeded(device)
@@ -1392,7 +1340,6 @@ final class AppModel: ObservableObject {
         forgetRecentPanes(on: device.id)
         devices.removeAll { $0.id == device.id }
         store.save(devices)
-        if deviceFilter == device.id { deviceFilter = nil }
         if selectedSpace?.deviceID == device.id { selectedSpace = nil }
         if selectedPane?.deviceID == device.id {
             selectedPane = preferredVisibleAgent()?.ref ?? firstVisiblePaneRef
@@ -1495,8 +1442,7 @@ final class AppModel: ObservableObject {
             }
             if selectedPane == nil {
                 if let focusedPaneID = snapshot.focusedPaneID,
-                   paneIDs.contains(focusedPaneID),
-                   deviceFilter == nil || deviceFilter == deviceID {
+                   paneIDs.contains(focusedPaneID) {
                     let focused = PaneRef(deviceID: deviceID, paneID: focusedPaneID)
                     if selectedSpace == nil
                         || selectedAttachedEntry.map({
@@ -1883,7 +1829,6 @@ final class AppModel: ObservableObject {
         let space = currentSpace
         guard let device = device
                 ?? space.flatMap({ self.device($0.deviceID) })
-                ?? deviceFilter.flatMap({ self.device($0) })
                 ?? devices.first(where: \.isLocal) ?? devices.first
         else { return }
         let folder = directory

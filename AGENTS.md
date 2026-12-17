@@ -2,7 +2,7 @@
 
 Native macOS console for [herdr](https://herdr.dev) (the terminal workspace manager for
 coding agents). Sidebar lists Spaces (herdr workspaces) and Agents; the bottom-left
-footer switches devices (Local + remote herdr hosts over SSH); the right pane is a pure
+footer shows every device (Local + remote herdr hosts over SSH), all at once; the right pane is a pure
 embedded terminal running `herdr agent attach` — no chat composer.
 
 ## Goat, a fork of HerdrM
@@ -179,6 +179,11 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     remote `HERDR_SOCKET_PATH` export. An SSH device talks to the host's default session;
     a `sessionName` an older build saved in `devices.json` is ignored. Local named sessions
     are still discovered as extra Local devices (`HerdrSessionDiscovery`).
+  - The "All Devices" filter: the footer's device card and its popover (`DevicePopover`,
+    `showDevicePanel`), `deviceFilter` / `setDeviceFilter` and the `device.filter` default.
+    Every device's spaces and agents are always listed. The footer shows each device as an
+    icon with its connection dot (`DeviceFooterItem`; Edit and Remove on right-click) and
+    a + for Add Device; the Aster bottom bar is to replace it.
 - No New Agent (user's decision, 17/12/2026: "todo esto lo veo super innecesario"), as in
   Herdr: agents are born in a terminal. ⌘T or the tabs' + opens one, the user types
   `claude` (or any kind), and herdr's detection turns the pane into an agent. Gone with it:

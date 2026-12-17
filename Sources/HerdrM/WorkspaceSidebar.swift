@@ -225,8 +225,6 @@ private struct SpaceList: View {
                 .zIndex(lifted ? 2 : 0)
             }
         }
-        // Showing another device's spaces is a new list, not a reorder.
-        .transaction(value: model.deviceFilter) { $0.animation = nil }
         .animation(Motion.move, value: spaces.map(\.id))
     }
 
@@ -301,7 +299,7 @@ private struct TintedSpaceRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
-            if model.showsRowDeviceBadges { DeviceChip(device: entry.device) }
+            if model.showsDeviceBadges { DeviceChip(device: entry.device) }
         }
         .padding(.leading, entry.indented ? SidebarDefaults.indentWidth : 0)
         .padding(.horizontal, ui(8))
@@ -530,10 +528,9 @@ private struct GroupedAgentRow: View {
 }
 
 extension AppModel {
-    /// Every agent in the device scope, whatever space is open, in tab order.
+    /// Every agent on every device, whatever space is open, in tab order.
     var allAgents: [AgentEntry] {
-        let devices = deviceFilter.flatMap { device($0) }.map { [$0] } ?? self.devices
-        return devices.flatMap { device in
+        devices.flatMap { device in
             let state = session(device.id)
             let spaceRank = Dictionary(state.workspaces.enumerated().map { ($1.workspaceID, $0) }, uniquingKeysWith: { a, _ in a })
             let tabRank = Dictionary(state.tabs.enumerated().map { ($1.tabID, $0) }, uniquingKeysWith: { a, _ in a })

@@ -16,24 +16,7 @@ struct RootView: View {
             } detail: {
                 DetailView(model: model, sidebarCollapsed: $sidebarCollapsed)
             }
-
-            // In-window device panel; NSPopover throws in ViewBridge on macOS 26+ betas.
-            if model.showDevicePanel {
-                Color.black.opacity(0.001)
-                    .ignoresSafeArea()
-                    .onTapGesture { model.showDevicePanel = false }
-                DevicePopover(model: model, isPresented: $model.showDevicePanel)
-                    .padding(.leading, ui(10))
-                    .padding(.bottom, SidebarFooterMetrics.height + ui(6))
-                    .transition(.scale(scale: 0.96, anchor: .bottomLeading).combined(with: .opacity))
-                    .background(
-                        Button("") { model.showDevicePanel = false }
-                            .keyboardShortcut(.cancelAction)
-                            .hidden()
-                    )
-            }
         }
-        .animation(.spring(response: 0.25, dampingFraction: 0.85), value: model.showDevicePanel)
         .background(
             Button("") { sidebarCollapsed.toggle() }
                 .keyboardShortcut("b", modifiers: .command)
@@ -878,7 +861,7 @@ struct NewSpaceFolderPopover: View {
         .frame(width: ui(380))
         .scaledControls()
         .onAppear {
-            deviceID = model.currentSpace?.deviceID ?? model.deviceFilter ?? model.devices.first?.id ?? Device.local.id
+            deviceID = model.currentSpace?.deviceID ?? model.devices.first?.id ?? Device.local.id
         }
     }
 }
