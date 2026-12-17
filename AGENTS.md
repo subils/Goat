@@ -38,6 +38,18 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
 - `Sources/HerdrM/TabStrip.swift`: Chrome-style tabs of the current space in the title
   bar (click, close, middle-click, rename by double click, drag to reorder), plus the
   standalone shells. ⌘1–⌘9, ⇧⌘[ and ⇧⌘] switch tabs; ⌘W closes the tab.
+  Dragging a tab moves its neighbours aside; on release the strip reorders at once and the
+  tab settles from where the mouse let go. Opening and closing slide the others; after a
+  close with the mouse the widths hold until the pointer leaves the strip. `TabRow` keeps
+  hover and drag state, so a mouse move doesn't rebuild the tabs from the model.
+- **Motion** (`Motion.swift`): three animations and "none", nothing else. None for
+  selection, shortcuts, switching spaces, a hover coming in and anything in a terminal;
+  `quick` (0.12 s ease-out) for colour and opacity; `move` (spring, response 0.28, damping
+  0.86) for anything that changes place or size; `notice` once when an agent finishes or
+  needs you. Animate a view's own value with `.animation(_:value:)`, never `withAnimation`
+  around a change to `AppModel`, which the terminals read too. With Reduce Motion, `move` is
+  nil: nothing slides. Check new motion as frames, interrupted halfway and at 80, 130 and
+  180 %.
 - `Sources/HerdrM/PaneHeader.swift`: the line over every terminal, after Herdr's own app:
   program icon, name, folder, and at the right end the loader (working), "Needs you"
   (blocked) or a dot (done, unread). It has its own row above the terminal (`headed(by:)`),

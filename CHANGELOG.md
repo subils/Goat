@@ -32,6 +32,8 @@ HerdrM up to 0.7.4, the version it comes from. The format is based on
 
 ### Changed
 
+- **Tabs move like a browser's.** Dragging one moves the others aside to show where it lands, and on release it settles into its slot instead of jumping. Opening and closing slide the neighbours, and after closing with the mouse the tabs keep their width until the pointer leaves, so the next close button is under it. Switching tabs, by click or shortcut, stays instant, and Reduce Motion turns the sliding off.
+
 - **The title bar is one line.** The traffic lights, the sidebar button and the tabs sit level at every size.
 
 - **Less work while nothing changes.** A herdr update that changes nothing no longer redraws the window, and with the history drawer closed Goat reads the conversation when the agent starts or ends a turn instead of every 3 s.

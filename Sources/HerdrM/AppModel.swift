@@ -2193,13 +2193,12 @@ final class AppModel: ObservableObject {
         if let current = sessions[device.id]?.tabs {
             let scoped = current.filter { $0.workspaceID == workspaceID }
             let reordered = WorkspaceReorder.applying(scoped, id: \.tabID, plan: plan)
-            withAnimation(.easeInOut(duration: 0.2)) {
-                sessions[device.id]?.tabs = Self.replacingTabs(
-                    current,
-                    workspaceID: workspaceID,
-                    with: reordered
-                )
-            }
+            // Not animated here: the tab strip moves its own tabs (TabStrip.swift).
+            sessions[device.id]?.tabs = Self.replacingTabs(
+                current,
+                workspaceID: workspaceID,
+                with: reordered
+            )
         }
 
         Task {

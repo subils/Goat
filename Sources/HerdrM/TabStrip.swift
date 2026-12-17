@@ -38,24 +38,49 @@ struct StripTab: Identifiable, Equatable {
 
 struct TabStrip: View {
     @ObservedObject var model: AppModel
-    @State private var hoveredID: String?
-    @State private var drag: (id: String, offset: CGFloat)?
 
     var body: some View {
-        let tabs = model.stripTabs
-        let selectedID = model.selectedStripTabID
+        // The row keeps the pointer and drag state itself, so a mouse move redraws the
+        // row alone instead of rebuilding the space's tabs from the model each time.
+        TabRow(model: model, tabs: model.stripTabs, selectedID: model.selectedStripTabID,
+               space: model.currentSpace)
+    }
+}
+
+private struct TabDrag: Equatable {
+    let id: String
+    var offset: CGFloat
+}
+
+private struct TabRow: View {
+    /// For actions only; what the row shows comes in the values below.
+    let model: AppModel
+    let tabs: [StripTab]
+    let selectedID: String?
+    let space: SpaceRef?
+    @State private var hoveredID: String?
+    @State private var drag: TabDrag?
+    /// The tab just dropped, on its way from where the mouse let go to its new slot.
+    @State private var settle: TabDrag?
+    /// After a close with the mouse, the tabs keep their width until the pointer leaves
+    /// the strip, as in Chrome: the next tab's close button comes to rest under it.
+    @State private var frozenWidth: CGFloat?
+
+    var body: some View {
         GeometryReader { geometry in
             let plusWidth = ui(34)
             let available = max(0, geometry.size.width - plusWidth - TabStripMetrics.flare * 2)
-            let width = min(TabStripMetrics.maxTabWidth,
-                            max(TabStripMetrics.minTabWidth, available / CGFloat(max(1, tabs.count))))
+            let fitted = min(TabStripMetrics.maxTabWidth,
+                             max(TabStripMetrics.minTabWidth, available / CGFloat(max(1, tabs.count))))
+            let width = frozenWidth.map { min($0, fitted) } ?? fitted
             HStack(alignment: .bottom, spacing: 0) {
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(alignment: .bottom, spacing: 0) {
                             ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
-                                tabView(tab, index: index, tabs: tabs, width: width, selectedID: selectedID)
+                                tabView(tab, index: index, width: width)
                                     .id(tab.id)
+                                    .transition(TabSlot.transition)
                             }
                         }
                         .padding(.horizontal, TabStripMetrics.flare)
@@ -64,8 +89,9 @@ struct TabStrip: View {
                     .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                     .frame(width: min(CGFloat(tabs.count) * width + TabStripMetrics.flare * 2,
                                       available + TabStripMetrics.flare * 2))
+                    // A shortcut must land at once, so the strip never scrolls with animation.
                     .onChange(of: selectedID) { _, id in
-                        if let id { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) } }
+                        if let id { proxy.scrollTo(id) }
                     }
                 }
                 TitlebarIconButton(systemName: "plus", help: "New Terminal (⌘T)") {
@@ -79,75 +105,117 @@ struct TabStrip: View {
                 .accessibilityIdentifier("tabstrip.new")
                 Spacer(minLength: 0)
             }
+            // Another space's tabs replace these at once; only tabs of the same space
+            // opening, closing or moving slide.
+            .transaction(value: space) { $0.animation = nil }
+            .animation(Motion.move, value: tabs.map(\.id))
+            .onHover { inside in
+                if !inside, frozenWidth != nil { withAnimation(Motion.move) { frozenWidth = nil } }
+            }
         }
         .frame(height: TabStripMetrics.height)
     }
 
-    private func tabView(_ tab: StripTab, index: Int, tabs: [StripTab], width: CGFloat, selectedID: String?) -> some View {
+    /// Where a dragged tab would land. herdr's tabs come first and only move among
+    /// themselves; the app's own shells stay where they are.
+    private var movableCount: Int {
+        tabs.prefix { if case .pane = $0.kind { true } else { false } }.count
+    }
+
+    private func target(from index: Int, offset: CGFloat, width: CGFloat) -> Int {
+        guard index < movableCount, width > 0 else { return index }
+        return min(max(index + Int((offset / width).rounded()), 0), movableCount - 1)
+    }
+
+    /// How far the neighbours of a dragged tab stand aside: one slot, toward where it came from.
+    private func shift(of index: Int, width: CGFloat) -> CGFloat {
+        guard let drag, let from = tabs.firstIndex(where: { $0.id == drag.id }), from != index else { return 0 }
+        let to = target(from: from, offset: drag.offset, width: width)
+        if index > from, index <= to { return -width }
+        if index < from, index >= to { return width }
+        return 0
+    }
+
+    private func tabView(_ tab: StripTab, index: Int, width: CGFloat) -> some View {
         let selected = tab.id == selectedID
         let hovered = hoveredID == tab.id
         let dragging = drag?.id == tab.id
-        let nextSelected = index + 1 < tabs.count && tabs[index + 1].id == selectedID
+        let lifted = dragging || settle?.id == tab.id
+        let next = index + 1 < tabs.count ? tabs[index + 1].id : nil
+        let showsDivider = !selected && !hovered && next != nil && next != selectedID && next != hoveredID
+        // A wide tab keeps room for its close button, so the title never moves under the pointer.
+        let reservesClose = selected || hovered || width >= ui(120)
+        let closeShown = selected || hovered
+        let shift = shift(of: index, width: width)
         return ZStack(alignment: .trailing) {
             HStack(spacing: ui(7)) {
                 ProgramMark(kind: tab.agentKind)
                     .frame(width: ui(14), height: ui(14))
                     .opacity(selected ? 1 : 0.6)
                 Text(tab.title)
-                    .font(.system(size: ui(12.5), weight: selected ? .medium : .regular))
+                    .font(.system(size: ui(12.5)))
                     .foregroundStyle(selected ? Theme.text : Theme.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    // While a tab's width springs, the title takes its new truncation at
+                    // once (interpolated, its letters would scatter for a few frames), and
+                    // the space it has so far shows as much of it as fits.
+                    .contentTransition(.identity)
+                    .clipped()
                 StripTabStatus(tab: tab)
             }
             .padding(.leading, ui(13))
-            .padding(.trailing, selected || hovered ? ui(27) : ui(10))
+            .padding(.trailing, reservesClose ? ui(27) : ui(10))
             .frame(width: width, height: TabStripMetrics.tabHeight)
             .background {
-                if selected {
-                    ChromeTabShape(radius: ui(9), flare: TabStripMetrics.flare)
-                        .fill(Theme.terminalBackground)
-                        .padding(.horizontal, -TabStripMetrics.flare)
-                } else if hovered {
-                    RoundedRectangle(cornerRadius: ui(8))
+                ZStack {
+                    RoundedRectangle(cornerRadius: ui(8), style: .continuous)
                         .fill(Theme.itemWash)
                         .padding(.horizontal, ui(2))
                         .padding(.vertical, ui(3))
+                        .opacity(hovered && !selected ? 1 : 0)
+                        .hoverFade(hovered)
+                    ChromeTabShape(radius: ui(9), flare: TabStripMetrics.flare)
+                        .fill(Theme.terminalBackground)
+                        .padding(.horizontal, -TabStripMetrics.flare)
+                        .opacity(selected ? 1 : 0)
+                        // Selecting is instant, whatever else is moving.
+                        .animation(nil, value: selected)
                 }
             }
             .overlay(alignment: .trailing) {
                 // A thin divider between two resting tabs, as Chrome and Safari draw it.
-                if !selected, !nextSelected, !hovered, index + 1 < tabs.count {
-                    Rectangle().fill(Theme.hairline).frame(width: 1, height: ui(14))
-                }
+                Rectangle().fill(Theme.hairline).frame(width: 1, height: ui(14))
+                    .opacity(showsDivider && !lifted ? 1 : 0)
+                    .animation(nil, value: showsDivider)
             }
             .overlay {
                 TabMouseHost(
                     onClick: { model.selectStripTab(tab) },
                     onDoubleClick: { model.renameStripTab(tab) },
-                    onMiddleClick: { model.closeStripTab(tab) },
-                    onDrag: { drag = (tab.id, $0) },
-                    onDragEnd: { offset in
-                        drag = nil
-                        let steps = Int((offset / width).rounded())
-                        let target = min(max(index + steps, 0), tabs.count - 1)
-                        guard target != index else { return }
-                        model.moveStripTab(tab, onto: tabs[target], placeAfter: target > index)
+                    onMiddleClick: { close(tab, width: width) },
+                    onDrag: { offset in
+                        if settle?.id == tab.id { settle = nil }
+                        drag = TabDrag(id: tab.id, offset: held(offset, index: index, width: width))
                     },
+                    // The release point too: AppKit can fold the last drag into it.
+                    onDragEnd: { offset in drop(tab, index: index, offset: held(offset, index: index, width: width), width: width) },
                     menu: menuItems(tab)
                 )
             }
 
-            if selected || hovered {
-                TabCloseButton { model.closeStripTab(tab) }
-                    .padding(.trailing, ui(7))
-            }
+            TabCloseButton { close(tab, width: width) }
+                .padding(.trailing, ui(7))
+                .opacity(closeShown ? 1 : 0)
+                .allowsHitTesting(closeShown)
+                .hoverFade(closeShown)
         }
         .frame(width: width, height: TabStripMetrics.tabHeight)
-        .offset(x: dragging ? drag?.offset ?? 0 : 0)
-        .opacity(dragging ? 0.85 : 1)
-        .zIndex(dragging ? 2 : (selected ? 1 : 0))
+        .offset(x: shift)
+        .animation(drag == nil ? nil : Motion.move, value: shift)
+        .offset(x: dragging ? drag?.offset ?? 0 : settle?.id == tab.id ? settle?.offset ?? 0 : 0)
+        .zIndex(lifted ? 2 : (selected ? 1 : 0))
         .onHover { inside in
             if inside { hoveredID = tab.id } else if hoveredID == tab.id { hoveredID = nil }
         }
@@ -158,13 +226,58 @@ struct TabStrip: View {
         .accessibilityAction { model.selectStripTab(tab) }
     }
 
+    /// Reorders at once and keeps the tab where the mouse let go, then lets it settle
+    /// into its slot: no jump, and the neighbours are already where they belong.
+    /// A dragged tab stays inside the strip: past its ends there is nowhere to drop.
+    private func held(_ offset: CGFloat, index: Int, width: CGFloat) -> CGFloat {
+        min(max(offset, -CGFloat(index) * width), CGFloat(tabs.count - 1 - index) * width)
+    }
+
+    private func drop(_ tab: StripTab, index: Int, offset: CGFloat, width: CGFloat) {
+        let to = target(from: index, offset: offset, width: width)
+        Motion.instantly {
+            if to != index { model.moveStripTab(tab, onto: tabs[to], placeAfter: to > index) }
+            settle = TabDrag(id: tab.id, offset: offset - CGFloat(to - index) * width)
+            drag = nil
+        }
+        DispatchQueue.main.async {
+            withAnimation(Motion.move, completionCriteria: .logicallyComplete) {
+                settle = TabDrag(id: tab.id, offset: 0)
+            } completion: {
+                if settle?.id == tab.id, settle?.offset == 0 { settle = nil }
+            }
+        }
+    }
+
+    private func close(_ tab: StripTab, width: CGFloat) {
+        frozenWidth = width
+        model.closeStripTab(tab)
+    }
+
     private func menuItems(_ tab: StripTab) -> [(String, () -> Void)] {
         var items: [(String, () -> Void)] = []
         if case .pane = tab.kind {
-            items.append((String(localized: "Rename…"), { model.renameStripTab(tab) }))
+            items.append(("Rename…", { model.renameStripTab(tab) }))
         }
-        items.append((String(localized: "Close Tab"), { model.closeStripTab(tab) }))
+        items.append(("Close Tab", { model.closeStripTab(tab) }))
         return items
+    }
+}
+
+/// A tab opening or closing: its slot grows from nothing or closes up, and it fades.
+/// The tab keeps its own width inside, so its title never squeezes.
+private struct TabSlot: ViewModifier {
+    let open: Bool
+
+    func body(content: Content) -> some View {
+        content.frame(width: open ? nil : 0, alignment: .leading)
+    }
+
+    /// A closing tab is gone before its slot has closed, so it never shows over its neighbour.
+    static var transition: AnyTransition {
+        let slot = AnyTransition.modifier(active: TabSlot(open: false), identity: TabSlot(open: true))
+        return .asymmetric(insertion: slot.combined(with: .opacity),
+                           removal: slot.combined(with: .opacity.animation(Motion.quick)))
     }
 }
 
