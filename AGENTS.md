@@ -348,6 +348,17 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
       `CLAUDE_CONFIG_DIR` move the root), which `ClaudeTaskFolder` reads unchanged. Their
       transcript rows draw nothing (`ToolUse`/`ToolResult` hooks) unless a call fails or
       ctrl+o expands it. Outside Goat Claude has no task tools, as stock.
+    - Keeping the list current (inside Goat only): the first prompt of each conversation,
+      and the first after `/clear` or a compaction, carries `STANDING` (`hooks/tasks.ts`)
+      as unseen `prompt.submit` context: multi-step requests become tasks, statuses move
+      the moment work starts or ends, no stale task at turn end. The tool descriptions
+      say the same. `prompt.compose` and `prompt.context` would be the system-prompt
+      route, but neither fired for a mod in 2.1.351 interactive sessions. The mod also
+      tracks background agents itself: an `Agent` call that answers `async_launched`
+      from the main conversation adds a task (subject = the agent's description,
+      `metadata.goatAgentId`, in_progress); `agent.report` completes it, and each prompt
+      completes any tracked task whose agent `$.agent.list()` no longer shows running
+      (stopped, lost, resumed session). No turn is blocked or added.
     - The permission-mode label has no hook or setting either (engine-drawn; a
       `PromptHint` tree replaces only the hint after it), so it stays.
   - Claude Code mod `image-preview` (`Integrations/claude-code-image-preview`, same "goat"

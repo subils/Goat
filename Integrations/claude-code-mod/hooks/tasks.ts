@@ -22,19 +22,25 @@ export type Task = {
 export const TASK_TOOLS = ['TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet'] as const
 export type TaskTool = typeof TASK_TOOLS[number]
 
+/** The standing instruction each Goat conversation carries (beside its first prompt). */
+export const STANDING = `Goat task list. The user follows your work in Goat's Tasks panel, fed only by TaskCreate/TaskUpdate. Keep it true at every moment:
+- Any request that takes more than one step becomes task(s) before you start.
+- Background agents are added to the list by Goat on their own, in_progress until they report: don't create tasks for them, but keep your own tasks for the work around them current.
+- Mark a task in_progress the moment you start it and completed the moment it is done; delete tasks that no longer apply.
+- Before ending a turn, check that no task is stale: nothing in_progress that nobody is working on, nothing done that is still open.`
+
 const WHEN = `## When to use it
 
 Use the task list proactively, as your working plan, whenever:
-- the work needs 3 or more distinct steps, or careful planning;
+- the work needs more than one step, or careful planning;
 - the user asks for a todo list or gives you several things to do (numbered or comma-separated);
 - new instructions arrive: capture them as tasks right away;
-- you start a task: mark it in_progress before beginning (one at a time, ideally);
+- you start a task: mark it in_progress before beginning;
 - you finish a task: mark it completed at once and add follow-up tasks you discovered.
 
 Skip it for a single, trivial or purely conversational request.
 
-The user sees this list in Goat's Tasks panel beside the terminal, so keep subjects short
-and accurate. Don't repeat the list in your replies.`
+The user follows this list in Goat's Tasks panel beside the terminal, and it is the only place they see your plan: a stale task misleads them. Keep subjects short and accurate, and don't repeat the list in your replies.`
 
 export const SPECS: Record<TaskTool, { description: string; inputSchema: Record<string, unknown>; isReadOnly?: true }> = {
   TaskCreate: {
@@ -67,6 +73,8 @@ Tasks start as pending. Create all the steps you can foresee, then mark the firs
 pending → in_progress → completed. Use "deleted" to remove a task that is no longer relevant or was created in error.
 - Mark a task in_progress BEFORE you start working on it.
 - Mark it completed as soon as it is FULLY done; never batch several completions.
+- Background agents get their own task automatically (in_progress until they report); leave those to Goat.
+- Before ending your turn, leave no stale task: nothing in_progress that nobody is working on.
 - Never mark completed if tests are failing, the implementation is partial, or errors are unresolved: keep it in_progress and create a task for what blocks you.
 - After completing a task, call TaskList to pick the next one (lowest id first among unblocked pending tasks).
 
@@ -158,6 +166,40 @@ async function nextId ($: EngineInterface, folder: string, tasks: Task[]) {
 function line (task: Task, tasks: Task[]) {
   const open = task.blockedBy.filter(id => tasks.find(t => t.id === id)?.status !== 'completed' && tasks.some(t => t.id === id))
   return `#${task.id} [${task.status}] ${task.subject}${task.owner ? ` (owner: ${task.owner})` : ''}${open.length > 0 ? ` (blocked by ${open.map(id => `#${id}`).join(', ')})` : ''}`
+}
+
+/** The session's tasks, read whole; none when the folder is missing. */
+export async function listTasks ($: EngineInterface, root: string) {
+  return readAll($, await folderOf($, root))
+}
+
+/** Adds a background agent's task, in_progress, keyed by its id in `metadata.goatAgentId`. */
+export async function trackAgent ($: EngineInterface, root: string, agentId: string, description: string, prompt: string) {
+  const folder = await folderOf($, root)
+  const tasks = await readAll($, folder)
+  if (tasks.some(task => task.metadata?.goatAgentId === agentId)) return
+  const subject = description.trim() || 'Background agent'
+  await writeTask($, folder, {
+    id: await nextId($, folder, tasks),
+    subject,
+    description: prompt.length > 500 ? `${prompt.slice(0, 500)}…` : prompt,
+    activeForm: `Agent: ${subject}`,
+    status: 'in_progress',
+    blocks: [],
+    blockedBy: [],
+    metadata: { goatAgentId: agentId }
+  })
+}
+
+/** Completes the tasks of the agents given, when still open. */
+export async function finishAgents ($: EngineInterface, root: string, agentIds: readonly string[]) {
+  const folder = await folderOf($, root)
+  for (const task of await readAll($, folder)) {
+    const id = task.metadata?.goatAgentId
+    if (typeof id === 'string' && agentIds.includes(id) && task.status !== 'completed') {
+      await writeTask($, folder, { ...task, status: 'completed' })
+    }
+  }
 }
 
 /** Runs one call of a task tool against the folder under `root`. */

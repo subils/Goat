@@ -1,6 +1,6 @@
 import type { EngineInterface, Register, RenderViewport, SessionRateLimit } from 'claude-code'
 
-import { runTaskTool, SPECS, TASK_TOOLS } from './tasks'
+import { finishAgents, listTasks, runTaskTool, SPECS, STANDING, TASK_TOOLS, trackAgent } from './tasks'
 import type { TaskTool } from './tasks'
 
 // Goat (a macOS workspace over herdr) shows a Claude session's tasks, agents and the
@@ -17,7 +17,13 @@ import type { TaskTool } from './tasks'
 //   (tasks.ts) write the files Goat's Tasks card reads, and their calls draw nothing in
 //   the transcript. Claude Code's built-in task tools stay off (no
 //   CLAUDE_CODE_ENABLE_TODO_TOOLS), because their checklist above the prompt can't be
-//   hidden by a mod.
+//   hidden by a mod. To keep that list current, the first prompt of each conversation
+//   (again after /clear or a compaction) carries a short standing instruction
+//   (STANDING), unseen by the user; and the mod itself gives each background agent the
+//   main conversation launches a task, in_progress, completed when the agent reports
+//   (agent.report; checked again against $.agent.list() at each prompt). The engine
+//   offers no system-prompt hook that fires for a mod in 2.1.351 interactive sessions
+//   (prompt.compose and prompt.context never ran in tests), hence the prompt context.
 //
 // Claude Code 2.1.351 gives mods no hook for the permission-mode label (`⏵⏵ bypass
 // permissions on`) either, so it stays.
@@ -39,6 +45,7 @@ let isPanelOn = false
 let seenMtime = -1
 let tasksRoot: string | undefined
 let taskQueue: Promise<unknown> = Promise.resolve()
+let standingFor: string | undefined // the conversation that has the standing instruction
 let panelTimer: { cancel: () => void } | undefined
 let tickTimer: { cancel: () => void } | undefined
 
@@ -175,6 +182,23 @@ function serve ($: EngineInterface, name: TaskTool, e: object) {
     .catch(error => ({ deny: `Task list error: ${String(error)}` }))
 }
 
+/** Runs task-list work after the calls before it; a failure is dropped, never thrown. */
+function queued (work: () => Promise<unknown>) {
+  const run = taskQueue.then(work)
+  taskQueue = run.catch(() => {})
+  return run.catch(() => {})
+}
+
+/** Completes the tasks of tracked agents that have ended without a report heard. */
+async function reconcile ($: EngineInterface, root: string) {
+  const open = (await listTasks($, root)).filter(task => task.status !== 'completed' && typeof task.metadata?.goatAgentId === 'string')
+  if (open.length === 0) return
+  const agents = await $.agent.list()
+  const live = new Set(agents.filter(agent => agent.taskStatus === 'running' || agent.taskStatus === 'pending').map(agent => agent.id))
+  const ended = open.map(task => task.metadata!.goatAgentId as string).filter(id => !live.has(id))
+  if (ended.length > 0) await finishAgents($, root, ended)
+}
+
 const isTaskTool = (tool: string) => TASK_TOOLS.some(name => tool === `mcp__goat-panel__${name}` || (inGoat && tool === name))
 
 async function begin ($: EngineInterface, isInteractive: boolean) {
@@ -219,6 +243,7 @@ export const register: Register = on => {
   seenMtime = -1
   usage = {}
   written = ''
+  standingFor = undefined
   hintWidth = 0
   lastHint = lastTidied = ''
 
@@ -228,6 +253,7 @@ export const register: Register = on => {
   })
 
   on('session.end', ($, e, next) => {
+    standingFor = undefined // a cleared conversation gets the instruction again
     if (e.reason !== 'clear') {
       panelTimer?.cancel()
       tickTimer?.cancel()
@@ -246,6 +272,45 @@ export const register: Register = on => {
   on('tool.run', { tool: 'mcp__goat-panel__TaskUpdate' }, ($, e) => serve($, 'TaskUpdate', e))
   on('tool.run', { tool: 'mcp__goat-panel__TaskList' }, ($, e) => serve($, 'TaskList', e))
   on('tool.run', { tool: 'mcp__goat-panel__TaskGet' }, ($, e) => serve($, 'TaskGet', e))
+
+  // After a compaction the instruction may be gone from the conversation: send it again.
+  on('session.compact', async ($, e, next) => {
+    const answer = await next(e)
+    if ((e as { agentId?: string }).agentId === undefined) standingFor = undefined
+    return answer
+  })
+
+  // Each background agent the main conversation launches gets a task, in_progress...
+  on('tool.call', { tool: 'Agent' }, async ($, e, next) => {
+    const answer = await next(e)
+    const root = tasksRoot
+    const launched = 'result' in answer ? (answer.result as { status?: string; agentId?: string } | undefined) : undefined
+    if (inGoat && root !== undefined && e.agentId === undefined && launched?.status === 'async_launched' && launched.agentId) {
+      const agentId = launched.agentId
+      await queued(() => trackAgent($, root, agentId, String(e.description ?? ''), String(e.prompt ?? '')))
+    }
+    return answer
+  })
+
+  // ...completed when it reports, whatever its outcome.
+  on('agent.report', async ($, e, next) => {
+    const answer = await next(e)
+    const root = tasksRoot
+    if (inGoat && root !== undefined) await queued(() => finishAgents($, root, [e.agentId]))
+    return answer
+  })
+
+  // At each prompt: any tracked agent that ended unheard (stopped, lost) is completed, and
+  // the first prompt of a conversation carries the standing instruction, unseen by the user.
+  on('prompt.submit', async ($, e, next) => {
+    const root = tasksRoot
+    if (!inGoat || root === undefined) return next(e)
+    await queued(() => reconcile($, root))
+    const session = await $.session.id()
+    if (standingFor === session) return next(e)
+    standingFor = session
+    return next({ ...e, context: [...(e.context ?? []), STANDING] })
+  })
 
   // Their rows in the transcript draw nothing: Goat's Tasks card is the list. A failed
   // call keeps its row, and ctrl+o shows every call.

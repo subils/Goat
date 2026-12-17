@@ -60,7 +60,7 @@ click. Each one runs in its real terminal.
   the terminal alone. Task lists come from the `goat-panel` mod below.
 - **No list twice.** With the [`goat-panel`](Integrations/claude-code-mod)
   Claude Code mod, Claude keeps its task list in Goat's Tasks card instead of
-  above the prompt, hides its own agent rows while the panel is on, and leaves
+  above the prompt (kept current: each background agent gets its own task), hides its own agent rows while the panel is on, and leaves
   its usage meter to Goat. Install it in Claude Code with
   `/plugin install goat-panel --marketplace subils/Goat` and restart Claude.
 - **Pasted pictures at a glance.** The [`image-preview`](Integrations/claude-code-image-preview)

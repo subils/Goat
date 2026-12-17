@@ -218,3 +218,80 @@ test('outside Goat there are no task tools', async ($, on) => {
   await start($)
   expect(registered).toEqual([])
 })
+
+/** The world plus what the engine below would compose, run and send. */
+function nudgeWorld (on: On, env: Record<string, string>, agents: { list: unknown[] }, sent: { context?: readonly string[] }) {
+  world(on, env)
+  on('agent.list', () => ({ value: agents.list as never }))
+  on('prompt.submit', (_, e) => {
+    sent.context = e.context
+    return { text: e.text }
+  })
+}
+
+const submit = ($: Engine, text: string) => $.prompt.submit({ text, wait: false } as never)
+const agent = (id: string, taskStatus: string) => ({ ...AGENT, id, description: `Agent ${id}`, taskStatus, rowIds: [id] })
+
+test('inside Goat the first prompt of a conversation carries the task-list instruction', async ($, on) => {
+  mock.clock(on)
+  const sent: { context?: readonly string[] } = {}
+  nudgeWorld(on, { HERDR_ENV: '1', HOME: '/Users/me' }, { list: [] }, sent)
+  on('session.compact', (_, e) => ({ messages: e.messages }) as never)
+  await start($)
+  await submit($, 'first')
+  expect(sent.context?.[0]).toStartWith('Goat task list.')
+  await submit($, 'second')
+  expect(sent.context).toBeUndefined()
+  await $.session.compact({ trigger: 'manual', messages: [{ role: 'user', text: 'earlier', toolUses: [], toolResults: [] }] } as never)
+  await submit($, 'after compaction')
+  expect(sent.context?.[0]).toStartWith('Goat task list.')
+})
+
+test('outside Goat prompts are untouched', async ($, on) => {
+  mock.clock(on)
+  const sent: { context?: readonly string[] } = {}
+  nudgeWorld(on, { HOME: '/Users/me' }, { list: [agent('b1', 'running')] }, sent)
+  await start($)
+  await submit($, 'go on')
+  expect(sent.context).toBeUndefined()
+})
+
+const launch = ($: Engine, agentId: string, description: string) =>
+  $.tool.call({ tool: 'Agent', description, prompt: `Do ${description}` } as never)
+
+test('inside Goat a background agent gets a task until it reports', async ($, on) => {
+  mock.clock(on)
+  const agents = { list: [] as unknown[] }
+  nudgeWorld(on, { HERDR_ENV: '1', HOME: '/Users/me' }, agents, {})
+  on('tool.call', { tool: 'Agent' }, (_, e) => ({
+    result: { status: 'async_launched', agentId: e.description === 'Scan the repo' ? 'b1' : 'b2', description: e.description, prompt: e.prompt, outputFile: '/tmp/out' }
+  }) as never)
+  on('agent.report', (_, e) => ({ text: e.text }) as never)
+  await start($)
+  await submit($, 'start')
+
+  await launch($, 'b1', 'Scan the repo')
+  expect(task('1')).toMatchObject({ subject: 'Scan the repo', status: 'in_progress', metadata: { goatAgentId: 'b1' } })
+
+  await $.agent.report({ agentId: 'b1', subagentType: 'general-purpose', status: 'completed', text: 'Found 3 files' } as never)
+  expect(task('1').status).toBe('completed')
+
+  // One that ends without a report is completed at the next prompt.
+  await launch($, 'b2', 'Run the tests')
+  expect(task('2').status).toBe('in_progress')
+  agents.list = [agent('b2', 'running')]
+  await submit($, 'still going?')
+  expect(task('2').status).toBe('in_progress')
+  agents.list = [agent('b2', 'killed')]
+  await submit($, 'and now?')
+  expect(task('2').status).toBe('completed')
+})
+
+test('outside Goat a background agent gets no task', async ($, on) => {
+  mock.clock(on)
+  nudgeWorld(on, { HOME: '/Users/me' }, { list: [] }, {})
+  on('tool.call', { tool: 'Agent' }, () => ({ result: { status: 'async_launched', agentId: 'b1', description: 'x', prompt: 'y', outputFile: '/tmp/out' } }) as never)
+  await start($)
+  await launch($, 'b1', 'Scan the repo')
+  expect(Object.keys(files).filter(path => path.startsWith(TASKS))).toEqual([])
+})
