@@ -194,6 +194,8 @@ final class AppModel: ObservableObject {
     /// Local addition: working Claude Code subagents by session id (Subagents.swift).
     @Published var subagents: [String: [ClaudeSubagent]] = [:]
     let subagentWatcher = SubagentWatcher()
+    /// Local addition: subagents opened in Claude Code beside their main (SubagentPanes.swift).
+    @Published var subagentPanes = SubagentPanes()
     /// Transient action failures: shown as an alert, never by tearing down sessions.
     @Published var actionError: String?
 

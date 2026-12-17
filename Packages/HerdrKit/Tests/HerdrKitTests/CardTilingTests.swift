@@ -62,7 +62,7 @@ final class CardTilingTests: XCTestCase {
     }
 
     func testEveryCardMovesAnywhereWithoutHoles() {
-        var layout = TileLayout.standard.reopening(.chat("a"))
+        var layout = TileLayout.standard
         let cards = layout.cards
         for card in cards {
             for target in cards where target != card {
@@ -106,27 +106,6 @@ final class CardTilingTests: XCTestCase {
         let lone = standard.removing(.tasks).removing(.agents).reopening(.agents)
         XCTAssertEqual(lone.cards, [.terminal, .agents])
         assertTiles(lone)
-    }
-
-    func testChatsOpenBesideTheTerminalAndCloseCleanly() {
-        let one = TileLayout.standard.reopening(.chat("a"))
-        XCTAssertEqual(one.cards, [.terminal, .chat("a"), .tasks, .agents])
-        let two = one.reopening(.chat("b"))
-        XCTAssertEqual(two.cards, [.terminal, .chat("a"), .chat("b"), .tasks, .agents])
-        XCTAssertEqual(two.chats, ["a", "b"])
-        let closed = two.removing(.chat("a")).removing(.chat("b"))
-        XCTAssertEqual(closed.root, TileLayout.standard.root)
-        XCTAssertTrue(closed.spots.isEmpty, "chats keep no place")
-        XCTAssertEqual(two.withoutChats.root, TileLayout.standard.root)
-    }
-
-    func testChatsShareTheTerminalsRoomEvenly() {
-        let two = TileLayout.standard.reopening(.chat("a")).reopening(.chat("b"))
-        let even = two.sharingEvenly(with: .chat("b"), among: [.terminal, .chat("a"), .chat("b")])
-        let frames = geometry(even).frames
-        XCTAssertEqual(frames[.terminal]!.width, frames[.chat("a")]!.width, accuracy: 1)
-        XCTAssertEqual(frames[.chat("a")]!.width, frames[.chat("b")]!.width, accuracy: 1)
-        XCTAssertEqual(frames[.tasks]?.width, geometry(two).frames[.tasks]?.width, "the cards' column keeps its width")
     }
 
     func testFoldingKeepsOneCardOpenPerColumn() {

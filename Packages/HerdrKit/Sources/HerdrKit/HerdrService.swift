@@ -475,6 +475,19 @@ public actor HerdrService {
         )
     }
 
+    /// Types `command` at the pane's shell prompt and presses Return, as
+    /// `herdr pane run` does.
+    public func runCommand(paneID: String, command: String) async throws {
+        _ = try await client().request(
+            method: "pane.send_text",
+            params: .object(["pane_id": .string(paneID), "text": .string(command)])
+        )
+        _ = try await client().request(
+            method: "pane.send_keys",
+            params: .object(["pane_id": .string(paneID), "keys": .array([.string("enter")])])
+        )
+    }
+
     /// Snaps herdr's server-side viewport for a pane to the bottom.
     ///
     /// HerdrM renders its own scrollback, so that viewport is invisible here —
@@ -600,15 +613,19 @@ public actor HerdrService {
     }
 
     /// Splits a pane in herdr's own layout (not the local ⌘D shell): a new shell
-    /// pane to the right of or below `paneID`, in `cwd` when given. Returns the new
-    /// pane id. Focus is left to the caller, as `createTab` does.
-    public func splitPane(paneID: String, direction: SplitDirection, cwd: String?) async throws -> String {
+    /// pane to the right of or below `paneID`, in `cwd` when given, its shell started
+    /// with `environment` added. Returns the new pane id. Focus is left to the caller,
+    /// as `createTab` does.
+    public func splitPane(
+        paneID: String, direction: SplitDirection, cwd: String?, environment: [String: String] = [:]
+    ) async throws -> String {
         var params: [String: JSONValue] = [
             "target_pane_id": .string(paneID),
             "direction": .string(direction.rawValue),
             "focus": .bool(false),
         ]
         if let cwd { params["cwd"] = .string(cwd) }
+        if !environment.isEmpty { params["env"] = .object(environment.mapValues { .string($0) }) }
         let result = try await client().request(method: "pane.split", params: .object(params))
         guard let newPaneID = result["pane"]?["pane_id"]?.stringValue
         else { throw HerdrError.malformedResponse("pane.split returned no pane.pane_id") }

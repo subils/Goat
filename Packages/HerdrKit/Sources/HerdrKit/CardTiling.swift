@@ -12,10 +12,6 @@ public enum TileCard: Hashable, Codable, Sendable {
     case terminal
     case tasks
     case agents
-    /// A subagent's chat, by agent id.
-    case chat(String)
-
-    public var isChat: Bool { if case .chat = self { true } else { false } }
 }
 
 /// `row`: children side by side, left to right. `column`: stacked, top to bottom.
@@ -136,7 +132,6 @@ public struct TileLayout: Codable, Equatable, Sendable {
 
     public var cards: [TileCard] { root.cards }
     public func contains(_ card: TileCard) -> Bool { root.path(to: card) != nil }
-    public var chats: [String] { cards.compactMap { if case .chat(let id) = $0 { id } else { nil } } }
 
     // MARK: Closing and opening
 
@@ -165,8 +160,7 @@ public struct TileLayout: Codable, Equatable, Sendable {
         var copy = self
         copy.root = root.replacing(at: parentPath, with: .split(axis, children, shares)).normalised()
         copy.folded.remove(card)
-        // A chat opens again from the Agents card, beside the others; only the cards keep a place.
-        if !card.isChat { copy.spots[card] = TileSpot(neighbour: neighbour, edge: edge, share: share) }
+        copy.spots[card] = TileSpot(neighbour: neighbour, edge: edge, share: share)
         return copy.tidied()
     }
 
@@ -181,9 +175,6 @@ public struct TileLayout: Codable, Equatable, Sendable {
         switch card {
         case .tasks where contains(.agents): return copy.inserting(card, .top, of: .agents)
         case .agents where contains(.tasks): return copy.inserting(card, .bottom, of: .tasks)
-        case .chat:
-            if let last = chats.last { return copy.inserting(card, .right, of: .chat(last)) }
-            return copy.inserting(card, .right, of: .terminal)
         default: return copy.inserting(card, toOuter: .right, share: 0.28)
         }
     }
@@ -261,20 +252,6 @@ public struct TileLayout: Codable, Equatable, Sendable {
         return resizing(path, shares: Array(repeating: 1 / Double(children.count), count: children.count))
     }
 
-    /// The cards among `cards` that sit side by side with `card` in its split share
-    /// what they hold between them evenly; the rest of the split keeps its room.
-    public func sharingEvenly(with card: TileCard, among cards: Set<TileCard>) -> TileLayout {
-        guard let path = root.path(to: card), !path.isEmpty,
-              case .split(let axis, let children, var shares)? = root.node(at: Array(path.dropLast())) else { return self }
-        let even = children.indices.filter { if case .card(let leaf) = children[$0] { cards.contains(leaf) } else { false } }
-        guard even.count > 1 else { return self }
-        let total = even.map { shares[$0] }.reduce(0, +)
-        for index in even { shares[index] = total / Double(even.count) }
-        var copy = self
-        copy.root = root.replacing(at: Array(path.dropLast()), with: .split(axis, children, shares))
-        return copy
-    }
-
     /// Whether `card` can fold: it is stacked with something that stays open.
     public func canFold(_ card: TileCard) -> Bool {
         guard card != .terminal, let path = root.path(to: card), let last = path.last,
@@ -335,13 +312,6 @@ public struct TileLayout: Codable, Equatable, Sendable {
         Self.automatic.filter(hidden.contains).reversed().reduce(self) { $0.reopening($1) }
     }
 
-    /// The same without chats, for keeping between launches: a chat is opened again by hand.
-    public var withoutChats: TileLayout {
-        var copy = self
-        for card in cards where card.isChat { copy = copy.removing(card) }
-        copy.spots = copy.spots.filter { !$0.key.isChat && !$0.value.neighbour.isChat }
-        return copy
-    }
 }
 
 extension TileNode {
@@ -426,7 +396,7 @@ public struct TileGeometry: Equatable, Sendable {
             }
         }
         // Whole points, rounding where each child ends rather than each length: an edge
-        // then depends only on what comes before it, so opening a chat on the left never
+        // then depends only on what comes before it, so a card resizing on the left never
         // nudges a card on the right by a pixel, and nothing is left over.
         var rounded: [CGFloat] = []
         var exact: CGFloat = 0

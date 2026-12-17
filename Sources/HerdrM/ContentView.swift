@@ -291,7 +291,7 @@ struct DetailView: View {
     /// Persisted here (Settings toggles the same key); the model mirrors it because
     /// selection logic there decides which panes stay attached.
     @AppStorage(TerminalDefaults.tabLayoutKey) private var tabLayoutEnabled = true
-    /// Local addition: Tasks, Agents and subagent chats beside a Claude session.
+    /// Local addition: Tasks and Agents beside a Claude session.
     @StateObject private var inspector = InspectorModel()
 
     var body: some View {

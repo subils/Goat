@@ -3,8 +3,7 @@ import HerdrKit
 import SwiftUI
 
 // Local addition (not upstream): the right panel's data. For the Claude session on
-// screen it keeps the task list, the subagents and the chats of the subagents that are
-// open. FSEvents says what changed and only that is read again. While the panel is
+// screen it keeps the task list and the subagents. FSEvents says what changed and only that is read again. While the panel is
 // hidden, or the selection isn't a Claude agent on this Mac, nothing is watched.
 
 enum InspectorDefaults {
@@ -43,8 +42,8 @@ enum InspectorSection: String, CaseIterable, Codable, Sendable {
     var card: TileCard { self == .tasks ? .tasks : .agents }
 }
 
-/// The layouts of the 200 sessions last changed, without their chats. A session left
-/// as it started stores nothing.
+/// The layouts of the 200 sessions last changed. A session left as it started stores
+/// nothing.
 struct InspectorSessionPreferences {
     var defaults: UserDefaults = .standard
     static let limit = 200
@@ -64,7 +63,6 @@ struct InspectorSessionPreferences {
     }
 
     func set(_ layout: TileLayout, for session: String) {
-        let layout = layout.withoutChats
         var all = self.all()
         all[session] = layout == .standard ? nil : Entry(layout: layout, at: Date().timeIntervalSince1970)
         if all.count > Self.limit {
@@ -76,12 +74,13 @@ struct InspectorSessionPreferences {
 
 extension AppModel {
     /// The session the panel is for: the selected agent's, when it's Claude on this Mac.
-    /// Other machines keep their transcripts on their own disk.
+    /// Other machines keep their transcripts on their own disk. A subagent opened beside
+    /// its main (SubagentPanes.swift) shows main's cards.
     var inspectableClaudeSession: String? {
         guard isClaudeHistorySelected, let entry = selectedEntry, entry.device.isLocal,
               let id = entry.agent.agentSession?.sessionID, ClaudeSessionInspector.isValid(id)
         else { return nil }
-        return id
+        return subagentPanes.links[id]?.session ?? id
     }
 
     /// Puts the keyboard back in the selected agent's terminal.
@@ -92,17 +91,13 @@ extension AppModel {
 
 @MainActor
 final class InspectorModel: ObservableObject {
-    /// Chats open at once; a new one past this closes the oldest.
-    static let maximumChats = 3
-
     @Published private(set) var sessionID: String?
     @Published private(set) var snapshot = ClaudeSessionSnapshot()
     /// What Tasks and Agents list: open work, what finished in the last five minutes and
     /// the rest folded (HerdrKit `RecentWork`).
     @Published private(set) var work = RecentSessionWork()
-    @Published private(set) var chats: [String: [ClaudeChatItem]] = [:]
     /// How the cards tile the window, as shown: without Tasks or Agents while they have
-    /// nothing to show. The open chats are the chat cards in it.
+    /// nothing to show.
     @Published private(set) var layout = TileLayout.standard
     /// A layout to spring to, asked for from outside the cards.
     @Published private(set) var layoutRequest: InspectorLayoutRequest?
@@ -114,7 +109,7 @@ final class InspectorModel: ObservableObject {
     /// The session's arrangement with every card in it, shown or not, so a card that
     /// comes back finds its place.
     private var arranged = TileLayout.standard
-    /// Each session's arrangement this run, chats included, so going back finds it as it was.
+    /// Each session's arrangement this run, so going back finds it as it was.
     private var sessionLayouts: [String: TileLayout] = [:]
     /// Tasks and Agents out of the layout now (nothing to show, or ✕).
     private var hidden: Set<TileCard> = Set(TileLayout.automatic)
@@ -128,9 +123,6 @@ final class InspectorModel: ObservableObject {
     private var clocks: [String: RecentSessionClock] = [:]
     /// The one timer for the lists: when the next finished item crosses five minutes.
     private var foldWake: DispatchWorkItem?
-
-    /// Subagents whose chat is open, in the order they were opened.
-    var chatAgentIDs: [String] { layout.chats }
 
     init() {
         worker.onUpdate = { [weak self] update in
@@ -152,14 +144,13 @@ final class InspectorModel: ObservableObject {
         // It runs inside a SwiftUI update (the host's onChange), where every published
         // write re-runs the view graph at once: write only what changes.
         self.sessionID = sessionID
-        if !chats.isEmpty { chats = [:] }
         if layoutRequest != nil { layoutRequest = nil }
         presenceWake?.cancel()
         foldWake?.cancel()
         guard let sessionID else {
             if snapshot != ClaudeSessionSnapshot() { snapshot = ClaudeSessionSnapshot() }
             if work != RecentSessionWork() { work = RecentSessionWork() }
-            worker.follow(nil, chats: [])
+            worker.follow(nil)
             return
         }
         // Every card is in the arrangement; a layout from before cards came and went may
@@ -182,7 +173,7 @@ final class InspectorModel: ObservableObject {
         }
         let next = arranged.hiding(hidden)
         if layout != next { layout = next }
-        worker.follow(sessionID, chats: layout.chats)
+        worker.follow(sessionID)
     }
 
     /// ✕ on Tasks or Agents: hidden in this session until something new turns up.
@@ -192,29 +183,12 @@ final class InspectorModel: ObservableObject {
         refreshVisibility()
     }
 
-    /// The layout with `agentID`'s chat opened, or closed when it's open. Opening one
-    /// past the limit closes the oldest.
-    func togglingChat(_ agentID: String) -> TileLayout {
-        let card = TileCard.chat(agentID)
-        if layout.contains(card) { return layout.removing(card) }
-        var next = layout
-        for old in layout.chats.prefix(max(0, layout.chats.count + 1 - Self.maximumChats)) { next = next.removing(.chat(old)) }
-        next = next.reopening(card)
-        // The terminal and its chats side by side get equal widths.
-        return next.sharingEvenly(with: card, among: Set([.terminal] + next.cards.filter(\.isChat)))
-    }
-
     func setLayout(_ layout: TileLayout) {
         guard let sessionID, layout != self.layout else { return }
-        let chatsChanged = layout.chats != self.layout.chats
         self.layout = layout
         arranged = layout.restoring(hidden)
         sessionLayouts[sessionID] = arranged
         preferences.set(arranged, for: sessionID)
-        if chatsChanged {
-            chats = chats.filter { layout.chats.contains($0.key) }
-            worker.set(chats: layout.chats)
-        }
     }
 
     /// Brings back a card hidden with ✕, springing into place as if done on the cards.
@@ -226,19 +200,15 @@ final class InspectorModel: ObservableObject {
 
     private func apply(_ update: InspectorWorker.Update) {
         guard update.session == sessionID else { return }
-        if let snapshot = update.snapshot {
-            if snapshot != self.snapshot { self.snapshot = snapshot }
-            snapshots[update.session] = snapshot
-            let first = awaitingFirstRead
-            awaitingFirstRead = false
-            let now = Date()
-            clocks[update.session, default: RecentSessionClock()].observe(snapshot, now: now)
-            refreshWork(update.session, now: now, immediate: first)
-            refreshVisibility()
-        }
-        for (agent, items) in update.chats where layout.chats.contains(agent) && chats[agent] != items {
-            chats[agent] = items
-        }
+        let snapshot = update.snapshot
+        if snapshot != self.snapshot { self.snapshot = snapshot }
+        snapshots[update.session] = snapshot
+        let first = awaitingFirstRead
+        awaitingFirstRead = false
+        let now = Date()
+        clocks[update.session, default: RecentSessionClock()].observe(snapshot, now: now)
+        refreshWork(update.session, now: now, immediate: first)
+        refreshVisibility()
     }
 
     // MARK: Cards that come and go
@@ -308,8 +278,7 @@ final class InspectorModel: ObservableObject {
 final class InspectorWorker: @unchecked Sendable {
     struct Update: Sendable {
         let session: String
-        let snapshot: ClaudeSessionSnapshot?
-        let chats: [String: [ClaudeChatItem]]
+        let snapshot: ClaudeSessionSnapshot
     }
 
     var onUpdate: ((Update) -> Void)?
@@ -317,9 +286,6 @@ final class InspectorWorker: @unchecked Sendable {
     private let queue = DispatchQueue(label: "goat.inspector", qos: .utility)
     // Only touched on `queue`.
     private var inspector: ClaudeSessionInspector?
-    private var readers: [String: (url: URL, chat: ClaudeAgentChat)] = [:]
-    /// The chats asked for; one whose transcript can't be found yet waits here.
-    private var wanted: [String] = []
     private var stream: FSEventStreamRef?
     private var streamPaths: [String] = []
 
@@ -330,14 +296,11 @@ final class InspectorWorker: @unchecked Sendable {
         queue.async { [self] in
             if let stream { Self.stop(stream); self.stream = nil; streamPaths = [] }
             inspector = nil
-            readers = [:]
         }
     }
 
-    func follow(_ session: String?, chats: [String]) {
+    func follow(_ session: String?) {
         queue.async { [self] in
-            readers = [:]
-            wanted = chats
             if let stream { Self.stop(stream); self.stream = nil; streamPaths = [] }
             guard let session else { inspector = nil; return }
             // FSEvents reports real paths, so compare against the resolved folder.
@@ -348,43 +311,14 @@ final class InspectorWorker: @unchecked Sendable {
         }
     }
 
-    func set(chats: [String]) {
-        queue.async { [self] in
-            wanted = chats
-            readers = readers.filter { chats.contains($0.key) }
-            let opened = openWanted()
-            guard let session = inspector?.sessionID, !opened.isEmpty else { return }
-            deliver(Update(session: session, snapshot: nil, chats: opened))
-        }
-    }
-
-    /// Opens the wanted chats that aren't open yet; returns what they hold.
-    private func openWanted() -> [String: [ClaudeChatItem]] {
-        var opened: [String: [ClaudeChatItem]] = [:]
-        for agent in wanted where readers[agent] == nil {
-            guard let url = inspector?.transcript(ofAgent: agent) else { continue }
-            var chat = ClaudeAgentChat(transcript: url)
-            chat.update()
-            readers[agent] = (url, chat)
-            opened[agent] = chat.items
-        }
-        return opened
-    }
-
     private func refresh(_ paths: [String]?) {
         guard var inspector else { return }
         let before = inspector.snapshot
         let snapshot = inspector.refresh(changed: paths)
         self.inspector = inspector
-        var chats = openWanted()
-        for (agent, reader) in readers where chats[agent] == nil && (paths == nil || paths!.contains(reader.url.path)) {
-            var chat = reader.chat
-            if chat.update() || paths == nil { chats[agent] = chat.items }
-            readers[agent] = (reader.url, chat)
-        }
         if inspector.watchedPaths != streamPaths { watch(inspector.watchedPaths) }
-        if snapshot != before || !chats.isEmpty || paths == nil {
-            deliver(Update(session: inspector.sessionID, snapshot: snapshot, chats: chats))
+        if snapshot != before || paths == nil {
+            deliver(Update(session: inspector.sessionID, snapshot: snapshot))
         }
     }
 

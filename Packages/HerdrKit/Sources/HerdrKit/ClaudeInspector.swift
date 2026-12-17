@@ -2,7 +2,8 @@ import Darwin
 import Foundation
 
 // Local addition (not upstream): what Goat's right panel shows for a Claude Code session,
-// meaning its task list, its subagents and a subagent's conversation as a chat.
+// meaning its task list and its subagents. (A subagent opens in Claude Code itself:
+// ClaudeSubagentFork.swift.)
 //
 // All of it comes from files Claude Code writes under ~/.claude. They are only read,
 // never written, and always incrementally: a transcript is read once up to its end,
@@ -153,47 +154,6 @@ public struct ClaudeSessionSnapshot: Equatable, Sendable {
         self.main = main
         self.agents = agents
         self.found = found
-    }
-}
-
-// MARK: - Chat
-
-public struct ClaudeToolStep: Equatable, Identifiable, Sendable {
-    public enum State: String, Sendable { case running, done, failed }
-    public let id: String
-    public let tool: String
-    /// One line: the file, the command's description, the search…
-    public let summary: String
-    public var state: State
-
-    public init(id: String, tool: String, summary: String, state: State = .running) {
-        self.id = id
-        self.tool = tool
-        self.summary = summary
-        self.state = state
-    }
-}
-
-public struct ClaudeChatItem: Equatable, Identifiable, Sendable {
-    public enum Kind: Equatable, Sendable {
-        /// What the agent was asked: by the session that started it, or a later message.
-        case prompt(String)
-        /// The agent's own text.
-        case reply(String)
-        /// Tools it used in a row, folded into one line.
-        case steps([ClaudeToolStep])
-        /// "Interrupted" and the like.
-        case notice(String)
-    }
-
-    public let id: String
-    public var kind: Kind
-    public let timestamp: Date?
-
-    public init(id: String, kind: Kind, timestamp: Date? = nil) {
-        self.id = id
-        self.kind = kind
-        self.timestamp = timestamp
     }
 }
 
@@ -592,101 +552,6 @@ struct ClaudeAgentTrack: Sendable {
     }
 }
 
-// MARK: - The chat
-
-/// A subagent's transcript as a chat: what it was asked, what it answered, and its tool
-/// calls folded into one line per run. Thinking, tool output and meta records stay out.
-public struct ClaudeAgentChat: Sendable {
-    public private(set) var items: [ClaudeChatItem] = []
-    private var follower: JSONLFollower
-    private var steps: [String: (item: Int, step: Int)] = [:]
-    private var replyMessage: String?
-    /// Longest text kept for one message, so a runaway reply can't stall the view.
-    public static let textLimit = 24_000
-
-    public init(transcript: URL) { follower = JSONLFollower(url: transcript) }
-
-    /// Reads what was added. Returns true when the chat changed.
-    @discardableResult
-    public mutating func update() -> Bool {
-        let before = items
-        var reader = follower
-        if reader.read({ consume($0) }) {
-            self = ClaudeAgentChat(transcript: reader.url)
-            reader = JSONLFollower(url: reader.url)
-            reader.read { consume($0) }
-        }
-        follower = reader
-        return items != before
-    }
-
-    public mutating func consume(_ line: Data) {
-        guard let record = TranscriptLine.object(line), record["isMeta"] as? Bool != true else { return }
-        let type = record["type"] as? String
-        let uuid = record["uuid"] as? String ?? UUID().uuidString
-        let date = TranscriptLine.date(record)
-        let messageID = (record["message"] as? [String: Any])?["id"] as? String
-        if type == "assistant" {
-            for (index, block) in TranscriptLine.blocks(record).enumerated() {
-                switch block["type"] as? String {
-                case "text":
-                    guard let text = (block["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty
-                    else { continue }
-                    if let messageID, messageID == replyMessage, case .reply(let earlier)? = items.last?.kind {
-                        items[items.count - 1].kind = .reply(Self.clip(earlier + "\n\n" + text))
-                    } else {
-                        items.append(ClaudeChatItem(id: "\(uuid)-\(index)", kind: .reply(Self.clip(text)), timestamp: date))
-                    }
-                    replyMessage = messageID
-                case "tool_use":
-                    guard let id = block["id"] as? String, steps[id] == nil else { continue }
-                    let name = block["name"] as? String ?? "Tool"
-                    let step = ClaudeToolStep(
-                        id: id, tool: name,
-                        summary: TranscriptLine.summary(tool: name, input: block["input"] as? [String: Any] ?? [:])
-                    )
-                    if case .steps(var run)? = items.last?.kind {
-                        run.append(step)
-                        items[items.count - 1].kind = .steps(run)
-                        steps[id] = (items.count - 1, run.count - 1)
-                    } else {
-                        items.append(ClaudeChatItem(id: "\(uuid)-\(index)", kind: .steps([step]), timestamp: date))
-                        steps[id] = (items.count - 1, 0)
-                    }
-                    replyMessage = nil
-                default: continue
-                }
-            }
-        } else if type == "user" {
-            var texts: [String] = []
-            for block in TranscriptLine.blocks(record) {
-                switch block["type"] as? String {
-                case "tool_result":
-                    guard let id = block["tool_use_id"] as? String, let place = steps[id],
-                          case .steps(var run) = items[place.item].kind else { continue }
-                    run[place.step].state = block["is_error"] as? Bool == true ? .failed : .done
-                    items[place.item].kind = .steps(run)
-                case "text":
-                    if let text = block["text"] as? String { texts.append(text) }
-                default: continue
-                }
-            }
-            let text = texts.joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty else { return }
-            replyMessage = nil
-            if TranscriptLine.isInterruption(text) {
-                items.append(ClaudeChatItem(id: uuid, kind: .notice("Interrupted"), timestamp: date))
-            } else {
-                items.append(ClaudeChatItem(id: uuid, kind: .prompt(Self.clip(text)), timestamp: date))
-            }
-        }
-    }
-
-    static func clip(_ text: String) -> String {
-        text.count > textLimit ? String(text.prefix(textLimit)) + "\n\n…" : text
-    }
-}
-
 // MARK: - The whole session
 
 /// Everything the panel shows for one session. Call `refresh` with the paths that
@@ -732,11 +597,6 @@ public struct ClaudeSessionInspector: Sendable {
         let tasks = claude.appendingPathComponent("tasks")
         guard let projectFolder, FileManager.default.fileExists(atPath: tasks.path) else { return [claude.path] }
         return [projectFolder.path, sessionsFolder.path, tasks.path]
-    }
-
-    public func transcript(ofAgent id: String) -> URL? {
-        guard id.hasPrefix("agent-"), !id.contains("/"), !id.contains("..") else { return nil }
-        return subagentsFolder?.appendingPathComponent(id + ".jsonl")
     }
 
     private struct Meta: Decodable, Sendable {

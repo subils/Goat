@@ -3,8 +3,8 @@ import HerdrKit
 import SwiftUI
 
 // Local addition (not upstream): beside a Claude session every pane is a floating card,
-// Aster's one card (`floatingCard()`): the terminal, Tasks, Agents and each open subagent
-// chat, `Theme.cardGap` apart on the window's material. They tile the
+// Aster's one card (`floatingCard()`): the terminal, Tasks and Agents, `Theme.cardGap`
+// apart on the window's material. They tile the
 // window (HerdrKit's `TileLayout`): no gaps, a card alone in a column is as tall as it.
 // Any card moves by its title bar onto another card's side, or into its place; the gaps
 // between cards are handles that resize them.
@@ -34,38 +34,29 @@ struct InspectorHost<Content: View>: View {
             work: inspector.work,
             layout: inspector.layout,
             request: inspector.layoutRequest,
-            chats: Dictionary(uniqueKeysWithValues: inspector.layout.chats.map {
-                ($0, InspectorChatCard(id: $0, agent: inspector.agent($0), items: inspector.chats[$0] ?? []))
-            }),
+            openAgentIDs: session.map { session in
+                inspector.snapshot.agents.map(\.id).filter { model.subagentPane(session: session, agent: $0) != nil }
+            } ?? [],
             actions: InspectorActions(
                 setLayout: { inspector.setLayout($0) },
                 dismiss: { inspector.dismiss($0) },
-                togglingChat: { inspector.togglingChat($0) },
-                openMain: { model.focusSelectedTerminal() },
-                showClaudeView: {
-                    visible = false
-                    model.focusSelectedTerminal()
-                }
+                toggleAgent: { id in
+                    if let agent = inspector.agent(id) { model.toggleSubagentPane(agent) }
+                },
+                openMain: { model.focusInspectedMain() }
             )
         )
         .onChange(of: shown ? session : nil, initial: true) { _, session in inspector.follow(session) }
     }
 }
 
-struct InspectorChatCard: Identifiable, Equatable {
-    let id: String
-    let agent: ClaudeAgentSummary?
-    let items: [ClaudeChatItem]
-}
-
 struct InspectorActions {
     var setLayout: (TileLayout) -> Void = { _ in }
     /// ✕ on Tasks or Agents: hidden in this session until something new turns up.
     var dismiss: (TileCard) -> Void = { _ in }
-    /// The layout with a chat opened or closed.
-    var togglingChat: (String) -> TileLayout? = { _ in nil }
+    /// A subagent opened in Claude Code beside main, or closed when it is open.
+    var toggleAgent: (String) -> Void = { _ in }
     var openMain: () -> Void = {}
-    var showClaudeView: () -> Void = {}
 }
 
 /// A layout asked for from outside the cards (the titlebar's reopen buttons), to be
@@ -113,7 +104,8 @@ struct InspectorFloatingLayout<Terminal: View>: View {
     var work: RecentSessionWork? = nil
     let layout: TileLayout
     var request: InspectorLayoutRequest? = nil
-    let chats: [String: InspectorChatCard]
+    /// Subagents open in a pane of their own beside main (SubagentPanes.swift).
+    var openAgentIDs: [String] = []
     let actions: InspectorActions
     var still: InspectorStill? = nil
 
@@ -223,7 +215,7 @@ struct InspectorFloatingLayout<Terminal: View>: View {
         .onChange(of: request) { _, request in if let request { change(to: request.layout) } }
     }
 
-    /// The terminal first, then the cards, then the chats: a stable order, so the
+    /// The terminal first, then the cards: a stable order, so the
     /// terminal's view is never moved in the hierarchy.
     private static func order(_ cards: some Sequence<TileCard>) -> [TileCard] {
         func rank(_ card: TileCard) -> String {
@@ -231,7 +223,6 @@ struct InspectorFloatingLayout<Terminal: View>: View {
             case .terminal: "0"
             case .tasks: "1"
             case .agents: "2"
-            case .chat(let id): "3" + id
             }
         }
         return cards.sorted { rank($0) < rank($1) }
@@ -258,7 +249,7 @@ struct InspectorFloatingLayout<Terminal: View>: View {
             terminal
                 .frame(width: max(0, size.width), height: max(0, size.height), alignment: .topLeading)
                 .frame(width: frame.width, height: frame.height, alignment: .topLeading)
-                // Aster's one card system: the same card as Tasks, Agents and the chats.
+                // Aster's one card system: the same card as Tasks and Agents.
                 .floatingCard(shown: terminalCard)
         case .tasks, .agents:
             let section: InspectorSection = card == .tasks ? .tasks : .agents
@@ -277,17 +268,6 @@ struct InspectorFloatingLayout<Terminal: View>: View {
             .floatingCard()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("inspector.card.\(section.rawValue)")
-        case .chat(let id):
-            let chat = chats[id]
-            SubagentChatView(
-                agent: chat?.agent, items: chat?.items ?? [],
-                folded: shown.folded.contains(card),
-                fold: shown.canFold(card) ? { change(to: layout.togglingFold(card)) } : nil,
-                showInClaude: actions.showClaudeView,
-                close: { change(to: layout.removing(card)) }
-            )
-            .frame(width: frame.width, height: frame.height, alignment: .top)
-            .floatingCard()
         }
     }
 
@@ -323,9 +303,9 @@ struct InspectorFloatingLayout<Terminal: View>: View {
             InspectorTasksBody(list: snapshot.tasks, work: listed.tasks)
         case .agents:
             InspectorAgentsBody(
-                main: snapshot.main, work: listed.agents, openAgentIDs: layout.chats,
+                main: snapshot.main, work: listed.agents, openAgentIDs: openAgentIDs,
                 openMain: actions.openMain,
-                toggle: { id in if let next = actions.togglingChat(id) { change(to: next) } }
+                toggle: actions.toggleAgent
             )
         }
     }
@@ -335,7 +315,6 @@ struct InspectorFloatingLayout<Terminal: View>: View {
         case .terminal: String(localized: "Terminal")
         case .tasks: String(localized: "Tasks")
         case .agents: String(localized: "Agents")
-        case .chat(let id): chats[id]?.agent?.name ?? String(localized: "Agent")
         }
     }
 
@@ -568,7 +547,6 @@ private struct InspectorDragLabel: View {
         case .terminal: "terminal"
         case .tasks: InspectorSection.tasks.symbol
         case .agents: InspectorSection.agents.symbol
-        case .chat: "text.bubble"
         }
     }
 

@@ -3,8 +3,8 @@ import AppKit
 import HerdrKit
 import SwiftUI
 
-// Local addition, Debug builds only: renders the floating cards, a subagent's chat, a
-// card being carried and frame-by-frame layout changes to PNG files, in light and dark, from made-up data, then quits. Nothing appears
+// Local addition, Debug builds only: renders the floating cards, a subagent open in a
+// pane beside main, a card being carried and frame-by-frame layout changes to PNG files, in light and dark, from made-up data, then quits. Nothing appears
 // on screen (no Dock icon, an invisible window off every display) and nothing is read
 // from ~/.claude. The terminal in the split is a picture of one: Ghostty draws with
 // Metal, which a window capture doesn't see.
@@ -33,17 +33,12 @@ enum InspectorSnapshots {
             return
         }
         let side = TileLayout.standard.moving(.tasks, to: .edge(.agents, .left))
-        let chat = TileLayout.standard.reopening(.chat(data.chat.id))
-        let twoChats = chat.reopening(.chat(data.secondChat.id)).removing(.tasks)
-            .sharingEvenly(with: .terminal, among: [.terminal, .chat(data.chat.id), .chat(data.secondChat.id)])
         // Carrying Agents from beside Tasks to under it, the way the user tried it.
         let under = point(in: side.removing(.agents), wide, card: .tasks) { CGPoint(x: $0.midX + 20, y: $0.maxY - 70) }
         for dark in [false, true] {
             let suffix = dark ? "dark" : "light"
             shot(scene(data, layout: .standard, still: InspectorStill(hoveredHandle: 1)), wide, dark, folder, "tiles-stacked-\(suffix)")
             shot(scene(data, layout: side), wide, dark, folder, "tiles-side-\(suffix)")
-            shot(scene(data, layout: chat), CGSize(width: 1600, height: 860), dark, folder, "tiles-chat-\(suffix)")
-            shot(scene(data, layout: twoChats), CGSize(width: 1680, height: 860), dark, folder, "tiles-two-chats-\(suffix)")
             shot(scene(data, layout: side, still: InspectorStill(drag: (.agents, under))), wide, dark, folder, "tiles-drag-\(suffix)")
             shot(panesScene(data), wide, dark, folder, "tiles-panes-\(suffix)")
             shot(scene(data, layout: TileLayout.standard.hiding(Set(TileLayout.automatic))), wide, dark, folder, "tiles-nothing-\(suffix)")
@@ -73,7 +68,6 @@ enum InspectorSnapshots {
             ("stack", side, TileLayout.standard),
             ("close", TileLayout.standard, TileLayout.standard.removing(.tasks)),
             ("reopen", TileLayout.standard.removing(.tasks), TileLayout.standard),
-            ("chat", TileLayout.standard, chat),
             ("fold", TileLayout.standard, TileLayout.standard.togglingFold(.tasks)),
             ("resize", TileLayout.standard, TileLayout.standard.resizing([], shares: [0.6, 0.4])),
             // Cards that come and go with what they show.
@@ -153,7 +147,7 @@ enum InspectorSnapshots {
             Window {
                 InspectorFloatingLayout(
                     terminal: FakeClaudeTerminal(), floating: true, snapshot: stage.snapshot, work: stage.work,
-                    layout: .standard, chats: [:], actions: InspectorActions()
+                    layout: .standard, actions: InspectorActions()
                 )
             }
             .environment(\.inspectorDoneExpanded, stage.expanded)
@@ -328,36 +322,39 @@ enum InspectorSnapshots {
         return Window {
             InspectorFloatingLayout(
                 terminal: terminal, floating: true, snapshot: data.snapshot, layout: .standard,
-                chats: [:], actions: InspectorActions()
+                actions: InspectorActions()
             )
         }
     }
 
     /// herdr's split panes beside the cards: the terminal's tile gives its card up and
-    /// each pane is a card of its own, with its header, all `Theme.cardGap` apart.
+    /// each pane is a card of its own, with its header, all `Theme.cardGap` apart. The
+    /// second pane is a subagent opened from the Agents card: its row is selected and its
+    /// header has the subagent's name and a ✕.
     @MainActor
     private static func panesScene(_ data: Sample) -> some View {
         let panes = VStack(spacing: 0) {
             FakeClaudeTerminal.Bar(pill: nil)
             HStack(spacing: Theme.cardGap) {
                 FakeClaudeTerminal(headed: true).floatingCard()
-                FakeShell().floatingCard()
+                FakeSubagent().floatingCard()
             }
             .padding(.top, Theme.cardGap - (Aster.barZone - Aster.barTop - Aster.barHeight))
         }
         return Window {
             InspectorFloatingLayout(
                 terminal: panes, floating: true, terminalCard: false, snapshot: data.snapshot, layout: .standard,
-                chats: [:], actions: InspectorActions()
+                openAgentIDs: ["agent-tests"], actions: InspectorActions()
             )
         }
     }
 
-    private struct FakeShell: View {
+    private struct FakeSubagent: View {
         var body: some View {
             VStack(spacing: 0) {
-                PaneHeader(kind: nil, name: "zsh", folder: "~/Developer/settings-demo")
-                Text(verbatim: "~/Developer/settings-demo % swift test\nBuilding for debugging...\n[12/12] Linking\nTest Suite 'All tests' passed")
+                PaneHeader(kind: "claude", name: "Write the theme tests", folder: "~/Developer/settings-demo",
+                           focused: false, close: {})
+                Text(verbatim: "❯ Write tests for the new dark mode toggle in Settings.\n\n  Read 3 files, ran 1 shell command\n\n⏺ The choice lives in ThemeStore, saved under app.theme.")
                     .font(.system(size: ui(12.5), design: .monospaced))
                     .foregroundStyle(Theme.defaultTerminalForeground)
                     .padding(.horizontal, ui(16))
@@ -383,17 +380,16 @@ enum InspectorSnapshots {
 
     @MainActor
     private static func scene(_ data: Sample, layout: TileLayout, still: InspectorStill? = nil) -> some View {
-        scene(data.snapshot, layout: layout, chats: [data.chat, data.secondChat], still: still)
+        scene(data.snapshot, layout: layout, still: still)
     }
 
     @MainActor
-    private static func scene(_ snapshot: ClaudeSessionSnapshot, layout: TileLayout, chats: [InspectorChatCard] = [],
+    private static func scene(_ snapshot: ClaudeSessionSnapshot, layout: TileLayout,
                               still: InspectorStill? = nil) -> some View {
         Window {
             InspectorFloatingLayout(
                 terminal: FakeClaudeTerminal(),
                 floating: true, snapshot: snapshot, layout: layout,
-                chats: Dictionary(uniqueKeysWithValues: chats.map { ($0.id, $0) }),
                 actions: InspectorActions(), still: still
             )
         }
@@ -417,7 +413,6 @@ enum InspectorSnapshots {
                 InspectorFloatingLayout(
                     terminal: FakeClaudeTerminal(),
                     floating: true, snapshot: data.snapshot, layout: stage.layout, request: stage.request,
-                    chats: Dictionary(uniqueKeysWithValues: [data.chat, data.secondChat].map { ($0.id, $0) }),
                     actions: InspectorActions(setLayout: { stage.layout = $0 }), still: stage.still
                 )
             }
@@ -482,8 +477,6 @@ enum InspectorSnapshots {
     /// A made-up session: a settings change with a plan and three helpers.
     private struct Sample {
         let snapshot: ClaudeSessionSnapshot
-        let chat: InspectorChatCard
-        let secondChat: InspectorChatCard
 
         init(now: Date) {
             let tasks = ClaudeTaskList(tasks: [
@@ -513,42 +506,6 @@ enum InspectorSnapshots {
                 tasks: tasks, main: ClaudeMainAgent(status: .working, tokens: 84_200, started: now.addingTimeInterval(-3_000)),
                 agents: agents, found: true
             )
-            let contrast = agents[2]
-            func steps(_ list: [(String, String, ClaudeToolStep.State)]) -> ClaudeChatItem.Kind {
-                .steps(list.enumerated().map { ClaudeToolStep(id: "\($0.offset)-\($0.element.1)", tool: $0.element.0, summary: $0.element.1, state: $0.element.2) })
-            }
-            chat = InspectorChatCard(id: tests.id, agent: tests, items: [
-                ClaudeChatItem(id: "1", kind: .prompt("""
-                    Write tests for the new dark mode toggle in Settings. Cover: the default follows the system, \
-                    choosing Dark or Light sticks after a relaunch, and the toggle updates open windows at once. \
-                    Use the existing XCTest target and keep each test short.
-                    """)),
-                ClaudeChatItem(id: "2", kind: .reply("I'll look at how Settings stores the theme first, then write the tests.")),
-                ClaudeChatItem(id: "3", kind: steps([("Grep", "appTheme", .done), ("Read", "Settings/AppearanceView.swift", .done), ("Read", "Theme/ThemeStore.swift", .done)])),
-                ClaudeChatItem(id: "4", kind: .reply("""
-                    The choice lives in `ThemeStore`, saved under **app.theme**. Its default is `system`, so the first test is:
-
-                    ```swift
-                    func testDefaultFollowsTheSystem() {
-                        XCTAssertEqual(ThemeStore(defaults: .empty).choice, .system)
-                    }
-                    ```
-                    """)),
-                ClaudeChatItem(id: "5", kind: steps([("Write", "Tests/ThemeStoreTests.swift", .done), ("Edit", "Tests/ThemeStoreTests.swift", .failed), ("Edit", "Tests/ThemeStoreTests.swift", .done), ("Bash", "Run the test suite", .running)])),
-            ])
-            secondChat = InspectorChatCard(id: contrast.id, agent: contrast, items: [
-                ClaudeChatItem(id: "c1", kind: .prompt("Measure the contrast of the text colours against both backgrounds and list any below 4.5:1.")),
-                ClaudeChatItem(id: "c2", kind: steps([("Read", "Theme/Colors.swift", .done), ("Bash", "Compute contrast ratios", .done)])),
-                ClaudeChatItem(id: "c3", kind: .reply("""
-                    Two fall short in dark mode:
-
-                    - **Secondary text** on the sidebar: 4.1:1
-                    - **Tertiary text** on cards: 3.6:1
-
-                    Raising each by about 8 % lightness clears 4.5:1.
-                    """)),
-                ClaudeChatItem(id: "c4", kind: steps([("Read", "Theme/Colors.swift", .running)])),
-            ])
         }
     }
 

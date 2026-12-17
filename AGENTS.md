@@ -226,10 +226,9 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   would otherwise show for 120 ms). The drag payload is `PaneDrag` (an app-only UTType,
   `com.gsubils.goat.pane`), shared with the tiles. `IsolatedMoveTests` run `pane.move`
   against a herdr started for the test (`HERDRM_E2E_ISOLATED_SOCKET`), never the user's.
-- **Right panel** (`Inspector*.swift`, `SubagentChatView.swift`; reader in HerdrKit
-  `ClaudeInspector.swift`). For the selected Claude agent on this Mac, **Tasks**, **Agents**
-  and each open subagent chat (up to 3; a 4th closes the oldest) are cards beside the
-  content card. One card system, Aster's: every one of them is `floatingCard()` with
+- **Right panel** (`Inspector*.swift`, `SubagentPanes.swift`; reader in HerdrKit
+  `ClaudeInspector.swift`, `ClaudeSubagentFork.swift`). For the selected Claude agent on
+  this Mac, **Tasks** and **Agents** are cards beside the content card. One card system, Aster's: every one of them is `floatingCard()` with
   `Theme.cardGap` between them and to the window's edge, straight on `WindowMaterial`, no
   backdrop of their own and no dividers.
   - The bar and the terminal are one tile, `.terminal` (DetailView's `content` inside
@@ -249,9 +248,52 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     card, so they don't flicker as cards make room.
   - The gap between two open cards is a handle: drag (each side keeps
     `InspectorTiling.minimum`), double-click evens the split. Fold works only in a column
-    and a column keeps one card open. Chats open beside the terminal and share its width
-    evenly; they keep no place. Saved per session in `inspector.tileLayouts` without chats
-    (only non-standard ones, newest 200); chats are remembered per session for the run only.
+    and a column keeps one card open. Saved per session in `inspector.tileLayouts` (only
+    non-standard ones, newest 200).
+  - **A subagent opens in Claude Code itself** (user, 17/12/2026: "el chat aquest que s'obre
+    en agents, per què és una simulació? El que hauria de ser és un chat de Claude Code amb
+    el prompt que li ha enviat main al subagent, però que estigui dins de Claude Code").
+    Goat's own chat card (`SubagentChatView`, `ClaudeAgentChat`, `TileCard.chat`) is gone;
+    don't bring a native transcript view back. A click on a subagent row splits main's pane
+    in herdr (`pane.split` with `env`, to the right) and types `exec /bin/sh
+    "$GOAT_SUBAGENT_SCRIPT"`: the script (`ClaudeSubagentFork.script`, written to
+    `Application Support/HerdrM/goat-subagent.sh` when it differs) runs `claude --resume
+    <subagents/agent-<id>.jsonl> --fork-session --session-id <fork> --name <subagent>`, and
+    when Claude Code exits the pane closes. The same click, or the ✕ in the pane's header
+    (`PaneHeader.close`, shown only for these panes, with the subagent's name), closes it.
+    What was checked with Claude Code 2.1.351 (isolated server, haiku):
+    - Claude's own live subagent view ("↓ to manage", enter: "From main", the prompt, its
+      work, "Message @agent…") lives only inside main's process and pane, and goes when the
+      subagent finishes ("/tasks to see subagents"). Nothing opens it from outside; `claude
+      agents` / `attach` are for background sessions.
+    - `--resume <agent id>` finds nothing. `--resume <path>` opens the transcript, but
+      without `--fork-session` it runs under main's session id (a second process claiming
+      main's session, writing into `subagents/`): always fork.
+    - A fork writes nothing until a message is sent: only looked at, it leaves no transcript
+      and no `/resume` entry (and `sessions/<pid>.json` goes with the process, SIGTERM
+      included). Talked to, it is a real session in the project's folder, named after the
+      subagent, and stays (it is the user's conversation). The fork id is a hash of main's
+      session and the agent id (`ClaudeSubagentFork.sessionID`, a version-8 UUID, which
+      Claude accepts), so opening the subagent again resumes that conversation
+      (`claude --resume <fork>`).
+    - A resume is a snapshot, and a transcript cut mid-call opens as "Interrupted · What
+      should Claude do instead?". So a working subagent opens from a copy without its
+      unanswered calls (`ClaudeSubagentFork.settled`, in `$TMPDIR/Goat-subagents`, removed
+      by the script on exit; leftovers older than a day go at the next open), and the
+      script restarts Claude Code on the full transcript once `.meta.json` says
+      `"finished": true`, unless something was sent meanwhile (a draft being typed at that
+      moment is lost). Live tailing in a second process isn't possible.
+    - The pane is found by its Claude session (herdr's `agent_session`, reported by the
+      herdr integration's SessionStart hook, `fork` included) or, until then, the pane just
+      split (`SubagentPanes.opening`). `SubagentPanes.links` (UserDefaults
+      `subagentPanes.links`, newest 200) maps a fork to its main and subagent: while a fork's
+      pane is selected the cards stay main's (`inspectableClaudeSession`), and the main row
+      focuses main's pane (`focusInspectedMain`). The fork is an ordinary herdr agent, so it
+      shows in the sidebar's agent list too.
+    - Test only against an isolated server, with a `claude` wrapper adding `--setting-sources
+      project,local` and the herdr hook in the test project's settings (without it nothing
+      reports sessions); `ClaudeSubagentForkTests` run the script against a stand-in
+      `claude`.
   - **Tasks and Agents show only with something to show** (user's order, 17/12/2026: "que
     esto solo salga si hay tasks o hay agentes… si no, oculto automático… que sea cómodo").
     A card counts only what is under way or finished in the last five minutes (below):

@@ -265,7 +265,7 @@ final class ClaudeInspectorTests: XCTestCase {
         XCTAssertFalse(missing.refresh().found)
         var bad = ClaudeSessionInspector(sessionID: "../../etc", claude: root)
         XCTAssertFalse(bad.refresh().found)
-        XCTAssertNil(inspector().transcript(ofAgent: "agent-../x"))
+        XCTAssertNil(ClaudeSubagentFork.transcript(session: "../../etc", agent: "agent-a1", claude: root))
     }
 
     // MARK: Reading incrementally
@@ -290,45 +290,6 @@ final class ClaudeInspectorTests: XCTestCase {
         lines = []
         XCTAssertTrue(follower.read { lines.append(String(decoding: $0, as: UTF8.self)) })
         XCTAssertEqual(lines, ["{\"b\":1}"])
-    }
-
-    // MARK: Chat
-
-    func testASubagentReadsAsAChat() throws {
-        let url = subagents.appendingPathComponent("agent-a1.jsonl")
-        try append(url, [
-            user("Find where the tabs are drawn", at: 0, sidechain: true),
-            ["type": "attachment", "uuid": UUID().uuidString],
-            assistant(["type": "thinking", "thinking": "hmm"], message: "s1", at: 1),
-            assistant(["type": "text", "text": "Looking at the sources."], message: "s1", at: 1),
-            assistant(toolUse("toolu_1", "Grep", ["pattern": "TabStrip"]), message: "s1", at: 2),
-            assistant(toolUse("toolu_2", "Read", ["file_path": "/x/Sources/HerdrM/TabStrip.swift"]), message: "s1", at: 2),
-            result("toolu_1", at: 3),
-            result("toolu_2", at: 3, error: true),
-            assistant(toolUse("toolu_3", "Bash", ["command": "ls", "description": "List the folder"]), message: "s2", at: 4),
-        ])
-        var chat = ClaudeAgentChat(transcript: url)
-        XCTAssertTrue(chat.update())
-        XCTAssertEqual(chat.items.count, 3)
-        XCTAssertEqual(chat.items[0].kind, .prompt("Find where the tabs are drawn"))
-        XCTAssertEqual(chat.items[1].kind, .reply("Looking at the sources."))
-        guard case .steps(let steps) = chat.items[2].kind else { return XCTFail("tools fold into one item") }
-        XCTAssertEqual(steps.map(\.summary), ["TabStrip", "HerdrM/TabStrip.swift", "List the folder"])
-        XCTAssertEqual(steps.map(\.state), [.done, .failed, .running])
-
-        XCTAssertFalse(chat.update(), "nothing new, nothing changes")
-
-        try append(url, [
-            result("toolu_3", at: 5),
-            assistant(["type": "text", "text": "It's in TabStrip.swift."], message: "s3", at: 6),
-            assistant(["type": "text", "text": "Line 40."], message: "s3", at: 6),
-            user("[Request interrupted by user]", at: 7, sidechain: true),
-        ])
-        XCTAssertTrue(chat.update())
-        guard case .steps(let after) = chat.items[2].kind else { return XCTFail() }
-        XCTAssertEqual(after.last?.state, .done)
-        XCTAssertEqual(chat.items[3].kind, .reply("It's in TabStrip.swift.\n\nLine 40."), "one reply, split in two records")
-        XCTAssertEqual(chat.items[4].kind, .notice("Interrupted"))
     }
 
     // MARK: Cost

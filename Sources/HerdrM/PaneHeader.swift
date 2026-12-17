@@ -46,6 +46,9 @@ struct PaneHeader: View {
     var onClick: () -> Void = {}
     /// The pane, dragged by its header onto a space in the sidebar to move it there.
     var pane: PaneRef?
+    /// A ✕ at the end, for a pane that is only a view of something else: a subagent
+    /// opened from the Agents card (SubagentPanes.swift).
+    var close: (() -> Void)?
 
     var body: some View {
         // The text sits on the terminal's background, so it takes the terminal's colour.
@@ -71,6 +74,10 @@ struct PaneHeader: View {
                 }
                 Spacer(minLength: ui(8))
                 statusMark
+                if let close {
+                    TabCloseButton(help: "Close", label: "Close", action: close)
+                        .padding(.trailing, ui(-6))
+                }
             }
             .padding(.horizontal, ui(14))
             .frame(height: Self.height)
@@ -304,10 +311,12 @@ extension AppModel {
             AttachViewRegistry.focus(entry.id)
         }
         if case .agent(let agent)? = attachedEntry(for: entry.ref) {
+            // A subagent opened from the Agents card goes by its own name and closes here.
+            let link = subagentLink(of: entry.ref)
             return PaneHeader(
-                kind: agent.agent.agent, name: ProgramName.agent(agent.agent.agent), folder: folder,
+                kind: agent.agent.agent, name: link?.name ?? ProgramName.agent(agent.agent.agent), folder: folder,
                 status: agent.agent.status, unread: isUnread(agent), focused: focused, onClick: onClick,
-                pane: entry.ref
+                pane: entry.ref, close: link.map { link in { [weak self] in self?.closeSubagentPane(entry.ref, of: link) } }
             )
         }
         return PaneHeader(kind: nil, name: paneShells[entry.ref] ?? String(localized: "Terminal"),

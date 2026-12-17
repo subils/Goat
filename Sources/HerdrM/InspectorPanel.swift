@@ -90,45 +90,6 @@ struct InspectorCardButton: View {
     }
 }
 
-struct InspectorEmptyState: View {
-    let symbol: String
-    let title: LocalizedStringKey
-    let detail: LocalizedStringKey
-    var hint: String? = nil
-
-    var body: some View {
-        VStack(spacing: ui(6)) {
-            Image(systemName: symbol)
-                .font(.system(size: ui(18), weight: .regular))
-                .foregroundStyle(Theme.textGhost)
-                .padding(.bottom, ui(2))
-            Text(title)
-                .font(.system(size: ui(12.5), weight: .medium))
-                .foregroundStyle(Theme.textSecondary)
-            Text(detail)
-                .font(.system(size: InspectorMetrics.detail))
-                .foregroundStyle(Theme.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-            if let hint {
-                Text(verbatim: hint)
-                    .font(.system(size: InspectorMetrics.caption, design: .monospaced))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .foregroundStyle(Theme.textTertiary)
-                    .padding(.horizontal, ui(6))
-                    .padding(.vertical, ui(3))
-                    .background(RoundedRectangle(cornerRadius: ui(5)).fill(Theme.itemWash))
-                    .textSelection(.enabled)
-                    .padding(.top, ui(2))
-            }
-        }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, ui(14))
-        .padding(.horizontal, ui(8))
-    }
-}
-
 // MARK: - Lists that fold
 
 /// Tasks' and Agents' lists: open work, then what finished in the last five minutes
@@ -427,8 +388,8 @@ struct InspectorAgentsBody: View {
     }
 }
 
-/// A row of the agents list: a mark, a title and a line of details. Selected means its
-/// chat is open.
+/// A row of the agents list: a mark, a title and a line of details. Selected means it is
+/// open in Claude Code in a pane beside main.
 struct InspectorRowChrome<Mark: View, Title: View, Details: View>: View {
     let selected: Bool
     var indent: CGFloat = 0
@@ -549,7 +510,7 @@ struct InspectorAgentRow: View {
                 }
             }
         }
-        .help(selected ? "Close its chat" : "Open its chat beside the terminal")
+        .help(selected ? "Close its pane" : "Open it in Claude Code beside main")
         .accessibilityLabel(Text(verbatim: agent.name))
         .accessibilityValue(Text(verbatim: InspectorFormat.details(agent, includeStatus: true)))
         .accessibilityIdentifier("inspector.agent.\(agent.id)")
