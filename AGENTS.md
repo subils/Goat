@@ -55,7 +55,7 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
 - `Sources/HerdrM/PaneHeader.swift`: the line over every terminal, after Herdr's own app:
   program icon, name, folder, and at the right end the loader (working), "Needs you"
   (blocked) or a dot (done, unread). It has its own row above the terminal (`headed(by:)`),
-  never over it. Tabs, sidebar, pane switcher and headers share `ProgramMark`, and tabs
+  never over it. Tabs, sidebar, ⌘K search and headers share `ProgramMark`, and tabs
   keep their icon with the status after the title.
 - herdr sends no event on `cd`, so `FolderFollower` asks for the folder (`pane.get`) after
   Return is pressed in a terminal and when another pane is shown; there is no polling. A
@@ -63,7 +63,7 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
 - The accent is the blue of macOS's default buttons, #007AFF (`Theme.accent`), not upstream's
   terracotta. Claude's creature, brand icons and status colours keep theirs.
 - Claude's sessions show the Claude Code creature (`ClaudeCreature`), in the sidebar, tabs,
-  headers and pane switcher. It is Anthropic's character: the owner of this repository knows
+  headers and ⌘K search. It is Anthropic's character: the owner of this repository knows
   it and chose to keep it, in the public version too (17/12/2026). Don't swap it for the
   Claude logo, and keep its credit in the README and `THIRD-PARTY-NOTICES.md`.
 - No macOS notifications (user's decision, 17/12/2026): they are off on the user's Mac and
@@ -151,6 +151,13 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   (`DirectoryPickerField`, `listDirectories`) and dropping or pasting files into a remote
   terminal, which upload through `SSHTunnel.uploadFile` / `uploadDirectory`, not the file
   manager. Keep it out when merging upstream.
+- The second cleanup of 17/12/2026 (same order: "simplificar al máximo esta app"), one
+  commit each. Keep them out when merging upstream:
+  - The ⌃Tab pane switcher and its panel (`PaneSwitcher.swift`'s layer and key monitor,
+    `RecentSwitcher`, `RecentPanes.ordered`, `AppModel.switcherEntries`). Agents are
+    reached with ⌘] / ⌘[, ⌃1–⌃9 and ⌘K; ⌃Tab now reaches the terminal. `recentPanes` stays:
+    a tab or space opens on the pane last used in it. `PaneSwitcher.swift` keeps only the
+    row views ⌘K uses (`PaneRowLabel`, `RowTrailing`, `KeyHint`), left in place for merges.
 - No New Agent (user's decision, 17/12/2026: "todo esto lo veo super innecesario"), as in
   Herdr: agents are born in a terminal. ⌘T or the tabs' + opens one, the user types
   `claude` (or any kind), and herdr's detection turns the pane into an agent. Gone with it:

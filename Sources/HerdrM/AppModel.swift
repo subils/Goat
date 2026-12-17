@@ -184,14 +184,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var unreadAgents: Set<AgentUnreadKey> = []
     /// Local addition: when each agent's state last changed, for the sidebar's "2m".
     @Published var statusSince: [PaneRef: Date] = [:]
-    /// Panes in the order they were last selected, newest first, for ⌃Tab.
-    /// Kept across launches; a device's closed panes drop out when it reports.
+    /// Panes in the order they were last selected, newest first, so a tab or a space
+    /// opens on the pane last used in it. Kept across launches; a device's closed panes drop out when it reports.
     @Published private(set) var recentPanes: [RecentPane]
     private let recentPanesDefaults: UserDefaults
-    /// The open ⌃Tab session; nil when no switch is in progress.
-    @Published private(set) var paneSwitcher: RecentSwitcher<PaneRef>?
-    /// The switcher panel is on screen. A quick tap switches without showing it.
-    @Published var paneSwitcherShown = false
 
     @Published var showAddDevice = false
     /// The + beside Spaces, opened on its folder picker ("New Space in Folder…").
@@ -1099,7 +1095,7 @@ final class AppModel: ObservableObject {
         if shellSplitAxis != nil, showSearch { pendingSplitAgentFocus = true }
     }
 
-    // MARK: - Recent switcher (⌃Tab)
+    // MARK: - Recent panes
 
     private func recordRecentPane(_ pane: PaneRef) {
         recentPanes = RecentPanes.recording(RecentPane(deviceID: pane.deviceID, paneID: pane.paneID), into: recentPanes)
@@ -1116,73 +1112,6 @@ final class AppModel: ObservableObject {
     private func forgetRecentPanes(on deviceID: UUID) {
         recentPanes = RecentPanes.removingDevice(deviceID, from: recentPanes)
         RecentPanes.save(recentPanes, to: recentPanesDefaults)
-    }
-
-    /// Every agent and herdr terminal on every device, whatever the device
-    /// filter says (like ⌘K): the most recently selected first, then the rest
-    /// in device and tab order. A disconnected device keeps its last snapshot,
-    /// so its panes stay listed.
-    var switcherEntries: [AttachedEntry] {
-        let all: [AttachedEntry] = devices.flatMap { device in
-            let agents = session(device.id).agents
-                .map { agentEntry(device: device, agent: $0) }
-                .sorted {
-                    let w0 = workspaceRank(deviceID: device.id, workspaceID: $0.agent.workspaceID)
-                    let w1 = workspaceRank(deviceID: device.id, workspaceID: $1.agent.workspaceID)
-                    if w0 != w1 { return w0 < w1 }
-                    return tabRank(deviceID: device.id, tabID: $0.agent.tabID)
-                        < tabRank(deviceID: device.id, tabID: $1.agent.tabID)
-                }
-            return agents.map(AttachedEntry.agent) + terminalEntries(for: device).map(AttachedEntry.terminal)
-        }
-        let byRef = Dictionary(all.map { ($0.ref, $0) }, uniquingKeysWith: { first, _ in first })
-        let recent = recentPanes.map { PaneRef(deviceID: $0.deviceID, paneID: $0.paneID) }
-        return RecentPanes.ordered(all.map(\.ref), recent: recent).compactMap { byRef[$0] }
-    }
-
-    /// The pane the detail area is showing, if any: not while a standalone
-    /// shell covers it.
-    private var paneOnScreen: PaneRef? {
-        selectedShellID == nil ? selectedPane : nil
-    }
-
-    /// ⌃Tab (`backward` for ⌃⇧Tab). The first press opens a session on the
-    /// previous pane; each further press steps through the list and shows it.
-    func paneSwitcherTab(backward: Bool) {
-        if paneSwitcher != nil {
-            paneSwitcher?.step(backward: backward)
-            paneSwitcherShown = true
-            return
-        }
-        paneSwitcher = RecentSwitcher(items: switcherEntries.map(\.ref), current: paneOnScreen, backward: backward)
-    }
-
-    /// ↑/↓ in the open panel.
-    func paneSwitcherStep(backward: Bool) {
-        paneSwitcher?.step(backward: backward)
-    }
-
-    /// Releasing ⌃ (or Return, or a click): go to the highlighted pane.
-    func commitPaneSwitch() {
-        guard let ref = paneSwitcher?.selection else { return }
-        endPaneSwitch()
-        // The list was fixed when it opened; the pane may have closed since.
-        guard attachedEntry(for: ref) != nil else { return }
-        reveal(ref)
-    }
-
-    func choosePaneSwitch(_ ref: PaneRef) {
-        paneSwitcher?.highlight(ref)
-        commitPaneSwitch()
-    }
-
-    func cancelPaneSwitch() {
-        endPaneSwitch()
-    }
-
-    private func endPaneSwitch() {
-        paneSwitcher = nil
-        paneSwitcherShown = false
     }
 
     // MARK: - Shell terminals

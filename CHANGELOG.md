@@ -53,6 +53,8 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ### Removed
 
+- **The ⌃Tab switcher.** Go to agents with ⌘] and ⌘[, spaces with ⌃1–⌃9, anything with ⌘K. ⌃Tab now reaches the program in the terminal.
+
 - **Importing HerdrM's settings.** Goat starts from its own defaults; settings it already copied stay.
 
 - **Files.** The two-pane file manager, its folder button at the right of the tab bar and the code behind it are gone. Drop or paste files onto a terminal to hand them to an agent, on this Mac or over SSH, as before.

@@ -6,7 +6,7 @@ import SwiftUI
 // Local addition (not upstream): the line over each terminal, as Herdr's own app draws it:
 // what runs there, the folder it is in, and at the right end what the agent is doing.
 
-/// What an agent or terminal is called and drawn as. Tabs, sidebar, pane switcher and
+/// What an agent or terminal is called and drawn as. Tabs, sidebar, ⌘K search and
 /// headers all go through `ProgramMark`, so one session looks the same everywhere.
 enum ProgramName {
     static func agent(_ kind: String) -> String {
