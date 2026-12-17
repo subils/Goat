@@ -57,6 +57,10 @@ click. Each one runs in its real terminal.
   the gaps between them resize them (double-click to even them out). ⌥⌘I leaves
   the terminal alone. Task lists need `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` in the
   `env` of `~/.claude/settings.json`.
+- **No agent list twice.** With the [`goat-panel`](Integrations/claude-code-mod)
+  Claude Code mod, Claude hides its own agent rows under the prompt while the
+  panel is on, and its usage meter inside Goat. Install it in Claude Code with
+  `/plugin install goat-panel --marketplace subils/Goat` and restart Claude.
 - **A queue that waits for the turn to end.** While an agent works, the *Queue*
   pill in the bar (or ⌘⏎) opens a small card for prompts. Each goes in only when
   the turn is really over, one per turn, never mid-turn as Claude Code's own queue

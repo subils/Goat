@@ -1,0 +1,19 @@
+{
+  "name": "goat-panel",
+  "version": "0.1.0",
+  "description": "Inside Goat, Claude Code leaves its agent rows (while the panel is on) and its usage meter to Goat, and writes the usage for Goat to show.",
+  "author": {
+    "name": "Gsubils",
+    "url": "https://github.com/subils"
+  },
+  "homepage": "https://github.com/subils/Goat",
+  "repository": "https://github.com/subils/Goat",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "keywords": [
+    "goat",
+    "herdr",
+    "agents",
+    "usage",
+    "mod"
+  ]
+}

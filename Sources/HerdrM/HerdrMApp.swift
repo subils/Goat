@@ -49,6 +49,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // Local addition: with Goat gone no panel shows the agents, so Claude draws its own.
+        ClaudePanelSignal.write(false)
         Task { @MainActor in
             await model.shutdownAllSessions()
             sender.reply(toApplicationShouldTerminate: true)
@@ -134,6 +136,10 @@ struct HerdrMApp: App {
                 .onAppear { Self.applyTheme(themePreference) }
                 .onChange(of: themePreference) { _, newValue in
                     Self.applyTheme(newValue)
+                }
+                // Local addition: tells Claude Code (the goat-panel mod) whether the panel is on.
+                .onChange(of: inspectorVisible, initial: true) { _, visible in
+                    ClaudePanelSignal.write(visible)
                 }
         }
         .windowStyle(.hiddenTitleBar)

@@ -15,6 +15,26 @@ enum InspectorDefaults {
     static let layoutsKey = "inspector.tileLayouts"
 }
 
+/// Local addition: the panel's on/off for Claude Code itself. The `goat-panel` mod
+/// (Integrations/claude-code-mod) reads it in Goat's panes and, while it says on, hides
+/// Claude's own agent rows, which the Agents card already shows. Written when the
+/// setting changes and `false` at quit; `GOAT_PANEL_FILE` points a test copy elsewhere.
+enum ClaudePanelSignal {
+    static var url: URL {
+        if let path = ProcessInfo.processInfo.environment["GOAT_PANEL_FILE"], !path.isEmpty {
+            return URL(fileURLWithPath: path)
+        }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("HerdrM/claude-panel.json")
+    }
+
+    static func write(_ enabled: Bool) {
+        let url = url
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? Data("{ \"enabled\": \(enabled) }\n".utf8).write(to: url, options: .atomic)
+    }
+}
+
 enum InspectorSection: String, CaseIterable, Codable, Sendable {
     case tasks, agents
 

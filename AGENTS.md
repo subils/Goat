@@ -257,6 +257,33 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   - Global on/off in `inspector.visible` (⌥⌘I, the bar's button, View menu): off is the
     plain Claude Code view, the content card alone as without the panel. The tile keeps
     one view in both states and is first in a stable order, so it's never rebuilt.
+  - Claude Code mod `goat-panel` (`Integrations/claude-code-mod`, marketplace
+    `.claude-plugin/marketplace.json` at the repo root, "goat"). Test it with
+    `claude plugin test Integrations/claude-code-mod`. Installed for the user from the
+    local marketplace `~/Developer/herdrm`, with `sub-meter@better-claude` disabled (this
+    mod draws the meter now); Claude sessions load it when restarted.
+    - Panel signal: `ClaudePanelSignal` writes `{ "enabled": <inspector.visible> }` to
+      `Application Support/HerdrM/claude-panel.json` on every change and `false` at quit
+      (`GOAT_PANEL_FILE` overrides the path, for test copies). In panes with
+      `HERDR_ENV=1` the mod stats it every 2 s and, while on, hides Claude's agent rows
+      under the prompt (`ui.render` `AgentRow`, `isHidden`).
+    - Usage file, for Goat to show: every Claude session with the mod (in Goat or not)
+      writes `~/Library/Application Support/HerdrM/claude-usage.json` when the account's
+      rate-limit windows change (`$.session.usage()` at start, `session.measure`), temp
+      file + rename, `GOAT_USAGE_FILE` overriding the path:
+      `{ "fiveHour": { "percent": 36, "resetsAt": "2026-12-17T15:40:00Z" }, "week": {
+      "percent": 72.5, "resetsAt": "2026-12-20T07:00:00Z" }, "updatedAt":
+      "2026-12-17T12:00:00.000Z" }`. `percent` is used, 0 to 100 with at most one decimal;
+      `resetsAt` (ISO 8601) may be missing, and so may a window Claude hasn't reported.
+      `updatedAt` is when a session last saw a change, not a heartbeat: past `resetsAt` a
+      window counts as 0 %.
+    - Footer: inside Goat no usage meter; outside it, a meter like sub-meter's (both
+      windows, else the fuller, else without bars). Everywhere the hints
+      "(shift+tab to cycle)" and "esc to interrupt" are dropped.
+    - Claude Code 2.1.351 has no hook or setting for its task list or the permission-mode
+      label (both engine-drawn; a `PromptHint` tree replaces only the hint after the
+      label; ctrl+t is the global `showExpandedTodos` and a new list opens again), so
+      those stay.
   - Sources, Claude Code 2.1.351: tasks in `~/.claude/tasks/<session>/<n>.json`
     (TaskCreate/TaskUpdate, off unless `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`); with no folder,
     replayed from the transcript (TaskCreate/TaskUpdate, or the last TodoWrite).

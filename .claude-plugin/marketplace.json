@@ -1,0 +1,19 @@
+{
+  "name": "goat",
+  "owner": {
+    "name": "Gsubils",
+    "url": "https://github.com/subils"
+  },
+  "metadata": {
+    "description": "Claude Code mods for Goat, the macOS workspace for Claude Code agents."
+  },
+  "plugins": [
+    {
+      "name": "goat-panel",
+      "source": "./Integrations/claude-code-mod",
+      "description": "Inside Goat, Claude Code leaves its agent rows (while the panel is on) and its usage meter to Goat, and writes the usage for Goat to show.",
+      "version": "0.1.0",
+      "category": "productivity"
+    }
+  ]
+}
