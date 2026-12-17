@@ -20,11 +20,6 @@ struct PaneRowLabel: View {
                     .lineLimit(1)
                 AgentStatusGlyph(status: entry.agent.status, unreadDone: model.isUnread(entry))
                 Spacer(minLength: ui(8))
-                if entry.agent.status == .blocked {
-                    Text("needs input")
-                        .font(.system(size: ui(11.5)))
-                        .foregroundStyle(Theme.needsInputText)
-                }
                 RowTrailing(
                     model: model,
                     text: "\(entry.agent.agent) · \(model.spaceName(deviceID: entry.device.id, workspaceID: entry.agent.workspaceID))",

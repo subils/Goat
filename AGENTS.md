@@ -499,6 +499,10 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   still drew them; `sidebar.statusSymbols` is no longer read), and the helper lines that
   explained what the controls already said (Droppy, the terminal theme following the
   app's, ⌘+ / ⌘− / ⌘0, Option-as-Meta's escape sequences). Menu items are title case.
+  Then, on the user's decisions: ⌘K's rows show needs input by the orange mark alone (no
+  "needs input" text), and the Terminal menu moves between panes only with the ⌥⌘ arrows
+  (Focus Left / Right / Top / Bottom); Next / Previous Pane (⌃⇧ arrows,
+  `AppModel.focusPane(offset:)`) are gone, and ⌃⇧ arrows reach the terminal.
 - No New Agent (user's decision, 17/12/2026: "todo esto lo veo super innecesario"), as in
   Herdr: agents are born in a terminal. ⌘T or the tabs' + opens one, the user types
   `claude` (or any kind), and herdr's detection turns the pane into an agent. Gone with it:

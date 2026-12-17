@@ -908,17 +908,6 @@ final class AppModel: ObservableObject {
         markSelectedAgentRead()
     }
 
-    /// Keyboard focus to the next (+1) or previous (-1) pane in the tab's reading
-    /// order, wrapping around.
-    func focusPane(offset: Int) {
-        guard let selected = selectedPane, let layout = visibleTabLayout else { return }
-        let order = layout.root.paneIDs
-        guard let index = order.firstIndex(of: selected.paneID), order.count > 1 else { return }
-        let next = order[((index + offset) % order.count + order.count) % order.count]
-        selectedPane = PaneRef(deviceID: selected.deviceID, paneID: next)
-        markSelectedAgentRead()
-    }
-
     /// Closes the selected pane. In a tab layout the
     /// selection moves to the next pane of the tab instead of leaving the tab.
     func closeSelectedPane() {

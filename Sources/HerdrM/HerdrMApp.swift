@@ -245,15 +245,6 @@ struct HerdrMApp: App {
                 Button("Zoom Pane") { focusedModel?.toggleSelectedPaneZoom() }
                     .keyboardShortcut("z", modifiers: [.command, .shift])
                     .disabled(focusedModel == nil)
-                // Control-shift arrows: no agent CLI binds them (pi takes ctrl-shift
-                // up/down for prompt jumps), and they read as "move over" in a column
-                // of workers, where directional focus would stop at the first one.
-                Button("Next Pane") { focusedModel?.focusPane(offset: 1) }
-                    .keyboardShortcut(.rightArrow, modifiers: [.control, .shift])
-                    .disabled(!tabLayoutActive)
-                Button("Previous Pane") { focusedModel?.focusPane(offset: -1) }
-                    .keyboardShortcut(.leftArrow, modifiers: [.control, .shift])
-                    .disabled(!tabLayoutActive)
                 // Closes the pane that has the keyboard, without asking.
                 Button("Close Pane") { focusedModel?.closeSelectedPane() }
                     .keyboardShortcut("w", modifiers: [.command, .shift])

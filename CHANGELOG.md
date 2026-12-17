@@ -16,6 +16,8 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ### Changed
 
+- **One way between panes**: the Terminal menu keeps Focus Left / Right / Top / Bottom (⌥⌘ arrows); Next and Previous Pane (⌃⇧ arrows) are gone, so those keys reach the terminal. ⌘K marks an agent that needs you with the orange mark only.
+
 - **A shorter Settings**: two panes, General (theme, interface size, sound) and Terminal (theme, size, Option as Meta). The About pane, the tab-panes switch (still in Terminal › Show Tab Panes, ⇧⌘L), the herdr status symbols option and the explanatory lines are gone.
 
 - **Lighter while agents work.** The sidebar's loaders are turned by Core Animation, so Goat no longer redraws its window 30 times a second while any agent works, nor while its window is hidden. With three Claude sessions working: 8.6 % CPU → 1.2 %, main thread 7.4 % → 0.2 %, 91 → 35 wake-ups a second.
