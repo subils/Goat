@@ -839,7 +839,7 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
 - The polish of 17/12/2026 ("acaba de perfilar toda la app… cosas que no son
   necesarias"): Settings is two panes, General (theme, interface size, sound, and since
   the turn-wait fix "Wait for Claude's turn on Return") and
-  Terminal (theme, size, Option as Meta). Gone: the About pane (the app menu's About Goat
+  Terminal (theme, size, Option as Meta, off by default so Spanish and German layouts type @ [ ] { } with Option). Gone: the About pane (the app menu's About Goat
   is the same panel), the tab-panes switch (it was the View menu's Terminal › Show Tab
   Panes, ⇧⌘L, twice), *Use herdr status symbols* (with the calmer agent list only ⌘K
   still drew them; `sidebar.statusSymbols` is no longer read), and the helper lines that

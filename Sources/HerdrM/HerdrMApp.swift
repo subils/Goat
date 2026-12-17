@@ -334,7 +334,7 @@ struct SettingsView: View {
 
 struct TerminalSettingsView: View {
     @AppStorage(TerminalDefaults.fontSizeKey) private var fontSize = TerminalDefaults.defaultFontSize
-    @AppStorage(TerminalDefaults.optionAsAltKey) private var optionAsAlt = TerminalOptionAsAlt.both
+    @AppStorage(TerminalDefaults.optionAsAltKey) private var optionAsAlt = TerminalOptionAsAlt.off
     @AppStorage(TerminalThemeID.defaultsKey) private var themeID = TerminalThemeID.default
 
     @State private var showingThemes = false
@@ -385,7 +385,7 @@ struct TerminalSettingsView: View {
 
                 Button("Reset to Defaults") {
                     fontSize = TerminalDefaults.defaultFontSize
-                    optionAsAlt = .both
+                    optionAsAlt = .off
                     themeID = TerminalThemeID.default
                 }
             }

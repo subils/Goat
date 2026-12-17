@@ -372,7 +372,7 @@ struct DetailView: View {
     // MARK: - Terminal
 
     @AppStorage(TerminalDefaults.fontSizeKey) private var terminalFontSize = TerminalDefaults.defaultFontSize
-    @AppStorage(TerminalDefaults.optionAsAltKey) private var terminalOptionAsAlt = TerminalOptionAsAlt.both
+    @AppStorage(TerminalDefaults.optionAsAltKey) private var terminalOptionAsAlt = TerminalOptionAsAlt.off
     @AppStorage(TerminalThemeID.defaultsKey) private var terminalThemeID = TerminalThemeID.default
     @Environment(\.colorScheme) private var colorScheme
     /// Per-entry attach state, keyed by `AttachedEntry.id`. `endedAttach` holds the exit
