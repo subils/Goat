@@ -174,6 +174,11 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     selects locally). Settings → Terminal keeps theme, size, Option as Meta and tab panes.
     `terminal.fontName`, `.fontWeight`, `.lineSpacing`, `.thinStrokes`, `.mouseReporting`
     and `.copyOnSelect` are no longer read.
+  - Named herdr sessions on SSH devices: `Device.sessionName`, the session field and
+    *Find Sessions* in Add / Edit Device (`SSHSessionField`), the remote scan and the
+    remote `HERDR_SOCKET_PATH` export. An SSH device talks to the host's default session;
+    a `sessionName` an older build saved in `devices.json` is ignored. Local named sessions
+    are still discovered as extra Local devices (`HerdrSessionDiscovery`).
 - No New Agent (user's decision, 17/12/2026: "todo esto lo veo super innecesario"), as in
   Herdr: agents are born in a terminal. ⌘T or the tabs' + opens one, the user types
   `claude` (or any kind), and herdr's detection turns the pane into an agent. Gone with it:

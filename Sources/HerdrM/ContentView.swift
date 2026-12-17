@@ -746,34 +746,29 @@ struct AddDeviceSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var target = ""
-    @State private var session = ""
 
     private var canAdd: Bool {
-        !target.trimmingCharacters(in: .whitespaces).isEmpty && Device.isValidSessionName(session)
+        !target.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     var body: some View {
-        DeviceForm(name: $name, target: $target, session: $session, findSessions: nil,
+        DeviceForm(name: $name, target: $target,
                    confirm: "Add Device", canConfirm: canAdd, cancel: { dismiss() }) {
             let trimmedName = name.trimmingCharacters(in: .whitespaces)
             let trimmedTarget = target.trimmingCharacters(in: .whitespaces)
-            let sessionName = Device.normalizedSessionName(session)
             model.addDevice(
-                name: trimmedName.isEmpty ? (sessionName ?? trimmedTarget) : trimmedName,
-                sshTarget: trimmedTarget,
-                sessionName: sessionName
+                name: trimmedName.isEmpty ? trimmedTarget : trimmedName,
+                sshTarget: trimmedTarget
             )
             dismiss()
         }
     }
 }
 
-/// Name, SSH target and herdr session as a grouped native form, with the two buttons.
+/// Name and SSH target as a grouped native form, with the two buttons.
 struct DeviceForm: View {
     @Binding var name: String
     @Binding var target: String
-    @Binding var session: String
-    let findSessions: (@MainActor () async throws -> [String])?
     let confirm: LocalizedStringKey
     let canConfirm: Bool
     let cancel: () -> Void
@@ -785,7 +780,6 @@ struct DeviceForm: View {
                 TextField("Name", text: $name, prompt: Text(verbatim: "mac-studio"))
                 TextField("SSH target", text: $target, prompt: Text(verbatim: "user@host"))
                     .help("user@host, a ~/.ssh/config alias, or user@host:port. OpenSSH config, agent, Tailscale SSH or a password all work.")
-                SSHSessionField(session: $session, findSessions: findSessions)
             }
             .formStyle(.grouped)
             .scrollDisabled(true)
@@ -803,73 +797,6 @@ struct DeviceForm: View {
         .frame(width: ui(420))
         .fixedSize(horizontal: false, vertical: true)
         .scaledControls()
-    }
-}
-
-/// The remote herdr session an SSH device talks to (issue #190). Empty is the
-/// default session. With `findSessions`, a menu lists the host's live named
-/// sessions so the name needn't be typed.
-struct SSHSessionField: View {
-    @Binding var session: String
-    var findSessions: (@MainActor () async throws -> [String])? = nil
-    @State private var found: [String]?
-    @State private var searching = false
-    @State private var searchError: String?
-
-    private var isValid: Bool { Device.isValidSessionName(session) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: ui(4)) {
-            HStack(spacing: ui(8)) {
-                TextField("herdr session", text: $session, prompt: Text("default"))
-                if let findSessions {
-                    if let found, !found.isEmpty {
-                        Menu(String(localized: "Sessions")) {
-                            Button(String(localized: "default")) { session = "" }
-                            ForEach(found, id: \.self) { name in
-                                Button(name) { session = name }
-                            }
-                        }
-                        .fixedSize()
-                        .accessibilityLabel(String(localized: "Choose a running session"))
-                    } else {
-                        Button(searching ? String(localized: "Finding…") : String(localized: "Find Sessions")) {
-                            searching = true
-                            searchError = nil
-                            Task {
-                                do {
-                                    found = try await findSessions()
-                                } catch {
-                                    searchError = error.localizedDescription
-                                }
-                                searching = false
-                            }
-                        }
-                        .disabled(searching)
-                        .accessibilityLabel(String(localized: "Find running sessions on this host"))
-                    }
-                }
-            }
-            if !isValid {
-                Text("Use letters, digits, dots, dashes and underscores only.")
-                    .font(.system(size: ui(10.5)))
-                    .foregroundStyle(.red)
-            } else if let searchError {
-                Text(searchError)
-                    .font(.system(size: ui(10.5)))
-                    .foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else if found?.isEmpty == true {
-                Text("No named sessions are running on this host.")
-                    .font(.system(size: ui(10.5)))
-                    .foregroundStyle(Theme.textTertiary)
-            } else {
-                Text("Leave empty for the default session. A named session is one started with `herdr --session <name>`.")
-                    .font(.system(size: ui(10.5)))
-                    .foregroundStyle(Theme.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
     }
 }
 
@@ -1151,38 +1078,26 @@ struct EditDeviceSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var target = ""
-    @State private var session = ""
 
     private var canSave: Bool {
-        !target.trimmingCharacters(in: .whitespaces).isEmpty && Device.isValidSessionName(session)
-    }
-
-    /// Scanning only makes sense for the host the device is saved with: an
-    /// edited target has no credentials or tunnel yet.
-    private var findSessions: (@MainActor () async throws -> [String])? {
-        guard target.trimmingCharacters(in: .whitespaces) == device.sshTarget else { return nil }
-        let model = model
-        let id = device.id
-        return { try await model.remoteNamedSessions(for: id) }
+        !target.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     var body: some View {
-        DeviceForm(name: $name, target: $target, session: $session, findSessions: findSessions,
+        DeviceForm(name: $name, target: $target,
                    confirm: "Save", canConfirm: canSave, cancel: { dismiss() }) {
             let trimmedName = name.trimmingCharacters(in: .whitespaces)
             let trimmedTarget = target.trimmingCharacters(in: .whitespaces)
             model.updateDevice(
                 device.id,
                 name: trimmedName.isEmpty ? trimmedTarget : trimmedName,
-                sshTarget: trimmedTarget,
-                sessionName: session
+                sshTarget: trimmedTarget
             )
             dismiss()
         }
         .onAppear {
             name = device.name
             target = device.sshTarget ?? ""
-            session = device.sessionName ?? ""
         }
     }
 }

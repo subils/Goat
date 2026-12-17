@@ -53,6 +53,8 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ### Removed
 
+- **Named herdr sessions on other machines.** An SSH device connects to the host's default herdr session. Named sessions on this Mac still show up as their own devices.
+
 - **Terminal font and behaviour settings.** The terminal is JetBrains Mono Medium with copy on select and mouse reporting on, as it was by default. Settings → Terminal keeps the theme, the size, Option as Meta and tab panes. *Import from Ghostty…* is gone too.
 
 - **The local shell beside an agent** (⌃⇧D, ⌃⇧S) and its resize keys. Split the herdr pane with ⌘D or ⇧⌘D instead.
