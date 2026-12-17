@@ -25,6 +25,7 @@ All notable changes to Goat are documented in this file. The format is based on
 - **Lighter while agents work.** The sidebar's loaders are turned by Core Animation, so Goat no longer redraws its window 30 times a second while any agent works, nor while its window is hidden. With three Claude sessions working: 8.6 % CPU → 1.2 %, main thread 7.4 % → 0.2 %, 91 → 35 wake-ups a second.
 - **Switching agents and spaces does less work**: the terminals no longer rebuild their font settings on every change, and the cards write only what changed. Main-thread time per switch: agents 62 → 57 ms, spaces 55 → 38 ms (8 panes open).
 - **Opens a little sooner**: the cleanup of SSH tunnels a crashed Goat left behind no longer holds up the first frame (about 250 → 220 ms from launch to the window drawn).
+- **Quieter with agents typing in the background**: Claude panes no longer wake the app on every bit of output just in case a pasted picture needs drawing. Main-thread wake-ups 35 → 3 a second with output streaming in other panes, 60 → 29 with Claude working on screen.
 
 - **The queue is an icon** in the bar, the same as the cards' toggle beside it, with a small count while prompts wait. Its card is drawn as ⌘K's palette: the field on top, the prompts under it, and one quiet line at the foot only while something waits.
 

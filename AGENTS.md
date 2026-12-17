@@ -566,6 +566,10 @@ of switching panes and spaces. Never point it at the user's server or Goat.
 - Launch: about 220 ms from exec to the first frame, warm. Keep the main thread clear
   before it: the orphaned-tunnel reap (`ps` over every process, ~50 ms) runs off it, and
   `SSHTunnel.ensureUp` waits for it before starting a tunnel.
+- Output from herdr never reaches the main thread on its own: a Claude pane's
+  `thumbnailOutputArrived` hops there only while a pasted image could still be drawn
+  (`updateThumbnailSignal`), so panes streaming output in the background cost the app's
+  main thread nothing (35 → 3 wake-ups a second).
 - Memory: about 40 MB per attached terminal, nearly all Ghostty's IOSurfaces (a swap
   chain at the pane's full size, kept while it's hidden). Terminals aren't limited (the
   user's decision), so footprint grows with every pane opened: ~370 MB with 8.

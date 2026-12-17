@@ -1175,11 +1175,18 @@ final class LineBreakTerminalView: AppTerminalView {
     var thumbnailsEnabled = false {
         didSet {
             guard thumbnailsEnabled != oldValue else { return }
-            thumbnailOutputSignal.setEnabled(thumbnailsEnabled)
             if !thumbnailsEnabled { resetThumbnails() }
+            updateThumbnailSignal()
         }
     }
     private let thumbnailOutputSignal = ThumbnailOutputSignal()
+    /// Output hops to the main thread only while a scan could change something (a
+    /// pasted image waiting for its box, or one drawn): Claude's panes stream many
+    /// chunks a second, and each hop woke the main thread for nothing. Only a paste
+    /// (`recordPendingThumbnails`) makes scanning needed again, and it re-arms this.
+    private func updateThumbnailSignal() {
+        thumbnailOutputSignal.setEnabled(thumbnailsEnabled && thumbnailSurfaceVisible && thumbnailsNeedScanning(now: Date()))
+    }
     private var thumbnailStore = PaneThumbnailStore()
     /// Keyed by box number.
     private var thumbnailOverlays: [Int: ThumbnailOverlayView] = [:]
@@ -1243,6 +1250,7 @@ final class LineBreakTerminalView: AppTerminalView {
         thumbnailNextRecord = thumbnailNextDelivery
         thumbnailGeneration += 1
         thumbnailBurstDirty = false
+        updateThumbnailSignal()
     }
 
     /// Right before a delivery: a baseline scan marks the boxes already on
@@ -1348,6 +1356,7 @@ final class LineBreakTerminalView: AppTerminalView {
         for (image, name) in images {
             thumbnailStore.record(PendingThumbnail(image: image, name: name, recordedAt: now, expiry: expiry))
         }
+        updateThumbnailSignal()
         scheduleThumbnailScans()
     }
 
@@ -1430,6 +1439,7 @@ final class LineBreakTerminalView: AppTerminalView {
         }
         placeThumbnailOverlays()
         if !thumbnailsNeedScanning(now: now) { stopThumbnailPolling() }
+        updateThumbnailSignal()
     }
 
     /// Frames every overlay from the current cell geometry and theme; hidden
@@ -1469,6 +1479,7 @@ final class LineBreakTerminalView: AppTerminalView {
             placeThumbnailOverlays()
             stopThumbnailPolling()
         }
+        updateThumbnailSignal()
     }
 
     /// The pane's own background, so the overlay covers the mosaic completely.
