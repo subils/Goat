@@ -3,8 +3,8 @@ import HerdrKit
 import SwiftUI
 
 // Local addition (not upstream): the tabs of the current space, at the top of the card as
-// Aster's address bar. One tab alone is a centred pill with its name, folder and state
-// (a click opens ⌘K); several share the bar in equal widths as Safari's, the selected one
+// Aster's address bar. One tab alone is a centred pill with its name, folder and state;
+// several share the bar in equal widths as Safari's, the selected one
 // in the pill. Going from one to several and back slides. One tab per herdr tab, then
 // the app-owned standalone shells.
 
@@ -144,21 +144,15 @@ private struct TabRow: View {
         return min(max(index + Int((offset / width).rounded()), 0), movableCount - 1)
     }
 
-    /// The selected tab's pill opens ⌘K, as Aster's address bar does, once it is clear the
-    /// click is not the first of a double click (which renames the tab).
-    @State private var pendingSearch: DispatchWorkItem?
-
+    /// A click selects the tab and nothing else; on the selected one it gives its terminal
+    /// the keyboard back. ⌘K opens from the sidebar's search bar or the shortcut only
+    /// (user, 17/12/2026: a click on a tab opened it).
     private func clicked(_ tab: StripTab) {
-        guard tab.id == selectedID else { return model.selectStripTab(tab) }
-        pendingSearch?.cancel()
-        let open = DispatchWorkItem { [model] in model.showSearch = true }
-        pendingSearch = open
-        DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval, execute: open)
+        guard tab.id == selectedID, case .pane = tab.kind else { return model.selectStripTab(tab) }
+        model.focusSelectedTerminal()
     }
 
     private func doubleClicked(_ tab: StripTab) {
-        pendingSearch?.cancel()
-        pendingSearch = nil
         model.renameStripTab(tab)
     }
 
@@ -270,7 +264,7 @@ private struct TabRow: View {
         .onHover { inside in
             if inside { hoveredID = tab.id } else if hoveredID == tab.id { hoveredID = nil }
         }
-        .help(selected ? "Search (⌘K)" : [tab.title, tab.path].compactMap { $0 }.joined(separator: "\n"))
+        .help([tab.title, tab.path].compactMap { $0 }.joined(separator: "\n"))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(tab.title)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)

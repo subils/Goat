@@ -58,7 +58,8 @@ struct RootView: View {
                 .hidden()
         )
         .background(
-            Button("") { model.showSearch = true }
+            // ⌘K opens the palette and closes it again, as Esc does.
+            Button("") { model.toggleSearch() }
                 .keyboardShortcut("k", modifiers: .command)
                 .hidden()
         )

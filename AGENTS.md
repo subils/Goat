@@ -63,7 +63,10 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   - The terminal sits in a card (`contentCard()`), inset 8 pt from the window's top,
     trailing and bottom edges, radius 10, in the terminal's own background: #F7F7F7 light,
     #1E1E1E dark (`Theme.contentBackground`, `TerminalTheme.light/darkBackgroundHex`).
-  - Sidebar: two tiles at the top for two pinned agents (`PinnedAgents.swift`). An agent
+  - Sidebar: a search bar at the top (`SidebarSearchBar`, where the tiles began, 28 pt, the
+    tiles' fill, radius and press, its glass in the rows' icon column, "Search" and a quiet
+    ⌘K at the end; lit while the palette is open). A click opens ⌘K, as the shortcut does.
+    Under it, `Aster.tileGap` apart, two tiles for two pinned agents (`PinnedAgents.swift`). An agent
     row dragged onto a tile pins it there (`PaneDrag`, an app-only UTType declared in
     `project.yml`, so terminals and other apps take nothing), a tile dragged onto the other
     swaps them, a tile dropped anywhere else in the window unpins it
@@ -113,8 +116,9 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
 
 - `Sources/HerdrM/TabStrip.swift`: the tabs of the current space at the top of the card,
   as Aster's address bar, plus the standalone shells. One tab alone is a centred 481 pt
-  pill with its icon, name, folder and state; a click on the selected tab opens ⌘K (after
-  the double-click interval, so a double click still renames). Several share the bar in
+  pill with its icon, name, folder and state. A click on a tab only selects it (on the
+  selected one it gives its terminal the keyboard back): nothing in the bar opens ⌘K (user,
+  17/12/2026: the pill used to open it, and every click on a lone tab did). Several share the bar in
   equal widths, as Safari's, the selected one in the pill, close at the leading end on
   hover; going from one to several slides (`move`). Click, close, middle-click, rename by
   double click and drag to reorder work as before. ⌘1–⌘9, ⇧⌘[ and ⇧⌘] switch tabs; ⌘W closes the tab.
@@ -200,7 +204,8 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   SSH password (several fields to type; a plain grouped `Form`, no icon header or
   subtitle) and macOS's own open panel. Don't add sheets, alerts or
   confirmations; if one is unavoidable, a popover or a plain form.
-- ⌘K is Aster's palette, floating over the window (no sheet, nothing dimmed): 557 pt wide,
+- ⌘K is Aster's palette, opened by ⌘K or the sidebar's search bar only, and ⌘K closes it
+  again (`AppModel.toggleSearch`). It floats over the window (no sheet, nothing dimmed): 557 pt wide,
   its top 194.6 pt below the window's, centred on the window, a 58 pt band with a 21 pt
   field, then 34 pt rows, six in view. Esc, a click anywhere else (swallowed) or leaving
   the app closes it and gives the keyboard back to the terminal on screen.
@@ -460,7 +465,7 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   time shows only for needs input (how long it has waited) and done (since when); the state
   is a mark at the end (orange !, spinner, green tick, faint dot), and a needs-input row's
   title is a touch heavier. Idle rows are quieter. The Agents header says "N needs you" in
-  orange. Search is ⌘K, from the bar's pill. The list is one flat `ForEach` keyed by
+  orange. Search is ⌘K, or the search bar at the sidebar's top. The list is one flat `ForEach` keyed by
   terminal (`AgentListItem`), so an agent changing state or space slides to its new place
   as itself, lifted above the rows it crosses (the lift is solid from the first frame and
   fades out with `quick`), with all its marks kept in the row (only the shown one visible;

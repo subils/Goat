@@ -15,6 +15,10 @@ struct SidebarView: View {
                 .frame(height: Aster.tilesTop)
                 .windowTitlebarInteraction()
 
+            SidebarSearchBar(model: model)
+                .padding(.horizontal, Aster.sideInset)
+                .padding(.bottom, Aster.tileGap)
+
             workspaceSections
 
             Spacer(minLength: 0)
@@ -65,6 +69,45 @@ struct SidebarView: View {
             .frame(width: ui(60))
         }
         .frame(height: Aster.footerHeight)
+    }
+}
+
+/// The search bar over the pinned tiles: a click opens ⌘K's palette, as the shortcut does.
+/// Drawn as the tiles (their fill, radius and press), its glass in the rows' icon column.
+struct SidebarSearchBar: View {
+    @ObservedObject var model: AppModel
+    @State private var hovered = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Aster.tileRadius, style: .continuous)
+        // The palette open keeps the bar lit, as an icon button that is on.
+        let lit = hovered || model.showSearch
+        Button { model.toggleSearch() } label: {
+            HStack(spacing: Aster.iconGap) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: ui(12), weight: .medium))
+                    .frame(width: Aster.iconBox, height: Aster.iconBox)
+                Text("Search")
+                    .font(.system(size: ui(13)))
+                Spacer(minLength: ui(8))
+                Text(verbatim: "⌘K")
+                    .font(.system(size: ui(11.5)))
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(Theme.sidebarLabel)
+            .padding(.leading, Aster.iconLeading)
+            .padding(.trailing, ui(10))
+            .frame(maxWidth: .infinity, minHeight: Aster.searchBarHeight, maxHeight: Aster.searchBarHeight)
+            .background(shape.fill(lit ? Theme.tileHover : Theme.tile).hoverFade(lit))
+            .contentShape(shape)
+        }
+        .buttonStyle(TileButtonStyle())
+        .focusEffectDisabled()
+        .onHover { hovered = $0 }
+        .help("Search (⌘K)")
+        .accessibilityLabel("Search")
+        .accessibilityHint("Searches agents, terminals and spaces. Command K.")
+        .accessibilityIdentifier("sidebar.search")
     }
 }
 

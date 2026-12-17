@@ -7,6 +7,7 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ### Fixed
 
+- **A click on a tab only selects it**: it no longer opens the ⌘K palette, which opens from ⌘K or the new search bar alone.
 - **The sidebar button no longer sits on the first tab** when ⌘B hides the sidebar: it drops onto the tab bar's line beside the traffic lights, the tabs make room for it, and it goes back when the sidebar opens, on the same spring as the sidebar.
 - **The terminal never runs past its card's bottom edge** when the window shrinks while the cards are still settling.
 - **The prompt queue waits while you type in the terminal**, as it was meant to: what was typed was looked up under the wrong name, so a queued prompt could be pasted after a half-written one and sent. ⌥⏎ and ⇧⏎ (a new line in Claude) no longer count as sending.
@@ -16,6 +17,8 @@ All notable changes to Goat are documented in this file. The format is based on
 - A card or a gap dragged when the window lost focus no longer leaves the cards stuck mid-drag; closing a window while Claude's files change can no longer crash Goat.
 
 ### Changed
+
+- **A search bar at the top of the sidebar**, above the pinned agents: a click opens the palette. **⌘K now closes the palette too**, as Esc does.
 
 - **Tasks and Agents show what is going on now.** What is under way comes first (tasks in progress, then to do; agents working), then what finished in the last five minutes, newest first, with its check. Everything that finished earlier folds into one quiet "12 done" row at the foot, with a chevron that opens and shuts it; it starts shut. A finished row slides to its place, and five minutes later slides into "N done" as the count rolls. A card with nothing under way or recent hides by itself. The tasks' progress bar and the agents' blue "Show all finished" link are gone.
 

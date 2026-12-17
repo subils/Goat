@@ -248,7 +248,8 @@ extension AppModel {
 }
 
 /// A tile darkens a little while pressed, at once, and lets go with `quick`.
-private struct TileButtonStyle: ButtonStyle {
+/// A tile's press: a deeper wash over it, shown at once and let go with `quick`.
+struct TileButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.overlay {
             RoundedRectangle(cornerRadius: Aster.tileRadius, style: .continuous)

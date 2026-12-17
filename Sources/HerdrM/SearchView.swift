@@ -212,3 +212,16 @@ struct SearchSheet: View {
         dismiss(refocus: false)
     }
 }
+
+extension AppModel {
+    /// ⌘K: opens the palette, or closes it and gives the keyboard back to the terminal on
+    /// screen. The sidebar's search bar opens it too; a click on a tab never does.
+    func toggleSearch() {
+        if showSearch {
+            showSearch = false
+            focusVisibleTerminal()
+        } else {
+            showSearch = true
+        }
+    }
+}

@@ -22,6 +22,8 @@ enum Aster {
     static var tileHeight: CGFloat { ui(48) }
     static var tileGap: CGFloat { ui(7) }
     static var tileRadius: CGFloat { ui(10) }
+    /// The search bar over the tiles, at their old top; the tiles follow it, `tileGap` below.
+    static var searchBarHeight: CGFloat { ui(28) }
     /// The pill of a row and the distance from one row to the next.
     static var rowHeight: CGFloat { ui(31) }
     static var rowPitch: CGFloat { ui(40) }
