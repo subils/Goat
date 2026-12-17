@@ -86,12 +86,29 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   build left is neither read nor deleted: the Keychain items of services
   `sb.moe.herdrm.relay`, `sb.moe.herdrm.tailcat-token` and `sb.moe.herdrm.tailcat-client-key`,
   and `relay-phones.json` in Application Support.
-- Agent Usage, grazr (accounts, sync, automatic model switch) and the plugin actions that
-  only grazr's window used are gone too, the user's decision of 16/12/2026. Their old
-  settings and saved launches still open.
+- The user's cleanup of 16/12/2026, for an app that is as light as it can be: also gone
+  are Agent Usage, grazr (accounts, sync, automatic model switch) and the plugin actions
+  only grazr's window used, upstream's sidebar lists and grouping by space, Chinese and
+  the language picker (the strings catalog went with it: the English text is the code's),
+  and the symbol table in the shipped executable (`strip -x`; the `.dSYM` keeps it). Keep
+  them out when merging upstream. Staying, by the same decision: SSH devices, Files,
+  Claude's conversation history and notifications. Mounted terminals are not limited:
+  every pane opened stays attached, as upstream does. Settings those features saved
+  (`sidebar.classicLists`, `sidebar.groupBySpace`, `sidebar.showUsageStats`, `grazr.*`,
+  `app.language`, a recent launch's `grazrAccountID`) are ignored, and the app opens with
+  them.
+- English only, the user's standing order of 17/12/2026 ("solo quiero idioma inglés, no
+  pongas más"): no translations, no `.xcstrings` or other strings catalogs, no `.lproj`
+  folders and no language picker or setting. New text is written in English in the code.
+  `CFBundleLocalizations` lists `en` alone.
+- The bundled `SymbolsNerdFontMono-Regular.ttf` stays although libghostty embeds a Nerd
+  Font: that one is 3.4.0 and proportional, this one 3.5.1 Mono, with more icons.
+- A snapshot that changes nothing publishes nothing (`DeviceSessionState` is Equatable),
+  and the conversation history polls every 10 s with the drawer closed, fetching at once
+  when the selected agent changes state (`agentStatusChanged`). Open, it polls every second.
 - Small hooks for these in `AppModel`, `ContentView`, `SidebarView` and `HerdrMApp`
-  (`git diff v0.7.4`). Upstream's UI tests for its
-  sidebar lists went with them. The UI tests open windows and take the focus.
+  (`git diff v0.7.4`). Upstream's UI tests for its sidebar lists went with them. The UI
+  tests open windows and take the focus.
 - Build with `scripts/local-build.sh` from a normal terminal (XcodeGen lives in
   `build-tools/`, ignored by git), then replace `/Applications/Goat.app` with Goat closed. Its output,
   `build.noindex/`, is hidden from Spotlight. Don't rebuild over a copy that is running.

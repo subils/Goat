@@ -723,7 +723,7 @@ struct TerminalSettingsView: View {
                 Text("Preview")
                     .font(.system(size: ui(11)))
                     .foregroundStyle(.secondary)
-                Text("❯ herdr agent attach w1:p1 — 中文 ABC 0123")
+                Text("❯ herdr agent attach w1:p1 — ABC 0123 {}")
                     .font(Font(TerminalDefaults.font(name: fontName, size: ui(fontSize), weight: fontWeight)))
                     .foregroundStyle(selectedTheme.map { Color(nsColor: $0.foregroundColor) } ?? Theme.defaultTerminalForeground)
                     .lineLimit(1)

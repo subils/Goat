@@ -75,7 +75,7 @@ public struct AgentInfo: Codable, Sendable, Identifiable, Equatable {
 
     /// Sidebar / titlebar label.
     ///
-    /// `agent.rename` only accepts `[a-z][a-z0-9_-]{0,31}` so Chinese display
+    /// `agent.rename` only accepts `[a-z][a-z0-9_-]{0,31}` so free-form display
     /// names have to live on the tab (`tab.rename`). User-assigned tab labels
     /// win; then custom herdr names; then conversation OSC titles; generic OSC
     /// titles (kind, cwd basename) fall through to the herdr name, then kind.

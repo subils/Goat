@@ -334,7 +334,7 @@ public actor HerdrService {
         )
     }
 
-    /// Renames a tab. Labels are free-form (Chinese, spaces) unlike `agent.rename`.
+    /// Renames a tab. Labels are free-form (any text, spaces) unlike `agent.rename`.
     public func renameTab(tabID: String, label: String) async throws {
         _ = try await client().request(
             method: "tab.rename",
