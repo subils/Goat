@@ -762,6 +762,13 @@ xcodebuild needs `-skipPackagePluginValidation`; the Makefile passes it. Buildin
 against Xcode 27 needs the Metal toolchain component (libghostty compiles a Metal
 shader): `xcodebuild -downloadComponent MetalToolchain` once.
 
+**Shell commands an agent runs: never trip Claude Code's safety prompts.** The user
+runs agents with bypass permissions, but Claude Code still stops and asks before
+some commands it judges dangerous, for example `rm -rf $OUT/*` ("possibly-empty
+variable path"). Each stop blocks the run until the user answers. Write such
+commands in the safe form: `rm -rf "${OUT:?}"/*`, a literal path, or `mv` to the
+scratchpad instead of `rm`.
+
 ## Release
 
 None. Upstream's release workflow (notarizing, Sparkle, Homebrew) was removed with the
