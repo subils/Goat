@@ -20,11 +20,16 @@ final class CardTilingTests: XCTestCase {
         TileGeometry(layout, in: area, gap: gap, header: header, compact: compact)
     }
 
-    /// Every card's frame inside the area, none overlapping, and together with the gaps
-    /// they cover it all: no holes.
+    /// Every card's slot inside the area, none overlapping, and together with the gaps
+    /// they cover it all: no holes. Each card is drawn inside its slot.
     private func assertTiles(_ layout: TileLayout, file: StaticString = #filePath, line: UInt = #line) {
-        let frames = geometry(layout).frames
+        let tiled = geometry(layout)
+        let frames = tiled.slots
         XCTAssertEqual(Set(frames.keys), Set(layout.cards), file: file, line: line)
+        for (card, frame) in tiled.frames {
+            XCTAssertTrue(frames[card]!.contains(frame), "\(card) outside its slot", file: file, line: line)
+            if frame != frames[card] { XCTAssertEqual(card, .usage, file: file, line: line) }
+        }
         let values = Array(frames.values)
         for (i, a) in values.enumerated() {
             XCTAssertTrue(area.contains(a), "\(a) outside", file: file, line: line)
@@ -202,11 +207,20 @@ final class CardTilingTests: XCTestCase {
         XCTAssertEqual(layout.removing(.usage).root, pair.root, "without Usage the column is as before")
     }
 
-    func testUsageAloneFillsItsColumn() {
+    func testUsageAloneHugsItsContentAtTheTopOfItsColumn() {
         let alone = TileLayout.standard.hiding([.tasks, .agents])
         XCTAssertEqual(alone.cards, [.terminal, .usage])
         assertTiles(alone)
-        XCTAssertEqual(geometry(alone).frames[.usage]?.height, 600)
+        let tiled = geometry(alone)
+        XCTAssertEqual(tiled.frames[.usage]?.height, compact, "only its title and pills")
+        XCTAssertEqual(tiled.frames[.usage]?.minY, 0, "pinned to the top")
+        XCTAssertEqual(tiled.slots[.usage]?.height, 600, "its column is still its own")
+        XCTAssertEqual(tiled.frames[.usage]?.width, tiled.slots[.usage]?.width)
+        XCTAssertEqual(tiled.frames[.terminal]?.height, 600)
+        XCTAssertEqual(tiled.handles.count, 1, "the column's width still drags")
+        // With Tasks or Agents beside it, it is back under them, as tall as before.
+        XCTAssertEqual(geometry(TileLayout.standard.hiding([.tasks])).frames[.usage]?.maxY, 600)
+        XCTAssertEqual(geometry(TileLayout.standard.hiding([.agents])).frames[.usage]?.maxY, 600)
         XCTAssertEqual(alone.restoring([.tasks, .agents]).root, TileLayout.standard.root)
         let nothing = TileLayout.standard.hiding(Set(TileLayout.automatic))
         XCTAssertEqual(nothing.cards, [.terminal])

@@ -112,6 +112,12 @@ enum InspectorSnapshots {
         filmed(data, from: TileLayout.standard.hiding(Set(TileLayout.automatic)), to: alone, size, folder: film,
                name: "usage-alone-appear", usage: calm)
         filmed(data, from: .standard, to: TileLayout.standard.togglingFold(.usage), size, folder: film, name: "usage-fold", usage: calm, column: true)
+        // Tasks and Agents leaving Usage alone (it hugs its content at the top) and coming back.
+        for dark in [false, true] {
+            let suffix = dark ? "dark" : "light"
+            filmed(data, from: .standard, to: alone, size, folder: film, name: "usage-alone-hug-\(suffix)", usage: calm, column: true, dark: dark)
+            filmed(data, from: alone, to: .standard, size, folder: film, name: "usage-alone-unhug-\(suffix)", usage: calm, column: true, dark: dark)
+        }
         // New figures: the bars spring, the numbers roll, the colour turns past 80 %.
         let stage = Stage(.standard)
         stage.usage = usage(36, 72.5)
@@ -452,11 +458,11 @@ enum InspectorSnapshots {
     /// Changes the layout and captures what's on screen every 40 ms until it settles.
     @MainActor
     private static func filmed(_ data: Sample, from: TileLayout, to: TileLayout, _ size: CGSize, folder: URL, name: String,
-                               usage: ClaudeUsage? = nil, column: Bool = false) {
+                               usage: ClaudeUsage? = nil, column: Bool = false, dark: Bool = false) {
         let stage = Stage(from)
         stage.usage = usage
         let host = NSHostingView(rootView: StageView(stage: stage, data: data).frame(width: size.width, height: size.height))
-        let window = offscreenWindow(host, size, dark: false)
+        let window = offscreenWindow(host, size, dark: dark)
         RunLoop.current.run(until: Date().addingTimeInterval(0.4))
         stage.request = InspectorLayoutRequest(layout: to)
         let start = Date()

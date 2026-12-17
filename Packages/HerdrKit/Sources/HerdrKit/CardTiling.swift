@@ -367,6 +367,10 @@ public struct TileGeometry: Equatable, Sendable {
     }
 
     public private(set) var frames: [TileCard: CGRect] = [:]
+    /// The region each card has, which together with the gaps covers the area. A card's
+    /// frame is its slot, except a compact card that is the only card beside the terminal:
+    /// it hugs its content at the top of its slot (`frames`).
+    public private(set) var slots: [TileCard: CGRect] = [:]
     public private(set) var handles: [Handle] = []
     /// Each split's rectangle, by path.
     public private(set) var regions: [[Int]: CGRect] = [:]
@@ -374,7 +378,17 @@ public struct TileGeometry: Equatable, Sendable {
     /// `compact`: how tall a compact card is when stacked with open cards (its title and
     /// content); nil gives it its title's height.
     public init(_ layout: TileLayout, in rect: CGRect, gap: CGFloat, header: CGFloat, compact: CGFloat? = nil) {
-        place(layout.root, path: [], in: rect, layout: layout, gap: gap, header: header, compact: compact ?? header)
+        let compact = compact ?? header
+        place(layout.root, path: [], in: rect, layout: layout, gap: gap, header: header, compact: compact)
+        slots = frames
+        // Usage alone beside the terminal (Tasks and Agents hidden) is as tall as its content,
+        // pinned to the top of its column, instead of a tall card empty under its readout
+        // (user, 17/12/2026). With any other card it stays as it is.
+        let others = frames.keys.filter { $0 != .terminal }
+        if others.count == 1, let only = others.first, only.isCompact, layout.isOpen(.card(only)),
+           let slot = frames[only], slot.height > compact {
+            frames[only] = CGRect(x: slot.minX, y: slot.minY, width: slot.width, height: compact)
+        }
     }
 
     private mutating func place(_ node: TileNode, path: [Int], in rect: CGRect, layout: TileLayout, gap: CGFloat, header: CGFloat,

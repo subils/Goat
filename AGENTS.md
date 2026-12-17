@@ -421,14 +421,18 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
       is as tall as its content (`UsageMetrics.cardHeight`, `TileGeometry`'s `compact`),
       takes no share of the column (`normalised` keeps it at 0, so Tasks and Agents still
       split evenly), has no handle beside it and never counts as holding a column open
-      (Tasks can't fold beside Usage alone). Alone in a column, beside cards, or docked
-      along the bottom, it fills its region as any card does (along the bottom: a
-      full-width strip). It sits under Tasks and Agents (`zIndex` 0.5), so coming in it
+      (Tasks can't fold beside Usage alone). Alone in a column beside other cards, or
+      docked along the bottom, it fills its region as any card does (along the bottom: a
+      full-width strip). The only card of the panel (Tasks and Agents hidden), it hugs its
+      content at the top of its column instead (`TileGeometry.frames` keeps it `compact`
+      tall at the top of its slot; `slots` keeps the whole region, which the tests check
+      for coverage), so it never stretches into a tall empty card (user, 17/12/2026). It sits under Tasks and Agents (`zIndex` 0.5), so coming in it
       shows from under Agents as Agents makes room. Folded, its title bar shows both
       figures ("36% · 73%"), faded in place (`summaryVisible`); open, the pills say it.
     - It shows whenever the panel does (a Claude agent on this Mac, ⌥⌘I on) and the file
-      has a window, even with Tasks and Agents hidden; then it fills the right column
-      alone. ✕ hides it in that session (`CardPresence`, ids `["usage"]`, back when the
+      has a window, even with Tasks and Agents hidden; then it is alone in the right column,
+      as tall as its content, at the top; Tasks or Agents coming back grows it into its
+      share again, on the cards' spring. ✕ hides it in that session (`CardPresence`, ids `["usage"]`, back when the
       file goes and comes back, or from the bar's reopen button). Layouts saved before it
       existed get it under Agents (`reopening`).
   - **What the lists show** (user's order, 17/12/2026: "a dalt els que no estan acabats…
