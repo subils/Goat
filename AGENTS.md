@@ -173,8 +173,14 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   and the conversation history polls every 10 s with the drawer closed, fetching at once
   when the selected agent changes state (`agentStatusChanged`). Open, it polls every second.
 - Small hooks for these in `AppModel`, `ContentView`, `SidebarView` and `HerdrMApp`
-  (`git diff v0.7.4`). Upstream's UI tests for its sidebar lists went with them. The UI
-  tests open windows and take the focus.
+  (`git diff v0.7.4`).
+- No app test target (17/12/2026): upstream's windowed UI tests (`HerdrMTests`, about
+  5,000 lines that opened windows and took the focus) are gone, with `make uiux-test`,
+  `make release`, `CONTRIBUTING.md` and `docs/ACCESSIBILITY.md`. Logic worth a test goes
+  in `Packages/HerdrKit` with a unit test (`make kit-test`). Two rules from the old
+  accessibility page still hold: every control has its own VoiceOver name (never its
+  symbol's), and the terminal keeps exposing its text, selection and caret for dictation
+  and autocomplete tools.
 - Build with `scripts/local-build.sh` from a normal terminal (XcodeGen lives in
   `build-tools/`, ignored by git), then replace `/Applications/Goat.app` with Goat closed. Its output,
   `build.noindex/`, is hidden from Spotlight. Don't rebuild over a copy that is running.
@@ -208,15 +214,6 @@ HERDRM_E2E_SSH_TARGET=user@host make kit-test   # + remote SSH E2E
 xcodebuild needs `-skipPackagePluginValidation`; the Makefile passes it. Building
 against Xcode 27 needs the Metal toolchain component (libghostty compiles a Metal
 shader): `xcodebuild -downloadComponent MetalToolchain` once.
-
-## Contributing
-
-What every PR needs (tests first, all green, CHANGELOG, fake-data demos): [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Accessibility
-
-UI changes follow [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md): every control
-has its own VoiceOver name, and click tests go through real hit-testing.
 
 ## Release
 

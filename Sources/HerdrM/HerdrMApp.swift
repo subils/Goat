@@ -138,8 +138,7 @@ struct HerdrMApp: App {
         if ProcessInfo.processInfo.environment[SSHCredentialStore.askPassModeEnvironmentKey] == "1" {
             Self.runSSHAskPass()
         }
-        // Not in the test host, whose ad-hoc build the Keychain would ask about.
-        if !LaunchEnvironment.isTestHost { SSHCredentialStore.purgeAuthorizations() }
+        SSHCredentialStore.purgeAuthorizations()
         TerminalDefaults.registerBundledFonts()
     }
 

@@ -1225,9 +1225,6 @@ final class AppModel: ObservableObject {
     // MARK: - Lifecycle
 
     func start() {
-        // Hosted UI tests use fixture models; never attach their app host to
-        // the user's running agents merely because a window appears.
-        guard ProcessInfo.processInfo.environment["HERDRM_TEST_MODE"] != "1" else { return }
         // Finder-launched apps have launchd's PATH. Capture the login +
         // interactive shell environment on a background thread once; New Agent
         // lookup, herdr spawn, and terminal attach all read the same snapshot.

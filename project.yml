@@ -74,35 +74,10 @@ targets:
           ONLY_ACTIVE_ARCH: NO
           ARCHS: "arm64 x86_64"
 
-  HerdrMTests:
-    type: bundle.unit-test
-    platform: macOS
-    sources:
-      - path: Tests/HerdrMTests
-    dependencies:
-      - target: HerdrM
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.gsubils.goat.tests
-        GENERATE_INFOPLIST_FILE: YES
-        MACOSX_DEPLOYMENT_TARGET: "14.0"
-        SWIFT_VERSION: "5.10"
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Goat.app/Contents/MacOS/Goat"
-        BUNDLE_LOADER: "$(TEST_HOST)"
-        CODE_SIGN_STYLE: Manual
-        CODE_SIGN_IDENTITY: "-"
-
 schemes:
   HerdrM:
     build:
       targets:
         HerdrM: all
-        HerdrMTests: [test]
     run:
       config: Debug
-    test:
-      config: Debug
-      environmentVariables:
-        HERDRM_TEST_MODE: "1"
-      targets:
-        - HerdrMTests

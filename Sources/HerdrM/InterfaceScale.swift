@@ -23,9 +23,7 @@ final class InterfaceScale {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        // Upstream's tests measure their views at 1.
-        let base = LaunchEnvironment.isTestHost ? 1 : Self.defaultFactor
-        factor = Self.clamp(defaults.object(forKey: Self.defaultsKey) as? Double ?? base)
+        factor = Self.clamp(defaults.object(forKey: Self.defaultsKey) as? Double ?? Self.defaultFactor)
     }
 
     func set(_ value: Double) {

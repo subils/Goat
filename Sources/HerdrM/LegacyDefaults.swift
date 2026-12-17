@@ -53,8 +53,3 @@ enum LegacyDefaults {
         defaults.set(true, forKey: migratedKey)
     }
 }
-
-enum LaunchEnvironment {
-    /// Running as the host of HerdrMTests rather than as the app.
-    static let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-}
