@@ -253,9 +253,8 @@ final class AppModel: ObservableObject {
     @Published var showDevicePanel = false
     @Published var deviceToEdit: Device?
     @Published var sshAuthenticationRequest: SSHAuthenticationRequest?
-    @Published var spaceToRename: SpaceEntry?
-    @Published var agentToRename: AgentEntry?
-    @Published var terminalToRename: TerminalEntry?
+    /// A name being edited in place (`InlineRename.swift`).
+    @Published var renaming: RenameTarget?
     /// Local addition: working Claude Code subagents by session id (Subagents.swift).
     @Published var subagents: [String: [ClaudeSubagent]] = [:]
     let subagentWatcher = SubagentWatcher()

@@ -74,6 +74,11 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   Goat only plays Glass (finished) or Funk (needs you), `AgentSound`, with its switch in
   Settings → Sound. It never asks for notification permission; `notifications.enabled` is
   no longer read. Don't bring UserNotifications back.
+- Names are edited in place (`InlineRename.swift`, `AppModel.renaming`): a space in its
+  row, an agent or terminal in its tab or sidebar row. Return keeps, Esc or any click
+  outside the field cancels (a local event monitor; the click still acts), then the
+  visible terminal gets the keyboard back. The field takes focus a turn late, because the
+  click that opened it may be focusing a terminal.
 - Closing tabs, agents and spaces never asks (`AppModel.closePane`, `closeSpace`).
 - Sheets with nothing typed (⌘K search, New Terminal, theme picker, full message) close
   on a click in the window under them or when the app is left (`dismissesOnOutsideClick`);

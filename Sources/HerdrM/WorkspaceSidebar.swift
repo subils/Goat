@@ -277,10 +277,16 @@ private struct TintedSpaceRow: View {
                 .fill(SpaceTint.color(entry.workspace.workspaceID))
                 .frame(width: ui(9), height: ui(9))
                 .frame(width: ui(15))
-            Text(entry.workspace.label)
-                .font(.system(size: ui(13), weight: selected ? .medium : .regular))
-                .foregroundStyle(selected ? Theme.text : Theme.textSecondary)
-                .lineLimit(1)
+            if model.renaming == .space(entry.ref) {
+                InlineRenameField(name: entry.workspace.label, font: .system(size: ui(13), weight: .medium)) {
+                    model.finishRename($0)
+                }
+            } else {
+                Text(entry.workspace.label)
+                    .font(.system(size: ui(13), weight: selected ? .medium : .regular))
+                    .foregroundStyle(selected ? Theme.text : Theme.textSecondary)
+                    .lineLimit(1)
+            }
             Spacer(minLength: 0)
             if model.showsRowDeviceBadges { DeviceChip(device: entry.device) }
         }
@@ -299,13 +305,14 @@ private struct TintedSpaceRow: View {
         }
         .contentShape(Rectangle())
         .overlay {
-            RowMouseHost(
+            // While the name is edited, clicks belong to the field.
+            if model.renaming != .space(entry.ref) { RowMouseHost(
                 onClick: { model.openSpace(entry.ref) },
-                onDoubleClick: { model.spaceToRename = entry },
+                onDoubleClick: { model.beginRename(entry) },
                 onDrag: onDrag,
                 onDragEnd: onDragEnd,
                 menu: { menu }
-            )
+            ) }
         }
         .onHover { hovered = $0 }
         .accessibilityElement(children: .combine)
@@ -317,7 +324,7 @@ private struct TintedSpaceRow: View {
         var items: [RowMouseHost.MenuItem] = [
             .init(title: "New Terminal") { model.openSpace(entry.ref); model.newTerminalInCurrentSpace() },
             .separator,
-            .init(title: "Rename…") { model.spaceToRename = entry },
+            .init(title: "Rename") { model.beginRename(entry) },
         ]
         if let index = siblings.firstIndex(where: { $0.id == entry.id }) {
             if index > 0 {
@@ -423,45 +430,67 @@ private struct GroupedAgentRow: View {
         let group = AgentGroup(status: entry.agent.status, unread: model.isUnread(entry))
         let selected = !model.isDetailCovered && model.selectedShellID == nil && model.selectedPane == entry.ref
         let space = model.spaceName(deviceID: entry.device.id, workspaceID: entry.agent.workspaceID)
-        Button { model.selectAgent(entry.ref) } label: {
-            HStack(spacing: ui(7)) {
-                ProgramMark(kind: entry.agent.agent).frame(width: ui(15))
-                (Text(space).foregroundStyle(selected || group != .idle ? Theme.text : Theme.textSecondary)
-                    + Text(verbatim: " · \(entry.title)").foregroundStyle(Theme.textTertiary))
-                    .font(.system(size: ui(13)))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                Spacer(minLength: ui(4))
-                if let since = model.statusSince[entry.ref] {
-                    Text(verbatim: Self.elapsed(from: since, to: now))
-                        .font(.system(size: ui(11.5)).monospacedDigit())
-                        .foregroundStyle(Theme.textTertiary)
+        let renaming = model.renaming == .pane(entry.ref, .sidebar)
+        // While the name is edited, the row is no button: clicks belong to the field.
+        Group {
+            if renaming {
+                label(group: group, selected: selected, space: space, renaming: true)
+            } else {
+                Button { model.selectAgent(entry.ref) } label: {
+                    label(group: group, selected: selected, space: space, renaming: false)
                 }
-                mark(group).frame(width: ui(12), height: ui(12))
+                .buttonStyle(.plain)
+                .simultaneousGesture(TapGesture(count: 2).onEnded { model.beginRename(entry.ref, in: .sidebar) })
             }
-            .padding(.horizontal, ui(8))
-            .frame(height: ui(30))
-            .background(RoundedRectangle(cornerRadius: ui(7))
-                .fill(selected ? AnyShapeStyle(Theme.itemWashSelected)
-                      : hovered ? AnyShapeStyle(Theme.itemWash) : AnyShapeStyle(.clear)))
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .onHover { hovered = $0 }
         .help(entry.title)
         .accessibilityLabel(Text(verbatim: "\(space), \(entry.title)"))
         .accessibilityValue(Text(group.title))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .contextMenu {
-            Button("Rename…") { model.agentToRename = entry }
+            Button("Rename") { model.beginRename(entry.ref, in: .sidebar) }
             if ["claude", "claude-code"].contains(entry.agent.agent.lowercased()) {
                 Button("Read full conversation") {
                     model.toggleConversationHistory(for: entry.ref)
                 }
             }
             Divider()
-            Button("Close…", role: .destructive) { model.closePane(entry.ref) }
+            Button("Close", role: .destructive) { model.closePane(entry.ref) }
         }
+    }
+
+    private func label(group: AgentGroup, selected: Bool, space: String, renaming: Bool) -> some View {
+        HStack(spacing: ui(7)) {
+            ProgramMark(kind: entry.agent.agent).frame(width: ui(15))
+            if renaming {
+                HStack(spacing: ui(3.5)) {
+                    (Text(space).foregroundStyle(Theme.text) + Text(verbatim: " ·").foregroundStyle(Theme.textTertiary))
+                        .font(.system(size: ui(13)))
+                        .fixedSize()
+                    InlineRenameField(name: entry.title, font: .system(size: ui(13))) { model.finishRename($0) }
+                }
+            } else {
+                (Text(space).foregroundStyle(selected || group != .idle ? Theme.text : Theme.textSecondary)
+                    + Text(verbatim: " · \(entry.title)").foregroundStyle(Theme.textTertiary))
+                    .font(.system(size: ui(13)))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            Spacer(minLength: ui(4))
+            if let since = model.statusSince[entry.ref] {
+                Text(verbatim: Self.elapsed(from: since, to: now))
+                    .font(.system(size: ui(11.5)).monospacedDigit())
+                    .foregroundStyle(Theme.textTertiary)
+            }
+            mark(group).frame(width: ui(12), height: ui(12))
+        }
+        .padding(.horizontal, ui(8))
+        .frame(height: ui(30))
+        .background(RoundedRectangle(cornerRadius: ui(7))
+            .fill(selected ? AnyShapeStyle(Theme.itemWashSelected)
+                  : hovered ? AnyShapeStyle(Theme.itemWash) : AnyShapeStyle(.clear)))
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder

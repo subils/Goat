@@ -43,7 +43,8 @@ struct TabStrip: View {
         // The row keeps the pointer and drag state itself, so a mouse move redraws the
         // row alone instead of rebuilding the space's tabs from the model each time.
         TabRow(model: model, tabs: model.stripTabs, selectedID: model.selectedStripTabID,
-               space: model.currentSpace)
+               space: model.currentSpace,
+               renaming: { if case .pane(let ref, .tab) = model.renaming { ref } else { nil } }())
     }
 }
 
@@ -58,6 +59,8 @@ private struct TabRow: View {
     let tabs: [StripTab]
     let selectedID: String?
     let space: SpaceRef?
+    /// The pane whose tab title is being edited in place, if any.
+    let renaming: PaneRef?
     @State private var hoveredID: String?
     @State private var drag: TabDrag?
     /// The tab just dropped, on its way from where the mouse let go to its new slot.
@@ -143,22 +146,27 @@ private struct TabRow: View {
         let reservesClose = selected || hovered || width >= ui(120)
         let closeShown = selected || hovered
         let shift = shift(of: index, width: width)
+        let editing: Bool = { if case .pane(_, let main, _) = tab.kind { main == renaming } else { false } }()
         return ZStack(alignment: .trailing) {
             HStack(spacing: ui(7)) {
                 ProgramMark(kind: tab.agentKind)
                     .frame(width: ui(14), height: ui(14))
                     .opacity(selected ? 1 : 0.6)
-                Text(tab.title)
-                    .font(.system(size: ui(12.5)))
-                    .foregroundStyle(selected ? Theme.text : Theme.textSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    // While a tab's width springs, the title takes its new truncation at
-                    // once (interpolated, its letters would scatter for a few frames), and
-                    // the space it has so far shows as much of it as fits.
-                    .contentTransition(.identity)
-                    .clipped()
+                if editing {
+                    InlineRenameField(name: tab.title, font: .system(size: ui(12.5))) { model.finishRename($0) }
+                } else {
+                    Text(tab.title)
+                        .font(.system(size: ui(12.5)))
+                        .foregroundStyle(selected ? Theme.text : Theme.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        // While a tab's width springs, the title takes its new truncation at
+                        // once (interpolated, its letters would scatter for a few frames), and
+                        // the space it has so far shows as much of it as fits.
+                        .contentTransition(.identity)
+                        .clipped()
+                }
                 StripTabStatus(tab: tab)
             }
             .padding(.leading, ui(13))
@@ -187,7 +195,8 @@ private struct TabRow: View {
                     .animation(nil, value: showsDivider)
             }
             .overlay {
-                TabMouseHost(
+                // While the title is edited, clicks belong to the field.
+                if !editing { TabMouseHost(
                     onClick: { model.selectStripTab(tab) },
                     onDoubleClick: { model.renameStripTab(tab) },
                     onMiddleClick: { close(tab, width: width) },
@@ -198,7 +207,7 @@ private struct TabRow: View {
                     // The release point too: AppKit can fold the last drag into it.
                     onDragEnd: { offset in drop(tab, index: index, offset: held(offset, index: index, width: width), width: width) },
                     menu: menuItems(tab)
-                )
+                ) }
             }
 
             TabCloseButton { close(tab, width: width) }
@@ -253,7 +262,7 @@ private struct TabRow: View {
     private func menuItems(_ tab: StripTab) -> [(String, () -> Void)] {
         var items: [(String, () -> Void)] = []
         if case .pane = tab.kind {
-            items.append(("Rename…", { model.renameStripTab(tab) }))
+            items.append(("Rename", { model.renameStripTab(tab) }))
         }
         items.append(("Close Tab", { model.closeStripTab(tab) }))
         return items
@@ -510,10 +519,8 @@ extension AppModel {
 
     func renameStripTab(_ tab: StripTab) {
         guard case .pane(_, let main, _) = tab.kind, let entry = attachedEntry(for: main) else { return }
-        switch entry {
-        case .agent(let agent): agentToRename = agent
-        case .terminal(let terminal): terminalToRename = terminal
-        }
+        _ = entry
+        beginRename(main, in: .tab)
     }
 
     func closeStripTab(_ tab: StripTab) {
