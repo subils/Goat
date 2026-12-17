@@ -18,8 +18,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var terminationRequested = false
 
     func applicationWillFinishLaunching(_ notification: Notification) {
-        // Before any session starts, so a reaped socket can never be one of ours.
-        SSHTunnel.reapOrphanedForwards()
+        // Off the main thread; every tunnel waits for it, so a reaped socket can never be one of ours.
+        SSHTunnel.reapOrphanedForwardsInBackground()
 
         // Local change: no Keychain secret is read at launch. Each ad-hoc build is a new
         // app to macOS, which would ask about every one of them.

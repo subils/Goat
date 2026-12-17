@@ -134,6 +134,21 @@ public actor SSHTunnel {
         }
     }
 
+    private static let launchReapLock = NSLock()
+    nonisolated(unsafe) private static var launchReap: Task<Void, Never>?
+
+    /// The launch's reap, off the main thread: `ps` over every process took ~50 ms before
+    /// the first frame. Every tunnel of this process waits for it (`ensureUp`), so a
+    /// reaped socket can still never be one of ours.
+    public static func reapOrphanedForwardsInBackground() {
+        let task = Task.detached(priority: .utility) { _ = reapOrphanedForwards() }
+        launchReapLock.withLock { launchReap = task }
+    }
+
+    static func waitForLaunchReap() async {
+        await launchReapLock.withLock { launchReap }?.value
+    }
+
     /// Stops the forwards a killed HerdrM left behind and removes their sockets.
     /// Called once at launch, before any tunnel of this process is up.
     @discardableResult
@@ -163,6 +178,7 @@ public actor SSHTunnel {
     /// Ensures the forward is up and returns the local socket path.
     public func ensureUp() async throws -> String {
         if let localSocketPath, let process, process.isRunning { return localSocketPath }
+        await Self.waitForLaunchReap()
         process?.terminate()
         process = nil
         resetErrorCapture()

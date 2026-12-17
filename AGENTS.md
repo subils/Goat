@@ -563,6 +563,12 @@ of switching panes and spaces. Never point it at the user's server or Goat.
   asks the font manager twice). Write a `@Published` value only when it changes, above
   all inside `onChange` (`InspectorModel.follow`): there each write re-runs the view
   graph at once.
+- Launch: about 220 ms from exec to the first frame, warm. Keep the main thread clear
+  before it: the orphaned-tunnel reap (`ps` over every process, ~50 ms) runs off it, and
+  `SSHTunnel.ensureUp` waits for it before starting a tunnel.
+- Memory: about 40 MB per attached terminal, nearly all Ghostty's IOSurfaces (a swap
+  chain at the pane's full size, kept while it's hidden). Terminals aren't limited (the
+  user's decision), so footprint grows with every pane opened: ~370 MB with 8.
 
 ## Layout
 
