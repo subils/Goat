@@ -114,7 +114,7 @@ private struct FieldProbeView: NSViewRepresentable {
 
 /// After a rename the keyboard goes back to the terminal on screen, unless the click that
 /// ended it already gave it to something else.
-private func focusVisibleTerminal() {
+func focusVisibleTerminal() {
     DispatchQueue.main.async {
         guard let window = NSApp.keyWindow, window.firstResponder === window
                 || window.firstResponder is NSTextView else { return }

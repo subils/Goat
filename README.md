@@ -21,9 +21,12 @@ click. Each one runs in its real terminal.
 
 <img src="docs/agents.png" width="300" align="right" alt="The sidebar: agents grouped by state, two subagents under one of them">
 
-- **Agents sorted by what they need.** Needs input, Done, Working, Idle. Claude
-  Code's subagents appear under the agent that started them. Drag the line above
-  them to give agents or spaces more room.
+- **Agents sorted by what they need.** Needs input, Done, Working, Idle; an agent
+  slides to its new group as its state changes. Claude Code's subagents appear
+  under the agent that started them. Drag the line above them to give agents or
+  spaces more room.
+- **Two agents always in reach.** Drag an agent onto one of the two tiles at the
+  top to pin it; drag the tile away to let it go.
 - **Tabs like a browser.** Each space has its own, and you drag them to reorder,
   as you drag spaces in the sidebar.
 - **A header on every terminal.** What's running, in which folder, and whether

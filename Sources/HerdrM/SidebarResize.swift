@@ -3,8 +3,8 @@ import SwiftUI
 
 /// Sidebar width limits and where the chosen width is remembered.
 enum SidebarWidth {
-    /// At 100 %, like the width stored; Herdr's. `RootView` keeps room for the terminal.
-    static let defaultWidth: Double = 268
+    /// At 100 %, like the width stored; Aster's. `RootView` keeps room for the terminal.
+    static let defaultWidth: Double = Aster.sidebarWidth
     static let range: ClosedRange<Double> = 200...480
     static let storageKey = "sidebar.width"
 
@@ -13,18 +13,18 @@ enum SidebarWidth {
     }
 }
 
-/// The line between the sidebar and the detail pane. Drag it to resize the
-/// sidebar; double-click it to go back to the default width. The line stays
-/// 1pt; the grab area is 7pt wide and straddles it, so the parent must keep
-/// this view above the detail pane (`.zIndex`).
+/// The edge between the sidebar and the content card. Drag it to resize the sidebar;
+/// double-click it to go back to the default width. Nothing is drawn; the grab area is
+/// 7pt wide and straddles the card's edge, so the parent must keep this view above the
+/// detail pane (`.zIndex`).
 struct SidebarResizeDivider: View {
     @Binding var width: Double
     let collapsed: Bool
 
     var body: some View {
-        Rectangle()
-            .fill(Theme.sidebarBorder)
-            .frame(width: collapsed ? 0 : 1)
+        // No line: the card's edge parts the sidebar from the terminal, as in Aster.
+        Color.clear
+            .frame(width: 0)
             .overlay {
                 if !collapsed {
                     SidebarResizeHandle(width: $width).frame(width: 7)
@@ -158,8 +158,8 @@ struct SidebarSplit<Sidebar: View, Detail: View>: View {
             return
         }
         let mine = turn
-        // With the sidebar out of the way the detail pane is the whole window wide.
-        heldWidth = totalWidth
+        // With the sidebar out of the way the card is the whole window wide, less its insets.
+        heldWidth = totalWidth - 2 * Aster.cardInset
         withAnimation(move, completionCriteria: .logicallyComplete) {
             shownCollapsed = now
         } completion: {

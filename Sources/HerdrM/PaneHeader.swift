@@ -89,7 +89,7 @@ struct PaneHeader: View {
         case .needsInput:
             Text("Needs you")
                 .font(.system(size: ui(11), weight: .medium))
-                .foregroundStyle(AgentGroup.needsInput.color)
+                .foregroundStyle(AgentGroup.needsInput.textColor)
                 .padding(.horizontal, ui(7))
                 .padding(.vertical, ui(2))
                 .background(Capsule().fill(AgentGroup.needsInput.color.opacity(0.15)))
@@ -104,9 +104,16 @@ struct PaneHeader: View {
 extension View {
     /// Puts a header in its own row above a terminal, never over it, so the terminal
     /// counts its lines from the space really left for it.
-    func headed(by header: some View) -> some View {
+    /// `when` false folds the header away without changing the view's structure, so the
+    /// terminal under it keeps its identity (and its session) as panes split and join.
+    func headed(when shown: Bool = true, by header: some View) -> some View {
         VStack(spacing: 0) {
             header
+                .frame(height: shown ? nil : 0, alignment: .top)
+                .opacity(shown ? 1 : 0)
+                .clipped()
+                .allowsHitTesting(shown)
+                .accessibilityHidden(!shown)
             self
         }
     }

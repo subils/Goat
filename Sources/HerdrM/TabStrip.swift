@@ -2,16 +2,20 @@ import AppKit
 import HerdrKit
 import SwiftUI
 
-// Local addition (not upstream): Chrome-style tabs for the current space, drawn
-// in the title bar. One tab per herdr tab, then the app-owned standalone shells.
+// Local addition (not upstream): the tabs of the current space, at the top of the card as
+// Aster's address bar. One tab alone is a centred pill with its name, folder and state
+// (a click opens ⌘K); several share the bar in equal widths as Safari's, the selected one
+// in the pill. Going from one to several and back slides. One tab per herdr tab, then
+// the app-owned standalone shells.
 
 enum TabStripMetrics {
-    // Herdr's tab row (mods/sheet-tabs) at zoom 1.
-    static var height: CGFloat { ui(46) }
-    static var tabHeight: CGFloat { ui(35) }
-    static var maxTabWidth: CGFloat { ui(210) }
-    static var minTabWidth: CGFloat { ui(64) }
-    static var flare: CGFloat { ui(9) }
+    // Aster's address bar, in the card (AsterChrome.swift).
+    static var height: CGFloat { Aster.barHeight }
+    static var tabHeight: CGFloat { Aster.barHeight }
+    static var minTabWidth: CGFloat { ui(96) }
+    /// Room at the trailing end for +; the same is kept at the leading end while there is
+    /// one tab, so its pill sits in the middle of the card.
+    static var trailingRoom: CGFloat { ui(40) }
 }
 
 /// One tab of the strip.
@@ -71,34 +75,45 @@ private struct TabRow: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let plusWidth = ui(34)
-            let available = max(0, geometry.size.width - plusWidth - TabStripMetrics.flare * 2)
-            let fitted = min(TabStripMetrics.maxTabWidth,
-                             max(TabStripMetrics.minTabWidth, available / CGFloat(max(1, tabs.count))))
+            let single = tabs.count <= 1
+            let leading = single ? TabStripMetrics.trailingRoom : 0
+            let available = max(0, geometry.size.width - leading - TabStripMetrics.trailingRoom)
+            let count = CGFloat(max(1, tabs.count))
+            let fitted = single ? min(Aster.pillWidth, available)
+                : max(TabStripMetrics.minTabWidth, (available - (count - 1) * Aster.tabGap) / count)
             let width = frozenWidth.map { min($0, fitted) } ?? fitted
-            HStack(alignment: .bottom, spacing: 0) {
+            let pitch = width + Aster.tabGap
+            let edge = ui(4)
+            HStack(spacing: 0) {
+                Spacer(minLength: 0).frame(width: leading)
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(alignment: .bottom, spacing: 0) {
+                        HStack(spacing: Aster.tabGap) {
                             ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
-                                tabView(tab, index: index, width: width)
+                                tabView(tab, index: index, width: width, pitch: pitch, single: single)
                                     .id(tab.id)
                                     .transition(TabSlot.transition)
                             }
                         }
-                        .padding(.horizontal, TabStripMetrics.flare)
-                        .frame(height: TabStripMetrics.height, alignment: .bottom)
+                        .frame(height: TabStripMetrics.height)
+                        // Room for the pill's edge and shadow, which the scroll view would cut.
+                        .padding(edge)
                     }
                     .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-                    .frame(width: min(CGFloat(tabs.count) * width + TabStripMetrics.flare * 2,
-                                      available + TabStripMetrics.flare * 2))
+                    .frame(width: min(count * pitch - Aster.tabGap, available) + 2 * edge)
+                    .padding(-edge)
                     // A shortcut must land at once, so the strip never scrolls with animation.
                     .onChange(of: selectedID) { _, id in
                         if let id { proxy.scrollTo(id) }
                     }
                 }
-                TitlebarIconButton(systemName: "plus", help: "New Terminal (⌘T)") {
-                    model.newTerminalInCurrentSpace()
+                .frame(maxWidth: .infinity)
+                HStack(spacing: 0) {
+                    TitlebarIconButton(systemName: "plus", help: "New Terminal (⌘T)") {
+                        model.newTerminalInCurrentSpace()
+                    }
+                    .accessibilityIdentifier("tabstrip.new")
+                    Spacer(minLength: 0)
                 }
                 .contextMenu {
                     Button("New Terminal") { model.newTerminalInCurrentSpace() }
@@ -109,12 +124,10 @@ private struct TabRow: View {
                         }
                     }
                 }
-                .frame(width: plusWidth, height: TabStripMetrics.tabHeight)
-                .accessibilityIdentifier("tabstrip.new")
-                Spacer(minLength: 0)
+                .frame(width: TabStripMetrics.trailingRoom, height: TabStripMetrics.height)
             }
             // Another space's tabs replace these at once; only tabs of the same space
-            // opening, closing or moving slide.
+            // opening, closing or moving slide, and so does one tab turning into several.
             .transaction(value: space) { $0.animation = nil }
             .animation(Motion.move, value: tabs.map(\.id))
             .onHover { inside in
@@ -135,6 +148,24 @@ private struct TabRow: View {
         return min(max(index + Int((offset / width).rounded()), 0), movableCount - 1)
     }
 
+    /// The selected tab's pill opens ⌘K, as Aster's address bar does, once it is clear the
+    /// click is not the first of a double click (which renames the tab).
+    @State private var pendingSearch: DispatchWorkItem?
+
+    private func clicked(_ tab: StripTab) {
+        guard tab.id == selectedID else { return model.selectStripTab(tab) }
+        pendingSearch?.cancel()
+        let open = DispatchWorkItem { [model] in model.showSearch = true }
+        pendingSearch = open
+        DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval, execute: open)
+    }
+
+    private func doubleClicked(_ tab: StripTab) {
+        pendingSearch?.cancel()
+        pendingSearch = nil
+        model.renameStripTab(tab)
+    }
+
     /// How far the neighbours of a dragged tab stand aside: one slot, toward where it came from.
     private func shift(of index: Int, width: CGFloat) -> CGFloat {
         guard let drag, let from = tabs.firstIndex(where: { $0.id == drag.id }), from != index else { return 0 }
@@ -144,83 +175,82 @@ private struct TabRow: View {
         return 0
     }
 
-    private func tabView(_ tab: StripTab, index: Int, width: CGFloat) -> some View {
+    private func tabView(_ tab: StripTab, index: Int, width: CGFloat, pitch: CGFloat, single: Bool) -> some View {
         let selected = tab.id == selectedID
         let hovered = hoveredID == tab.id
         let dragging = drag?.id == tab.id
         let lifted = dragging || settle?.id == tab.id
-        let next = index + 1 < tabs.count ? tabs[index + 1].id : nil
-        let showsDivider = !selected && !hovered && next != nil && next != selectedID && next != hoveredID
-        // A wide tab keeps room for its close button, so the title never moves under the pointer.
-        let reservesClose = selected || hovered || width >= ui(120)
-        let closeShown = selected || hovered
-        let shift = shift(of: index, width: width)
+        let closeShown = hovered && !single
+        let shift = shift(of: index, width: pitch)
         let editing: Bool = { if case .pane(_, let main, _) = tab.kind { main == renaming } else { false } }()
-        return ZStack(alignment: .trailing) {
-            HStack(spacing: ui(7)) {
+        // The folder fits beside the name in the wide pill of one tab.
+        let showsFolder = single && width >= ui(300) && tab.path != nil
+        let pill = Capsule(style: .continuous)
+        return ZStack(alignment: .leading) {
+            HStack(spacing: ui(8)) {
                 ProgramMark(kind: tab.agentKind)
-                    .frame(width: ui(14), height: ui(14))
-                    .opacity(selected ? 1 : 0.6)
+                    .frame(width: ui(15), height: ui(14))
+                    .opacity(selected ? 1 : 0.7)
                 if editing {
-                    InlineRenameField(name: tab.title, font: .system(size: ui(12.5))) { model.finishRename($0) }
+                    InlineRenameField(name: tab.title, font: .system(size: ui(13))) { model.finishRename($0) }
+                        .frame(maxWidth: ui(220))
                 } else {
                     Text(tab.title)
-                        .font(.system(size: ui(12.5)))
+                        .font(.system(size: ui(13), weight: selected ? .medium : .regular))
                         .foregroundStyle(selected ? Theme.text : Theme.textSecondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                         // While a tab's width springs, the title takes its new truncation at
-                        // once (interpolated, its letters would scatter for a few frames), and
-                        // the space it has so far shows as much of it as fits.
+                        // once (interpolated, its letters would scatter for a few frames).
                         .contentTransition(.identity)
-                        .clipped()
+                        .layoutPriority(1)
+                    if showsFolder, let path = tab.path {
+                        Text(path)
+                            .font(.system(size: ui(13)))
+                            .foregroundStyle(Theme.textTertiary)
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                            .transition(.opacity)
+                    }
                 }
                 StripTabStatus(tab: tab)
             }
-            .padding(.leading, ui(13))
-            .padding(.trailing, reservesClose ? ui(27) : ui(10))
+            // On hover the close button takes the leading end.
+            .padding(.leading, closeShown ? ui(28) : ui(14))
+            .padding(.trailing, ui(14))
             .frame(width: width, height: TabStripMetrics.tabHeight)
+            .clipped()
             .background {
                 ZStack {
-                    RoundedRectangle(cornerRadius: ui(8), style: .continuous)
-                        .fill(Theme.itemWash)
-                        .padding(.horizontal, ui(2))
-                        .padding(.vertical, ui(3))
+                    pill.fill(Theme.itemWash)
                         .opacity(hovered && !selected ? 1 : 0)
                         .hoverFade(hovered)
-                    ChromeTabShape(radius: ui(9), flare: TabStripMetrics.flare)
-                        .fill(Theme.terminalBackground)
-                        .padding(.horizontal, -TabStripMetrics.flare)
-                        .opacity(selected ? 1 : 0)
+                    pill.fill(Theme.barPill)
+                        .overlay(pill.strokeBorder(Theme.barPillEdge, lineWidth: 1))
+                        .opacity(selected || lifted ? 1 : 0)
                         // Selecting is instant, whatever else is moving.
                         .animation(nil, value: selected)
                 }
             }
-            .overlay(alignment: .trailing) {
-                // A thin divider between two resting tabs, as Chrome and Safari draw it.
-                Rectangle().fill(Theme.hairline).frame(width: 1, height: ui(14))
-                    .opacity(showsDivider && !lifted ? 1 : 0)
-                    .animation(nil, value: showsDivider)
-            }
             .overlay {
                 // While the title is edited, clicks belong to the field.
                 if !editing { TabMouseHost(
-                    onClick: { model.selectStripTab(tab) },
-                    onDoubleClick: { model.renameStripTab(tab) },
+                    onClick: { clicked(tab) },
+                    onDoubleClick: { doubleClicked(tab) },
                     onMiddleClick: { close(tab, width: width) },
                     onDrag: { offset in
                         if settle?.id == tab.id { settle = nil }
-                        drag = TabDrag(id: tab.id, offset: held(offset, index: index, width: width))
+                        drag = TabDrag(id: tab.id, offset: held(offset, index: index, width: pitch))
                     },
                     // The release point too: AppKit can fold the last drag into it.
-                    onDragEnd: { offset in drop(tab, index: index, offset: held(offset, index: index, width: width), width: width) },
+                    onDragEnd: { offset in drop(tab, index: index, offset: held(offset, index: index, width: pitch), width: pitch) },
                     menu: menuItems(tab)
                 ) }
             }
 
+            // At the leading end on hover, as Safari's.
             TabCloseButton { close(tab, width: width) }
-                .padding(.trailing, ui(7))
+                .padding(.leading, ui(8))
                 .opacity(closeShown ? 1 : 0)
                 .allowsHitTesting(closeShown)
                 .hoverFade(closeShown)
@@ -233,7 +263,7 @@ private struct TabRow: View {
         .onHover { inside in
             if inside { hoveredID = tab.id } else if hoveredID == tab.id { hoveredID = nil }
         }
-        .help([tab.title, tab.path].compactMap { $0 }.joined(separator: "\n"))
+        .help(selected ? "Search (⌘K)" : [tab.title, tab.path].compactMap { $0 }.joined(separator: "\n"))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(tab.title)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
@@ -317,44 +347,19 @@ private struct StripTabStatus: View {
 
 private struct TabCloseButton: View {
     let action: () -> Void
-    @State private var hovered = false
 
     var body: some View {
         Button(action: action) {
             Image(systemName: "xmark")
                 .font(.system(size: ui(8.5), weight: .semibold))
-                .foregroundStyle(hovered ? Theme.text : Theme.textTertiary)
+                .foregroundStyle(Theme.textSecondary)
                 .frame(width: ui(17), height: ui(17))
-                .background(Circle().fill(hovered ? AnyShapeStyle(Theme.itemWashSelected) : AnyShapeStyle(.clear)))
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AsterIconButtonStyle(radius: nil))
         .focusEffectDisabled()
-        .onHover { hovered = $0 }
         .help("Close Tab (⌘W)")
         .accessibilityLabel("Close Tab")
-    }
-}
-
-/// Rounded top corners, and feet that curve out into the content below.
-struct ChromeTabShape: Shape {
-    let radius: CGFloat
-    let flare: CGFloat
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let left = rect.minX + flare
-        let right = rect.maxX - flare
-        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-        path.addQuadCurve(to: CGPoint(x: left, y: rect.maxY - flare), control: CGPoint(x: left, y: rect.maxY))
-        path.addLine(to: CGPoint(x: left, y: rect.minY + radius))
-        path.addQuadCurve(to: CGPoint(x: left + radius, y: rect.minY), control: CGPoint(x: left, y: rect.minY))
-        path.addLine(to: CGPoint(x: right - radius, y: rect.minY))
-        path.addQuadCurve(to: CGPoint(x: right, y: rect.minY + radius), control: CGPoint(x: right, y: rect.minY))
-        path.addLine(to: CGPoint(x: right, y: rect.maxY - flare))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.maxY), control: CGPoint(x: right, y: rect.maxY))
-        path.closeSubpath()
-        return path
     }
 }
 

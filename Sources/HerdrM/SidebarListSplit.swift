@@ -27,8 +27,8 @@ struct SidebarListSplit<Top: View, Bottom: View>: View {
                 top()
                     .frame(height: topHeight, alignment: .top)
                     .clipped()
-                Rectangle()
-                    .fill(Theme.hairline)
+                // No line, as in Aster: the handle over it shows the resize cursor.
+                Color.clear
                     .frame(height: 1)
                     .overlay {
                         SidebarListSplitHandle(

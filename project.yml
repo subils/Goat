@@ -49,6 +49,13 @@ targets:
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations:
           - en
+        # An agent dragged onto the pinned tiles (PinDrag): an app-only type, so a drop
+        # anywhere else, a terminal included, takes nothing.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.gsubils.goat.pinned-agent
+            UTTypeDescription: Goat agent
+            UTTypeConformsTo:
+              - public.data
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gsubils.goat

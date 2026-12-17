@@ -6,11 +6,15 @@ import SwiftUI
 // lights included, sits on the line through the middle of the tab labels.
 
 enum TitlebarMetrics {
-    /// Distance from the window's top to that line.
-    static var line: CGFloat { TabStripMetrics.height - TabStripMetrics.tabHeight / 2 }
-    static let lightsLeading: CGFloat = 18
-    /// Where content may start: past the traffic lights, or at the edge in full screen.
-    static var leading: CGFloat { WindowChrome.shared.isFullScreen ? ui(16) : lightsLeading + 60 + ui(12) }
+    /// Distance from the window's top to the traffic lights' centre, as in Aster.
+    static var line: CGFloat { Aster.lightsCentre }
+    /// The first light's leading edge (the buttons are 14 pt, whatever the scale).
+    static var lightsLeading: CGFloat { Aster.lightsCentre - 7 }
+    /// Where content may start in the card with the sidebar hidden: past the traffic
+    /// lights and the sidebar button, or at the edge in full screen.
+    static var leading: CGFloat {
+        WindowChrome.shared.isFullScreen ? ui(8) : Aster.sidebarButtonCentre + ui(13) + ui(8) - Aster.cardInset
+    }
 }
 
 @Observable

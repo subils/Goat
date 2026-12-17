@@ -18,9 +18,10 @@ enum TerminalDefaults {
     /// `NSFont.Weight` raw values. Medium, as in Herdr.
     static let regularFontWeight: Double = 0
     static let defaultFontWeight = Double(NSFont.Weight.medium.rawValue)
-    static let darkBackgroundHex = "#101012"
+    /// The card's colour (Theme.contentBackground), so the terminal is the card.
+    static let darkBackgroundHex = "#1E1E1E"
     static let darkForegroundHex = "#D6D6D6"
-    static let lightBackgroundHex = "#FFFFFF"
+    static let lightBackgroundHex = "#F7F7F7"
     static let lightForegroundHex = "#3A3A3A"
 
     /// The 16-color ANSI palette used by Apple's Terminal.app (formerly

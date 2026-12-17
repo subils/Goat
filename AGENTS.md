@@ -1,8 +1,8 @@
 # herdrm — HerdrM
 
 Native macOS console for [herdr](https://herdr.dev) (the terminal workspace manager for
-coding agents). Sidebar lists Spaces (herdr workspaces) and Agents; the bottom-left
-footer shows every device (Local + remote herdr hosts over SSH), all at once; the right pane is a pure
+coding agents). Sidebar lists Spaces (herdr workspaces) and Agents; the bar at its foot
+shows every machine (this Mac + remote herdr hosts over SSH), all at once; the right pane is a pure
 embedded terminal running `herdr agent attach` — no chat composer.
 
 ## Goat, a fork of HerdrM
@@ -25,16 +25,65 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
 - The icon is `Sources/HerdrM/AppIcon.icon`: a solid #007AFF and one white layer,
   `goat.svg`, made from the drawing the user chose (`Resources/AppIcon/Goat.svg`). Don't
   redesign it.
+- **The look is Aster's** (user's decision, 17/12/2026; it replaces Herdr's measures): the
+  Aster browser, measured on a screenshot at 0.74 px a point. Every size is in `enum Aster`
+  (`AsterChrome.swift`) at 100 %, so the default 130 % is Aster scaled up (a 338 pt sidebar,
+  52 pt between rows). Keep new chrome on those values; don't bring Herdr's back.
+  - The window's background is one system material for the whole window
+    (`WindowMaterial`: `.hudWindow`, behind-window, always `.active`) under an even veil,
+    white 62 % light and black 50 % dark. No tint of our own: the desktop shows through
+    the sidebar as in Aster. HUD was the closest of the system materials to the reference
+    (rendered off screen with `CARenderer` over the same wallpaper). The sidebar draws no
+    material of its own over it, and there are no hairlines in it.
+  - The terminal sits in a card (`contentCard()`), inset 8 pt from the window's top,
+    trailing and bottom edges, radius 10, in the terminal's own background: #F7F7F7 light,
+    #1E1E1E dark (`Theme.contentBackground`, `TerminalTheme.light/darkBackgroundHex`).
+  - Sidebar: two tiles at the top for two pinned agents (`PinnedAgents.swift`). An agent
+    row dragged onto a tile pins it there (`PinDrag`, an app-only UTType declared in
+    `project.yml`, so terminals and other apps take nothing), a tile dragged onto the other
+    swaps them, a tile dropped anywhere else in the window unpins it
+    (`unpinsDroppedTiles()` on the root). Pin and Unpin are still in the context menus, but
+    the user wants those menus gone ("reducirlos a 0"): every action needs a way without
+    one. A third pin replaces the oldest, a closed agent frees its tile. Then Spaces and Agents as Aster's rows (`asterRow`: a 31 pt light
+    pill for the selected row, 40 pt from row to row, a 16 pt icon box), section titles in
+    small grey. At its foot, Settings at the left, a button per machine in the middle (a dot in
+    its state's colour when a server isn't connected; a click opens a small card with its
+    name, address and state, and for a server Reconnect, Edit… and Remove: no context
+    menu) and + to add a machine. Every machine's spaces and agents are always listed.
+  - One sidebar button, beside the traffic lights, whether the sidebar shows or not.
+  - Floating cards (`floatingCard()`, tokens `Theme.floatingCard`, `cardEdge`,
+    `cardShadow`, `cardRadius`, `cardShadowRadius/Y`, `cardGap`): the terminal's card, each
+    pane of a split and any panel over the material (the inspector too) use them, so they
+    match. When panes share the card area (`AppModel.showsPaneCards`: a split tab, or a
+    shell beside the agent) the outer card fades and each pane is its own card, `cardGap`
+    apart (the card's margin to the window's edge), the bar then on the material. No line
+    between them: the drag that sets the share is in the gap, with the resize cursor, and
+    the pane without the keyboard is veiled. `floatingCard(shown:)` keeps the structure,
+    so terminals keep their sessions as panes split and join.
+  - Hover and press (`AsterRowButtonStyle`, `AsterIconButtonStyle`, `asterRow(pressed:)`,
+    tiles): hover shows at once and fades out with `quick`; pressing adds a deeper wash
+    (`Theme.rowPress`, `controlHover`, `controlOn`, `controlPress`) at once and lets go with
+    `quick`. Rows on `RowMouseHost` get the press from `onPress`. No scaling on press.
+  - Contrast: text keeps 4.5:1 against the material at its lightest (measured: #E1E9EF
+    light, #2B3C48 dark), the selected pill, the cards, the bar and the palette;
+    `ContrastTests` checks every text token. Status colours are vivid for icons; text in a
+    state's colour uses `AgentGroup.textColor` / `Theme.needsInputText`, `workingText`,
+    `doneText`. `Theme.sidebarFaint` is for decoration only.
 - **Interface scale** (`InterfaceScale.swift`): every size in a view goes through `ui(_:)`,
-  with Herdr's own measures at 100 %. The default, 130 %, is the zoom of the author's Herdr.
+  with Aster's measures at 100 % (above). The default is 130 %.
   ⌘+ / ⌘− / ⌘0 and Settings → Appearance → *Interface size* change it, 80–180 %. New views
   must use `ui(_:)` too, or they stay small. The terminal's font size is multiplied by it.
-- `TitlebarChrome.swift`: the traffic lights move to the line of the tab labels, and
-  `TitlebarMetrics.leading` is where content may start beside them.
+- `TitlebarChrome.swift`: the traffic lights sit where Aster has them, centred 21.6 pt from
+  the top and leading edges, and `TitlebarMetrics.leading` is where content may start
+  beside them when the sidebar is hidden.
 
-- `Sources/HerdrM/TabStrip.swift`: Chrome-style tabs of the current space in the title
-  bar (click, close, middle-click, rename by double click, drag to reorder), plus the
-  standalone shells. ⌘1–⌘9, ⇧⌘[ and ⇧⌘] switch tabs; ⌘W closes the tab.
+- `Sources/HerdrM/TabStrip.swift`: the tabs of the current space at the top of the card,
+  as Aster's address bar, plus the standalone shells. One tab alone is a centred 481 pt
+  pill with its icon, name, folder and state; a click on the selected tab opens ⌘K (after
+  the double-click interval, so a double click still renames). Several share the bar in
+  equal widths, as Safari's, the selected one in the pill, close at the leading end on
+  hover; going from one to several slides (`move`). Click, close, middle-click, rename by
+  double click and drag to reorder work as before. ⌘1–⌘9, ⇧⌘[ and ⇧⌘] switch tabs; ⌘W closes the tab.
   Dragging a tab moves its neighbours aside; on release the strip reorders at once and the
   tab settles from where the mouse let go. Opening and closing slide the others; after a
   close with the mouse the widths hold until the pointer leaves the strip. `TabRow` keeps
@@ -52,10 +101,11 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   around a change to `AppModel`, which the terminals read too. With Reduce Motion, `move` is
   nil: nothing slides. Check new motion as frames, interrupted halfway and at 80, 130 and
   180 %.
-- `Sources/HerdrM/PaneHeader.swift`: the line over every terminal, after Herdr's own app:
+- `Sources/HerdrM/PaneHeader.swift`: the line over a terminal, after Herdr's own app:
   program icon, name, folder, and at the right end the loader (working), "Needs you"
   (blocked) or a dot (done, unread). It has its own row above the terminal (`headed(by:)`),
-  never over it. Tabs, sidebar, ⌘K search and headers share `ProgramMark`, and tabs
+  never over it, and shows only where panes share the card (split tabs): one pane alone is named by the bar's pill. `headed(when:by:)` folds it without
+  changing the view's structure, so the terminal keeps its session. Tabs, sidebar, ⌘K search and headers share `ProgramMark`, and tabs
   keep their icon with the status after the title.
 - herdr sends no event on `cd`, so `FolderFollower` asks for the folder (`pane.get`) after
   Return is pressed in a terminal and when another pane is shown; there is no polling. A
@@ -103,11 +153,21 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   theme picker, "New Space in Folder…" and the full message are popovers, standalone
   terminals are in the tabs' + menu. What stays modal, and why: Add / Edit Device and the
   SSH password (several fields to type; a plain grouped `Form`, no icon header or
-  subtitle), ⌘K search (a palette, closes on any click outside, `dismissesOnOutsideClick`,
-  the click swallowed) and macOS's own open panel. Don't add sheets, alerts or
+  subtitle) and macOS's own open panel. Don't add sheets, alerts or
   confirmations; if one is unavoidable, a popover or a plain form.
-- `Sources/HerdrM/WorkspaceSidebar.swift`: search, spaces with a colour, agents of every
-  space grouped as Needs input / Done / Working / Idle with the time in that state. Times
+- ⌘K is Aster's palette, floating over the window (no sheet, nothing dimmed): 557 pt wide,
+  its top 194.6 pt below the window's, centred on the window, a 58 pt band with a 21 pt
+  field, then 34 pt rows, six in view. Esc, a click anywhere else (swallowed) or leaving
+  the app closes it and gives the keyboard back to the terminal on screen.
+- `Sources/HerdrM/WorkspaceSidebar.swift`: the pinned tiles, spaces with a colour, agents
+  of every space grouped as Needs input / Done / Working / Idle with the time in that state
+  (search is ⌘K, from the bar's pill). The groups are one flat `ForEach` with stable ids
+  (`AgentListItem`), so an agent changing state slides to its new group as itself, lifted
+  above the rows it crosses, with all its marks kept in the row (only the shown one
+  visible; the spring of a mark's swap is scoped to its opacity and scale, so the mark
+  never leaves its row). The working mark is `RowSpinner`, SwiftUI, in phase with the
+  CA `WorkingSpinner` so all loaders turn together. Counts roll; nothing animates on the
+  first drawing. Times
   are only known from when the app opened. Upstream's lists, and grouping them by space,
   are gone.
   Spaces reorder by dragging (`SpaceList`, rows on `RowMouseHost`, AppKit so the press never
@@ -197,8 +257,7 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   - The "All Devices" filter: the footer's device card and its popover (`DevicePopover`,
     `showDevicePanel`), `deviceFilter` / `setDeviceFilter` and the `device.filter` default.
     Every device's spaces and agents are always listed. The footer shows each device as an
-    icon with its connection dot (`DeviceFooterItem`; Edit and Remove on right-click) and
-    a + for Add Device; the Aster bottom bar is to replace it.
+    button in the Aster bottom bar (`MachineButton`, `MachineCard`), between Settings and +.
   - Grouping a repository's worktrees under its main checkout in Spaces (`WorktreeGroups`,
     the indented rows, block moves). Spaces list in herdr's order and move one at a time
     through `WorkspaceReorder.plan`. `WorkspaceInfo.worktree` is still decoded.

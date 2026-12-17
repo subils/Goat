@@ -1,10 +1,10 @@
 import HerdrKit
 import SwiftUI
 
-/// Command-palette style search over agents, terminals, and spaces across all devices (⌘K).
+/// Command-palette style search over agents, terminals, and spaces across all devices (⌘K),
+/// drawn as Aster's: a card floating over the window, no sheet (RootView places it).
 struct SearchSheet: View {
     @ObservedObject var model: AppModel
-    @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var highlighted = 0
     @FocusState private var fieldFocused: Bool
@@ -80,15 +80,19 @@ struct SearchSheet: View {
         }
     }
 
+    /// Closed with Esc, a click outside or leaving the app: the terminal on screen gets
+    /// the keyboard back. A choice gives it to the terminal chosen instead.
+    private func dismiss(refocus: Bool = true) {
+        model.showSearch = false
+        if refocus { focusVisibleTerminal() }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: ui(8)) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: ui(13)))
-                    .foregroundStyle(Theme.textTertiary)
-                TextField("Search agents, terminals, and spaces…", text: $query)
+            HStack(spacing: 0) {
+                TextField("Search agents, terminals and spaces", text: $query)
                     .textFieldStyle(.plain)
-                    .font(.system(size: ui(14)))
+                    .font(.system(size: ui(21)))
                     .focused($fieldFocused)
                     .onSubmit { chooseHighlighted() }
                     .onKeyPress(.downArrow) {
@@ -104,30 +108,31 @@ struct SearchSheet: View {
                         return .handled
                     }
             }
-            .padding(.horizontal, ui(14))
-            .frame(height: ui(44))
-
-            Rectangle().fill(Theme.hairline).frame(height: 1)
+            .padding(.horizontal, ui(16))
+            .frame(height: ui(58))
 
             if results.isEmpty {
                 Text("No matches")
-                    .font(.system(size: ui(12.5)))
+                    .font(.system(size: ui(13)))
                     .foregroundStyle(Theme.textTertiary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, ui(24))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, ui(16))
+                    .padding(.bottom, ui(16))
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
-                        VStack(spacing: 1) {
+                        VStack(spacing: ui(2)) {
                             ForEach(Array(results.enumerated()), id: \.element.id) { index, result in
                                 row(result, isHighlighted: index == highlighted)
                                     .onTapGesture { choose(result) }
                                     .onHover { if $0 { highlighted = index } }
                             }
                         }
-                        .padding(ui(8))
+                        .padding(.horizontal, ui(5.4))
+                        .padding(.bottom, ui(5.4))
                     }
-                    .frame(maxHeight: ui(320))
+                    // Six rows show, as in Aster's palette; the rest scroll.
+                    .frame(maxHeight: ui(36 * 6 + 4))
                     // anchor: nil moves the minimum to reveal the row — a no-op when it
                     // is already visible, so hovering never yanks the scroll position.
                     .onChange(of: highlighted) { _, index in
@@ -142,18 +147,13 @@ struct SearchSheet: View {
                 }
             }
 
-            Rectangle().fill(Theme.hairline).frame(height: 1)
-
-            HStack(spacing: ui(12)) {
-                KeyHint(key: "↑↓", label: "navigate")
-                KeyHint(key: "↩", label: "open")
-                Spacer()
-                KeyHint(key: "esc", label: "cancel")
-            }
-            .padding(.horizontal, ui(14))
-            .frame(height: ui(28))
         }
-        .frame(width: ui(440))
+        .frame(width: Aster.paletteWidth)
+        .background(RoundedRectangle(cornerRadius: Aster.paletteRadius, style: .continuous).fill(Theme.palette))
+        .overlay(RoundedRectangle(cornerRadius: Aster.paletteRadius, style: .continuous)
+            .strokeBorder(Theme.paletteEdge, lineWidth: 0.75))
+        .compositingGroup()
+        .shadow(color: Theme.paletteShadow, radius: ui(12), y: ui(4))
         .onAppear { fieldFocused = true }
         .onChange(of: query) { _, _ in highlighted = 0 }
     }
@@ -185,11 +185,12 @@ struct SearchSheet: View {
                 )
             }
         }
-        .padding(.horizontal, ui(10))
-        .frame(height: ui(36))
+        .padding(.leading, ui(9.5))
+        .padding(.trailing, ui(10.5))
+        .frame(height: Aster.paletteRowHeight)
         .background(
-            RoundedRectangle(cornerRadius: ui(7))
-                .fill(isHighlighted ? AnyShapeStyle(Theme.itemWashSelected) : AnyShapeStyle(.clear))
+            RoundedRectangle(cornerRadius: ui(8), style: .continuous)
+                .fill(isHighlighted ? AnyShapeStyle(Theme.paletteSelection) : AnyShapeStyle(.clear))
         )
         .contentShape(Rectangle())
     }
@@ -208,6 +209,6 @@ struct SearchSheet: View {
         case .space(let entry):
             model.selectSpace(entry.ref)
         }
-        dismiss()
+        dismiss(refocus: false)
     }
 }

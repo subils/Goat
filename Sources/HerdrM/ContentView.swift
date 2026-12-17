@@ -16,6 +16,37 @@ struct RootView: View {
             } detail: {
                 DetailView(model: model, sidebarCollapsed: $sidebarCollapsed)
             }
+            .background(WindowMaterial().ignoresSafeArea())
+            .unpinsDroppedTiles()
+            // One sidebar button, beside the traffic lights whether the sidebar shows or not.
+            .overlay(alignment: .topLeading) {
+                TitlebarIconButton(systemName: "sidebar.left",
+                                   help: sidebarCollapsed ? "Show Sidebar (⌘B)" : "Hide Sidebar (⌘B)") {
+                    sidebarCollapsed.toggle()
+                }
+                .offset(x: Aster.sidebarButtonCentre - ui(13), y: Aster.lightsCentre - ui(13))
+                .accessibilityIdentifier("titlebar.sidebar")
+            }
+            // ⌘K floats over the window as Aster's palette: no sheet, nothing dimmed. A click
+            // anywhere else closes it (and is swallowed), and so does leaving the app.
+            .overlay {
+                if model.showSearch {
+                    ZStack(alignment: .top) {
+                        Color.black.opacity(0.001)
+                            .onTapGesture { model.showSearch = false; focusVisibleTerminal() }
+                            .accessibilityHidden(true)
+                        SearchSheet(model: model)
+                            .padding(.top, Aster.paletteTop)
+                    }
+                    .ignoresSafeArea()
+                    .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+                    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+                        model.showSearch = false
+                    }
+                }
+            }
+            .animation(Motion.quick, value: model.showSearch)
+
         }
         .background(
             Button("") { sidebarCollapsed.toggle() }
@@ -32,9 +63,6 @@ struct RootView: View {
         .focusedSceneValue(\.tabLayoutActive, model.visibleTabLayout != nil)
         .focusedSceneValue(\.spaceCount, model.visibleSpaces.count)
         .focusedSceneValue(\.claudeHistorySelected, model.isClaudeHistorySelected)
-        .sheet(isPresented: $model.showSearch) {
-            SearchSheet(model: model).dismissesOnOutsideClick { model.showSearch = false }
-        }
         .ignoresSafeArea(.container, edges: .top)
         .onAppear { model.start() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didHideNotification)) { _ in
@@ -88,15 +116,11 @@ private struct WindowScale: ViewModifier {
                     .keyboardShortcut("=", modifiers: .command)
                     .hidden()
             )
-            .background(TrafficLightAligner(line: TitlebarMetrics.line, height: TabStripMetrics.height))
+            .background(TrafficLightAligner(line: TitlebarMetrics.line, height: Aster.tilesTop))
             .scaledControls()
     }
 }
 
-/// The sidebar footer: the device switcher and Settings.
-enum SidebarFooterMetrics {
-    static var height: CGFloat { ui(32) } // Herdr's
-}
 
 
 private struct WindowTitlebarInteraction: NSViewRepresentable {
@@ -266,11 +290,12 @@ struct DetailView: View {
     var body: some View {
         VStack(spacing: 0) {
             titlebar
-                .background(VisualEffectView(material: .sidebar))
                 .zIndex(1)
             // The selected tab runs into the terminal below it, so no line there.
             terminal
                 .clipped()
+                // Under the bar, the same gap a card keeps to the window's edge.
+                .padding(.top, model.showsPaneCards ? Theme.cardGap - (Aster.barZone - Aster.barTop - Aster.barHeight) : 0)
                 .heldWidth(heldWidth)
                 .onAppear { model.showsTabLayout = tabLayoutEnabled }
                 .onAppear { folders.start(model) }
@@ -289,26 +314,22 @@ struct DetailView: View {
                 }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.contentBackground.ignoresSafeArea())
+        // One card for the bar and the terminal; split panes are cards of their own.
+        .floatingCard(shown: !model.showsPaneCards)
+        .padding([.top, .trailing, .bottom], Aster.cardInset)
+        .padding(.leading, sidebarShownCollapsed ? Aster.cardInset : 0)
     }
 
     // MARK: - Titlebar strip (the tabs, see TabStrip.swift)
 
     private var titlebar: some View {
-        HStack(spacing: ui(4)) {
-            // As drawn, so the tabs make room for the button while the sidebar slides.
-            if sidebarShownCollapsed {
-                Spacer().frame(width: max(0, TitlebarMetrics.leading - ui(8) - ui(4)))
-                TitlebarIconButton(systemName: "sidebar.left", help: "Show Sidebar (⌘B)") {
-                    sidebarCollapsed = false
-                }
-                .padding(.top, TabStripMetrics.height - TabStripMetrics.tabHeight)
-            }
-            TabStrip(model: model)
-        }
-        .padding(.leading, sidebarShownCollapsed ? ui(8) : 0)
-        .padding(.trailing, ui(12))
-        .frame(height: TabStripMetrics.height)
+        TabStrip(model: model)
+        // As drawn, so the tabs make room for the lights and the sidebar button while
+        // the sidebar slides away.
+        .padding(.leading, sidebarShownCollapsed ? TitlebarMetrics.leading : ui(10))
+        .padding(.trailing, ui(10))
+        .padding(.top, Aster.barTop)
+        .frame(height: Aster.barZone, alignment: .top)
         .windowTitlebarInteraction()
     }
 
@@ -351,7 +372,8 @@ struct DetailView: View {
                 )
                     .id("shell-\(session.id)")
                     .terminalInsets()
-                    .headed(by: PaneHeader(
+                    // Alone in the card: the bar's pill already names it.
+                    .headed(when: false, by: PaneHeader(
                         kind: nil, name: ownShellName(session.device),
                         folder: session.device.isLocal
                             ? AppModel.headerFolder(folders.ownShells[session.id], on: session.device)
@@ -366,7 +388,7 @@ struct DetailView: View {
                     .allowsHitTesting(model.selectedShellID == session.id)
             }
         }
-        .background(Theme.terminalBackground)
+        .background(Theme.terminalBackground.opacity(model.showsPaneCards ? 0 : 1))
         .overlay(alignment: .bottomTrailing) {
             // The attach side shows its own; this covers standalone shells.
             if uploadingAttachment, model.selectedShellID != nil { uploadIndicator }
@@ -385,7 +407,9 @@ struct DetailView: View {
                 // Reserve a column for history so its marks cannot intercept
                 // selection at the beginning of a terminal line. Keep padding
                 // structural so the retained terminal views keep their identity.
-                .padding(.leading, model.isClaudeHistorySelected ? ConversationHistoryOverlay.reservedWidth : 0)
+                // Split tabs keep it inside the first pane's card instead (attachChild).
+                .padding(.leading, model.isClaudeHistorySelected && model.visibleTabLayout == nil
+                    ? ConversationHistoryOverlay.reservedWidth : 0)
                 .overlay {
                     if model.isClaudeHistorySelected {
                         ConversationHistoryOverlay(
@@ -397,7 +421,8 @@ struct DetailView: View {
                             canReturnToLive: model.conversationCanReturnToLive,
                             onReturnToLive: { model.returnConversationToLive() }
                         )
-                        .padding(.top, PaneHeader.height)
+                        // Below the pane's header, when panes share the card and it has one.
+                        .padding(.top, model.visibleTabLayout != nil ? PaneHeader.height : 0)
                         .onAppear { model.setConversationHistoryVisible(true) }
                         .onDisappear { model.setConversationHistoryVisible(false) }
                     }
@@ -448,8 +473,8 @@ struct DetailView: View {
         }
     }
 
-    /// Divider thickness between the panes of a tab layout; also its drag hit area.
-    private static let paneGap: CGFloat = 6
+    /// The gap between the cards of a tab layout's panes; also its drag area.
+    private static var paneGap: CGFloat { Theme.cardGap }
     private static let tabLayoutSpace = "tabLayout"
 
     /// Every kept-alive attach in one structural position (see the identity note in
@@ -526,7 +551,9 @@ struct DetailView: View {
 
     /// One kept-alive attach. Stays in the hierarchy while hidden (opacity 0, no hit
     /// testing) so its content survives; visible panes are interactive. In a tab layout
-    /// the selected pane carries a thin accent ring, the TUI's focused-border cue.
+    /// each pane is a floating card and the ones without the keyboard are veiled.
+    /// `headerOutset` is the history column's width beside Claude: outside the pane
+    /// (under its header) when it fills the card, inside its card in a tab layout.
     @ViewBuilder
     private func attachChild(
         _ session: AppModel.AttachedEntry,
@@ -570,12 +597,14 @@ struct DetailView: View {
                 attachEndedOverlay(session)
             }
         }
+        .padding(.leading, inTabLayout ? headerOutset : 0)
         // Split tabs. The header quiets itself.
         .veiled(isVisible && inTabLayout && !isSelected)
-        .headed(by: model.paneHeader(
+        // A header only where panes share the card; one pane alone is named by the bar's pill.
+        .headed(when: inTabLayout, by: model.paneHeader(
             for: session,
             focused: isSelected
-        ).padding(.leading, -headerOutset))
+        ).padding(.leading, inTabLayout ? 0 : -headerOutset))
         // Ghostty's Metal layer is non-opaque (clear background), and the
         // `.opacity` below forces SwiftUI to composite this child offscreen —
         // where glyph anti-aliasing falls back to a transparent backdrop and
@@ -583,15 +612,8 @@ struct DetailView: View {
         // the compositing group gives the text an opaque background to blend
         // against, matching the pre-keep-alive single-view rendering.
         .background(Theme.terminalBackground)
-        .overlay {
-            if inTabLayout, isSelected {
-                Rectangle()
-                    .strokeBorder(Theme.accent.opacity(0.7), lineWidth: 1)
-                    .padding(ui(2))
-                    .padding(.leading, -headerOutset)
-                    .allowsHitTesting(false)
-            }
-        }
+        // Each pane of a split tab is its own card; the one without the keyboard is veiled.
+        .floatingCard(shown: inTabLayout)
         .opacity(isVisible ? 1 : 0)
         .allowsHitTesting(isVisible)
     }
@@ -672,8 +694,8 @@ struct TerminalReconnectOverlay: View {
     }
 }
 
-/// The gap between two panes of a tab layout: a hairline that highlights on hover and
-/// drags the real herdr split ratio. Reports ratios, not positions, so the model can
+/// The gap between two panes' cards in a tab layout: no line, the resize cursor on hover,
+/// and a drag sets the real herdr split ratio. Reports ratios, not positions, so the model can
 /// preview locally and commit with `layout.set_split_ratio` on release.
 private struct PaneDivider: View {
     let divider: DividerFrame
@@ -682,29 +704,18 @@ private struct PaneDivider: View {
     let onDrag: (Double) -> Void
     let onEnd: (Double) -> Void
 
-    @State private var hovering = false
-    @State private var dragging = false
-
     var body: some View {
-        Rectangle()
-            .fill(hovering || dragging ? Theme.accent.opacity(0.6) : Theme.hairline)
-            .frame(
-                width: divider.direction == .right ? 1 : nil,
-                height: divider.direction == .down ? 1 : nil
-            )
+        Color.clear
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Theme.terminalBackground)
             .contentShape(Rectangle())
             .gesture(
                 // A small threshold so a plain click on the gap does not begin a
                 // drag and fire a no-op `set_split_ratio` on release.
                 DragGesture(minimumDistance: 2, coordinateSpace: .named(coordinateSpace))
                     .onChanged { value in
-                        dragging = true
                         onDrag(divider.ratio(at: value.location))
                     }
                     .onEnded { value in
-                        dragging = false
                         onEnd(divider.ratio(at: value.location))
                     }
             )
@@ -712,7 +723,6 @@ private struct PaneDivider: View {
             // vanish under the pointer when the tab's layout changes, and an
             // unbalanced push leaves the resize cursor stuck app-wide.
             .onHover { inside in
-                hovering = inside
                 if inside {
                     (divider.direction == .right ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown).set()
                 } else {

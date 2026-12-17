@@ -5,7 +5,23 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- **Grey text is easier to read**: secondary text and the states written in colour keep 4.5:1 contrast on the sidebar, the cards and the bar, in light and dark.
+
+- **The look of the Aster browser**, in light and dark. The terminal sits in a rounded card; the sidebar shows the desktop through the system's material under an even veil; spaces and agents are Aster's rows, with a light pill for the selected one; the tabs are an address bar (one tab is a centred pill with its folder and state, several share the bar as Safari's, and + at the end); ⌘K floats over the window as Aster's palette. At 100 % Goat has Aster's exact proportions; the default 130 % scales them up.
+
 ### Added
+
+- **Split panes float as cards of their own**, a small gap apart and no line between them. Drag in the gap to share the space; the pane without the keyboard fades.
+
+- **Two pinned agents** at the top of the sidebar. Drag an agent onto a tile to pin it there, a tile onto the other to swap them, a tile anywhere else in the window to unpin it (Pin is in the agent's menu too); a third pin replaces the oldest.
+
+- **Agents slide to their new group** when their state changes, Working to Needs input for example, with their icon and loader; the count beside each group rolls.
+
+- **Every row, tile and button answers the pointer** as Aster's: a wash on hover, a deeper one while pressed.
+
+- **Your machines at the foot of the sidebar**, as Aster's profiles: this Mac and your servers, one button each, with Settings at the left and + to add a machine.
 
 - **Drag spaces to reorder them**, as tabs: the others stand aside, the space settles where you let go, and herdr keeps the order. ⌃1–⌃9 follow it. A click still selects.
 
@@ -13,9 +29,9 @@ All notable changes to Goat are documented in this file. The format is based on
 
 - **Goat.** The app has its own name, icon, id (`com.gsubils.goat`) and *About* window, which credits HerdrM and Herdr.
 
-- **Interface size.** Sidebar, tabs, headers, sheets and terminals grow together, 80–180 %: ⌘+, ⌘−, ⌘0, or Settings → Appearance. The default is Herdr's proportions at the size they were used at, 130 %.
+- **Interface size.** Sidebar, tabs, headers, sheets and terminals grow together, 80–180 %: ⌘+, ⌘−, ⌘0, or Settings → Appearance. At 100 % it is Aster's proportions; the default is 130 %.
 
-- **A header over each terminal**: the program's icon and name, the folder it is in, following `cd`, and a loader while the agent works. Tabs keep their icon and show the status after the title.
+- **A header over each terminal where panes share the window**: the program's icon and name, the folder it is in, following `cd`, and a loader while the agent works. A terminal alone is named by the tab bar's pill. Tabs keep their icon and show the status after the title.
 
 - **JetBrains Mono, bundled**, in Medium as Herdr uses it.
 

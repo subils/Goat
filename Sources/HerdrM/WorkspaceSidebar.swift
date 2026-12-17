@@ -2,8 +2,9 @@ import AppKit
 import HerdrKit
 import SwiftUI
 
-// Local addition (not upstream): the sidebar in Herdr's arrangement. Search on
-// top, spaces with a colour each, and every agent below grouped by its state.
+// Local addition (not upstream): the sidebar, drawn as Aster's (AsterChrome.swift). Two
+// pinned agents on top, spaces with a colour each, and every agent below grouped by its
+// state, all in Aster's rows: a small icon, the name, the selected row in a light pill.
 
 /// Agent states as the sidebar groups them, in display order.
 enum AgentGroup: Int, CaseIterable, Identifiable {
@@ -25,6 +26,16 @@ enum AgentGroup: Int, CaseIterable, Identifiable {
         case .needsInput: return Color(nsColor: .systemOrange)
         case .done: return Theme.success
         case .working: return Theme.warning
+        case .idle: return Theme.textTertiary
+        }
+    }
+
+    /// The state's colour for text, which needs more contrast than an icon.
+    var textColor: Color {
+        switch self {
+        case .needsInput: return Theme.needsInputText
+        case .done: return Theme.doneText
+        case .working: return Theme.workingText
         case .idle: return Theme.textTertiary
         }
     }
@@ -105,12 +116,12 @@ extension SidebarView {
     /// Search, spaces, then every agent by state. Replaces the upstream lists.
     var workspaceSections: some View {
         VStack(spacing: 0) {
-            SidebarSearchField { model.showSearch = true }
-                .padding(.horizontal, ui(8))
-                .padding(.bottom, ui(1))
+            PinnedTiles(model: model)
+                .padding(.bottom, ui(3))
 
-            // Title and one row each at least: spaces' 30 + 30, agents' 36 + a group's 30 + 30.
-            SidebarListSplit(topMinimum: ui(60), bottomMinimum: ui(96)) {
+            // Title and one row each at least: a label and a row, and for agents a group's too.
+            SidebarListSplit(topMinimum: Aster.labelHeight + Aster.rowPitch,
+                             bottomMinimum: Aster.labelHeight * 2 + Aster.rowPitch) {
                 VStack(spacing: 0) {
                     SidebarListHeader(title: "Spaces") {
                         SidebarHeaderButton(systemName: "plus", title: "New Space (⇧⌘N)") { model.newSpaceNow() }
@@ -128,11 +139,11 @@ extension SidebarView {
                                 NewSpaceFolderPopover(model: model)
                             }
                     }
-                    .padding(.horizontal, ui(8))
 
                     ScrollView {
                         SpaceList(model: model)
-                            .padding(.horizontal, ui(8))
+                            .padding(.horizontal, Aster.sideInset)
+                            .padding(.top, ui(2))
                     }
                     .scrollBounceBehavior(.basedOnSize)
                 }
@@ -149,40 +160,17 @@ private struct SidebarListHeader<Trailing: View>: View {
     @ViewBuilder let trailing: () -> Trailing
 
     var body: some View {
+        // Aster's section label: small, semibold, grey, from 12 pt in.
         HStack(spacing: ui(6)) {
-            Text(title).foregroundStyle(Theme.textTertiary)
-            if let count { Text("\(count)").foregroundStyle(Theme.textGhost) }
+            Text(title).foregroundStyle(Theme.sidebarLabel)
+            if let count { Text("\(count)").foregroundStyle(Theme.sidebarDetail) }
             Spacer(minLength: 0)
             trailing()
         }
-        .font(.system(size: ui(11.5), weight: .medium))
-        .padding(.horizontal, ui(8))
-        .frame(height: ui(30))
-    }
-}
-
-private struct SidebarSearchField: View {
-    let action: () -> Void
-    @State private var hovered = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: ui(7)) {
-                Image(systemName: "magnifyingglass").font(.system(size: ui(12)))
-                Text("Search").font(.system(size: ui(12.5)))
-                Spacer(minLength: 0)
-                Text(verbatim: "⌘K").font(.system(size: ui(11)))
-            }
-            .foregroundStyle(Theme.textTertiary)
-            .padding(.horizontal, ui(9))
-            .frame(height: ui(28))
-            .background(RoundedRectangle(cornerRadius: ui(7)).fill(hovered ? Theme.itemWashSelected : Theme.itemWash))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .focusEffectDisabled()
-        .onHover { hovered = $0 }
-        .accessibilityLabel("Search")
+        .font(.system(size: ui(11), weight: .semibold))
+        .padding(.leading, Aster.labelLeading)
+        .padding(.trailing, Aster.sideInset)
+        .frame(height: Aster.labelHeight)
     }
 }
 
@@ -201,7 +189,7 @@ private struct SpaceList: View {
 
     var body: some View {
         let spaces = model.visibleSpaces
-        let row = ui(30)
+        let row = Aster.rowPitch
         VStack(spacing: 0) {
             ForEach(Array(spaces.enumerated()), id: \.element.id) { index, entry in
                 let lifted = drag?.id == entry.id || settle?.id == entry.id
@@ -280,40 +268,31 @@ private struct TintedSpaceRow: View {
     let onDrag: (CGFloat) -> Void
     let onDragEnd: (CGFloat) -> Void
     @State private var hovered = false
+    @State private var pressed = false
 
     var body: some View {
         let selected = model.currentSpace == entry.ref
-        HStack(spacing: ui(9)) {
-            RoundedRectangle(cornerRadius: ui(3))
+        HStack(spacing: Aster.iconGap) {
+            RoundedRectangle(cornerRadius: ui(3.5), style: .continuous)
                 .fill(SpaceTint.color(entry.workspace.workspaceID))
-                .frame(width: ui(9), height: ui(9))
-                .frame(width: ui(15))
+                .frame(width: ui(12), height: ui(12))
+                .frame(width: Aster.iconBox)
             if model.renaming == .space(entry.ref) {
-                InlineRenameField(name: entry.workspace.label, font: .system(size: ui(13), weight: .medium)) {
+                InlineRenameField(name: entry.workspace.label, font: .system(size: ui(13))) {
                     model.finishRename($0)
                 }
             } else {
                 Text(entry.workspace.label)
-                    .font(.system(size: ui(13), weight: selected ? .medium : .regular))
-                    .foregroundStyle(selected ? Theme.text : Theme.textSecondary)
+                    .font(.system(size: ui(13)))
+                    .foregroundStyle(Theme.sidebarText)
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
             if model.showsDeviceBadges { DeviceChip(device: entry.device) }
         }
-        .padding(.horizontal, ui(8))
-        .frame(height: ui(30))
-        .background(RoundedRectangle(cornerRadius: ui(7))
-            .fill(selected || lifted ? AnyShapeStyle(Theme.itemWashSelected)
-                  : hovered ? AnyShapeStyle(Theme.itemWash) : AnyShapeStyle(.clear)))
-        // Lifted, the row is solid and casts a little shadow, so it passes over the others.
-        .background {
-            RoundedRectangle(cornerRadius: ui(7))
-                .fill(Theme.sidebarSolid)
-                .shadow(color: .black.opacity(0.18), radius: ui(5), y: ui(1.5))
-                .opacity(lifted ? 1 : 0)
-        }
-        .contentShape(Rectangle())
+        .padding(.leading, Aster.iconLeading)
+        .padding(.trailing, ui(10))
+        .asterRow(selected: selected, hovered: hovered, lifted: lifted, pressed: pressed && !lifted)
         .overlay {
             // While the name is edited, clicks belong to the field.
             if model.renaming != .space(entry.ref) { RowMouseHost(
@@ -321,6 +300,7 @@ private struct TintedSpaceRow: View {
                 onDoubleClick: { model.beginRename(entry) },
                 onDrag: onDrag,
                 onDragEnd: onDragEnd,
+                onPress: { pressed = $0 },
                 menu: { menu }
             ) }
         }
@@ -349,77 +329,116 @@ private struct TintedSpaceRow: View {
     }
 }
 
+/// One line of the agent list. The list is one flat `ForEach` over these, with ids that
+/// stay put, so a row moving from Working to Needs input slides there as itself, icon and
+/// loader with it, instead of fading out of one group and into another.
+private enum AgentListItem: Hashable {
+    case header(AgentGroup)
+    case agent(PaneRef)
+    case subagent(PaneRef, String)
+}
+
 private struct AgentGroupList: View {
     @ObservedObject var model: AppModel
     @AppStorage("sidebar.idleCollapsed") private var idleCollapsed = false
+    /// Off for the first drawing, so the list doesn't fly in when the app opens.
+    @State private var animates = false
 
     var body: some View {
-        let agents = model.allAgents
+        let groups = model.agentsByGroup
+        let entries = Dictionary(groups.values.joined().map { ($0.ref, $0) }, uniquingKeysWith: { a, _ in a })
+        let items = items(groups)
         VStack(spacing: 0) {
-            SidebarListHeader(title: "Agents", count: agents.count) { EmptyView() }
-            .padding(.horizontal, ui(8))
+            SidebarListHeader(title: "Agents") { EmptyView() }
             .padding(.top, ui(6))
 
             ScrollView {
                 // Redraws the "2m" labels; state changes redraw on their own.
                 TimelineView(.periodic(from: .now, by: 20)) { context in
                     VStack(spacing: 0) {
-                        if agents.isEmpty {
+                        if items.isEmpty {
                             Text("No agents")
                                 .font(.system(size: ui(12)))
-                                .foregroundStyle(Theme.textGhost)
+                                .foregroundStyle(Theme.sidebarDetail)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(ui(8))
                         }
-                        let groups = model.agentsByGroup
-                        ForEach(AgentGroup.allCases) { group in
-                            let members = groups[group] ?? []
-                            if !members.isEmpty {
-                                groupHeader(group, count: members.count)
-                                if group != .idle || !idleCollapsed {
-                                    ForEach(members) { entry in
-                                        GroupedAgentRow(entry: entry, now: context.date, model: model)
-                                        let subagents = model.subagents(of: entry)
-                                        ForEach(subagents) { subagent in
-                                            SubagentRow(subagent: subagent, isLast: subagent == subagents.last) {
-                                                model.selectAgent(entry.ref)
-                                            }
-                                        }
+                        ForEach(items, id: \.self) { item in
+                            switch item {
+                            case .header(let group):
+                                groupHeader(group, count: groups[group]?.count ?? 0)
+                                    .zIndex(-1)
+                                    .transition(.opacity)
+                            case .agent(let ref):
+                                if let entry = entries[ref] {
+                                    // Its own zIndex: above the others while it travels.
+                                    GroupedAgentRow(entry: entry, now: context.date, model: model)
+                                        .transition(.opacity)
+                                }
+                            case .subagent(let ref, let id):
+                                if let entry = entries[ref], let subagents = Optional(model.subagents(of: entry)),
+                                   let subagent = subagents.first(where: { $0.id == id }) {
+                                    SubagentRow(subagent: subagent, isLast: subagent == subagents.last) {
+                                        model.selectAgent(entry.ref)
                                     }
+                                    .zIndex(1)
+                                    .transition(.opacity)
                                 }
                             }
                         }
                     }
-                    .padding(.horizontal, ui(8))
+                    .animation(animates ? Motion.move : nil, value: items)
+                    // Another machine's agents replace these at once.
+                    .padding(.horizontal, Aster.sideInset)
                     .padding(.bottom, ui(8))
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
         }
         .onChange(of: model.localClaudeSessions, initial: true) { _, sessions in model.watchSubagents(sessions) }
+        .onChange(of: items.isEmpty, initial: true) { _, empty in
+            if !empty, !animates { DispatchQueue.main.async { animates = true } }
+        }
+    }
+
+    private func items(_ groups: [AgentGroup: [AppModel.AgentEntry]]) -> [AgentListItem] {
+        AgentGroup.allCases.flatMap { group -> [AgentListItem] in
+            guard let members = groups[group], !members.isEmpty else { return [] }
+            guard group != .idle || !idleCollapsed else { return [.header(group)] }
+            return [.header(group)] + members.flatMap { entry in
+                [.agent(entry.ref)] + model.subagents(of: entry).map { .subagent(entry.ref, $0.id) }
+            }
+        }
     }
 
     @ViewBuilder
     private func groupHeader(_ group: AgentGroup, count: Int) -> some View {
+        // A quieter label than the sections': the rows' marks carry the colour.
         let label = HStack(spacing: ui(6)) {
-            Text(group.title).foregroundStyle(group.color)
-            Text("\(count)").foregroundStyle(Theme.textGhost)
+            Text(group.title).foregroundStyle(Theme.sidebarLabel)
+            Text("\(count)")
+                .foregroundStyle(Theme.sidebarDetail)
+                .contentTransition(.numericText(value: Double(count)))
+                .animation(Motion.quick, value: count)
             Spacer(minLength: 0)
             if group == .idle {
                 Image(systemName: "chevron.down")
                     .font(.system(size: ui(9), weight: .semibold))
-                    .foregroundStyle(Theme.textGhost)
+                    .foregroundStyle(Theme.sidebarFaint)
                     .rotationEffect(.degrees(idleCollapsed ? -90 : 0))
+                    .animation(Motion.move, value: idleCollapsed)
             }
         }
-        .font(.system(size: ui(11.5), weight: .medium))
-        .padding(.horizontal, ui(8))
-        .frame(height: ui(26))
+        .font(.system(size: ui(11), weight: .medium))
+        .padding(.leading, Aster.labelLeading - Aster.sideInset)
+        .padding(.trailing, ui(10))
+        .frame(height: ui(24))
         .contentShape(Rectangle())
-        .padding(.top, ui(4))
+        .padding(.top, ui(6))
 
         if group == .idle {
-            Button { withAnimation(.easeInOut(duration: 0.2)) { idleCollapsed.toggle() } } label: { label }
+            // The rows fold with the list's own animation (`Motion.move`).
+            Button { idleCollapsed.toggle() } label: { label }
                 .buttonStyle(.plain)
                 .focusEffectDisabled()
                 .accessibilityValue(idleCollapsed ? "Collapsed" : "Expanded")
@@ -434,6 +453,9 @@ private struct GroupedAgentRow: View {
     let now: Date
     @ObservedObject var model: AppModel
     @State private var hovered = false
+    /// Moving to another group: lifted above the rows it crosses, as a dragged space is.
+    @State private var travelling = false
+    @State private var trip = 0
 
     var body: some View {
         // Its own state: an idle agent whose subagents work is listed under Working.
@@ -445,20 +467,37 @@ private struct GroupedAgentRow: View {
         Group {
             if renaming {
                 label(group: group, selected: selected, space: space, renaming: true)
+                    .asterRow(selected: selected, hovered: hovered)
             } else {
                 Button { model.selectAgent(entry.ref) } label: {
                     label(group: group, selected: selected, space: space, renaming: false)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(AsterRowButtonStyle(selected: selected, hovered: hovered, lifted: travelling))
                 .simultaneousGesture(TapGesture(count: 2).onEnded { model.beginRename(entry.ref, in: .sidebar) })
+                // Onto a tile at the top to pin it.
+                .onDrag { PinDrag.provider(entry.ref, fromTile: false) } preview: {
+                    label(group: group, selected: true, space: space, renaming: false)
+                        .asterRow(selected: true, hovered: false)
+                        .frame(width: ui(240))
+                }
             }
         }
         .onHover { hovered = $0 }
+        .zIndex(travelling ? 2 : 1)
+        .onChange(of: group) { _, _ in
+            guard Motion.move != nil else { return }
+            trip += 1
+            let this = trip
+            travelling = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { if trip == this { travelling = false } }
+        }
         .help(entry.title)
         .accessibilityLabel(Text(verbatim: "\(space), \(entry.title)"))
         .accessibilityValue(Text(group.title))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .contextMenu {
+            Button(PinnedAgents.isPinned(entry.ref) ? "Unpin" : "Pin") { model.togglePin(entry.ref) }
+            Divider()
             Button("Rename") { model.beginRename(entry.ref, in: .sidebar) }
             if ["claude", "claude-code"].contains(entry.agent.agent.lowercased()) {
                 Button("Read full conversation") {
@@ -471,18 +510,18 @@ private struct GroupedAgentRow: View {
     }
 
     private func label(group: AgentGroup, selected: Bool, space: String, renaming: Bool) -> some View {
-        HStack(spacing: ui(7)) {
-            ProgramMark(kind: entry.agent.agent).frame(width: ui(15))
+        HStack(spacing: Aster.iconGap) {
+            ProgramMark(kind: entry.agent.agent).frame(width: Aster.iconBox)
             if renaming {
                 HStack(spacing: ui(3.5)) {
-                    (Text(space).foregroundStyle(Theme.text) + Text(verbatim: " ·").foregroundStyle(Theme.textTertiary))
+                    (Text(space).foregroundStyle(Theme.sidebarText) + Text(verbatim: " ·").foregroundStyle(Theme.sidebarDetail))
                         .font(.system(size: ui(13)))
                         .fixedSize()
                     InlineRenameField(name: entry.title, font: .system(size: ui(13))) { model.finishRename($0) }
                 }
             } else {
-                (Text(space).foregroundStyle(selected || group != .idle ? Theme.text : Theme.textSecondary)
-                    + Text(verbatim: " · \(entry.title)").foregroundStyle(Theme.textTertiary))
+                (Text(space).foregroundStyle(Theme.sidebarText)
+                    + Text(verbatim: " · \(entry.title)").foregroundStyle(Theme.sidebarDetail))
                     .font(.system(size: ui(13)))
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -491,23 +530,32 @@ private struct GroupedAgentRow: View {
             if let since = model.statusSince[entry.ref] {
                 Text(verbatim: Self.elapsed(from: since, to: now))
                     .font(.system(size: ui(11.5)).monospacedDigit())
-                    .foregroundStyle(Theme.textTertiary)
+                    .foregroundStyle(Theme.sidebarDetail)
             }
-            mark(group).frame(width: ui(12), height: ui(12))
+            // Every mark stays in the row, so they travel with it; the new one springs in
+            // (only fades with Reduce Motion).
+            ZStack {
+                ForEach(AgentGroup.allCases) { kind in
+                    // The spring only for the swap: where the mark is follows the row.
+                    mark(kind, shown: kind == group)
+                        .animation(Motion.notice) { content in
+                            content
+                                .opacity(kind == group ? 1 : 0)
+                                .scaleEffect(kind == group || Motion.reduced ? 1 : 0.5)
+                        }
+                }
+            }
+            .frame(width: ui(12), height: ui(12))
         }
-        .padding(.horizontal, ui(8))
-        .frame(height: ui(30))
-        .background(RoundedRectangle(cornerRadius: ui(7))
-            .fill(selected ? AnyShapeStyle(Theme.itemWashSelected)
-                  : hovered ? AnyShapeStyle(Theme.itemWash) : AnyShapeStyle(.clear)))
-        .contentShape(Rectangle())
+        .padding(.leading, Aster.iconLeading)
+        .padding(.trailing, ui(10))
     }
 
     @ViewBuilder
-    private func mark(_ group: AgentGroup) -> some View {
+    private func mark(_ group: AgentGroup, shown: Bool) -> some View {
         switch group {
         case .working:
-            WorkingSpinner(color: group.color).frame(width: ui(12), height: ui(12))
+            RowSpinner(color: group.color, running: shown).frame(width: ui(12), height: ui(12))
         case .needsInput:
             Image(systemName: "exclamationmark.circle.fill").font(.system(size: ui(11.5))).foregroundStyle(group.color)
         case .done:

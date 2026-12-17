@@ -23,7 +23,7 @@ struct PaneRowLabel: View {
                 if entry.agent.status == .blocked {
                     Text("needs input")
                         .font(.system(size: ui(11.5)))
-                        .foregroundStyle(Theme.warning)
+                        .foregroundStyle(Theme.needsInputText)
                 }
                 RowTrailing(
                     model: model,

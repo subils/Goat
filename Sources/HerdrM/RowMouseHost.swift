@@ -16,6 +16,8 @@ struct RowMouseHost: NSViewRepresentable {
     var onDoubleClick: () -> Void = {}
     var onDrag: ((CGFloat) -> Void)?
     var onDragEnd: ((CGFloat) -> Void)?
+    /// Pressed and let go, for the row's press feedback; a drag lets go of the press.
+    var onPress: (Bool) -> Void = { _ in }
     var menu: () -> [MenuItem] = { [] }
 
     func makeNSView(context _: Context) -> RowMouseView { RowMouseView(frame: NSRect(x: 0, y: 0, width: 1, height: 1)) }
@@ -33,6 +35,7 @@ final class RowMouseView: NSView {
     override func mouseDown(with event: NSEvent) {
         startY = event.locationInWindow.y
         dragged = false
+        host?.onPress(true)
         if event.clickCount == 2 { host?.onDoubleClick() } else { host?.onClick() }
     }
 
@@ -41,11 +44,13 @@ final class RowMouseView: NSView {
         guard let onDrag = host?.onDrag else { return }
         let offset = startY - event.locationInWindow.y
         guard dragged || abs(offset) > 4 else { return }
+        if !dragged { host?.onPress(false) }
         dragged = true
         onDrag(offset)
     }
 
     override func mouseUp(with event: NSEvent) {
+        host?.onPress(false)
         guard dragged else { return }
         dragged = false
         host?.onDragEnd?(startY - event.locationInWindow.y)

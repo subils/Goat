@@ -107,25 +107,24 @@ struct SubagentRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: ui(6)) {
+            HStack(spacing: ui(7)) {
+                // As tall as the row's pitch, so the branches join from row to row.
                 TreeBranch(continues: !isLast)
-                    .stroke(Theme.textGhost, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-                    .frame(width: ui(9))
+                    .stroke(Theme.sidebarFaint, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                    .frame(width: ui(9), height: Aster.rowPitch)
                 Text(verbatim: subagent.name)
                     .font(.system(size: ui(13)))
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(Theme.sidebarDetail)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Spacer(minLength: ui(4))
-                WorkingSpinner(color: AgentGroup.working.color).frame(width: ui(12), height: ui(12))
+                RowSpinner(color: AgentGroup.working.color).frame(width: ui(12), height: ui(12))
             }
-            .padding(.leading, ui(15))
-            .padding(.trailing, ui(8))
-            .frame(height: ui(26))
-            .background(RoundedRectangle(cornerRadius: ui(7)).fill(hovered ? AnyShapeStyle(Theme.itemWash) : AnyShapeStyle(.clear)))
-            .contentShape(Rectangle())
+            // The branch starts under the agent's icon.
+            .padding(.leading, Aster.iconLeading + Aster.iconBox / 2)
+            .padding(.trailing, ui(10))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AsterRowButtonStyle(selected: false, hovered: hovered))
         .onHover { hovered = $0 }
         .help(subagent.name)
         .accessibilityLabel(Text(verbatim: subagent.name))
