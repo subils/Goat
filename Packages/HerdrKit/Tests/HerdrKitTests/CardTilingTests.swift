@@ -120,6 +120,15 @@ final class CardTilingTests: XCTestCase {
         XCTAssertEqual(two.withoutChats.root, TileLayout.standard.root)
     }
 
+    func testChatsShareTheTerminalsRoomEvenly() {
+        let two = TileLayout.standard.reopening(.chat("a")).reopening(.chat("b"))
+        let even = two.sharingEvenly(with: .chat("b"), among: [.terminal, .chat("a"), .chat("b")])
+        let frames = geometry(even).frames
+        XCTAssertEqual(frames[.terminal]!.width, frames[.chat("a")]!.width, accuracy: 1)
+        XCTAssertEqual(frames[.chat("a")]!.width, frames[.chat("b")]!.width, accuracy: 1)
+        XCTAssertEqual(frames[.tasks]?.width, geometry(two).frames[.tasks]?.width, "the cards' column keeps its width")
+    }
+
     func testFoldingKeepsOneCardOpenPerColumn() {
         let folded = TileLayout.standard.togglingFold(.tasks)
         XCTAssertTrue(folded.folded.contains(.tasks))

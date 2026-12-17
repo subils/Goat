@@ -261,6 +261,20 @@ public struct TileLayout: Codable, Equatable, Sendable {
         return resizing(path, shares: Array(repeating: 1 / Double(children.count), count: children.count))
     }
 
+    /// The cards among `cards` that sit side by side with `card` in its split share
+    /// what they hold between them evenly; the rest of the split keeps its room.
+    public func sharingEvenly(with card: TileCard, among cards: Set<TileCard>) -> TileLayout {
+        guard let path = root.path(to: card), !path.isEmpty,
+              case .split(let axis, let children, var shares)? = root.node(at: Array(path.dropLast())) else { return self }
+        let even = children.indices.filter { if case .card(let leaf) = children[$0] { cards.contains(leaf) } else { false } }
+        guard even.count > 1 else { return self }
+        let total = even.map { shares[$0] }.reduce(0, +)
+        for index in even { shares[index] = total / Double(even.count) }
+        var copy = self
+        copy.root = root.replacing(at: Array(path.dropLast()), with: .split(axis, children, shares))
+        return copy
+    }
+
     /// Whether `card` can fold: it is stacked with something that stays open.
     public func canFold(_ card: TileCard) -> Bool {
         guard card != .terminal, let path = root.path(to: card), let last = path.last,
@@ -394,11 +408,18 @@ public struct TileGeometry: Equatable, Sendable {
                 openIndex += 1
             }
         }
-        // Whole points, with what rounding leaves going to the last open child, so the
-        // cards never sit on half pixels nor leave a sliver.
-        var rounded = lengths.map { $0.rounded() }
-        let drift = room - rounded.reduce(0, +)
-        if let last = children.indices.last(where: { fixed[$0] == nil }) { rounded[last] += drift }
+        // Whole points, rounding where each child ends rather than each length: an edge
+        // then depends only on what comes before it, so opening a chat on the left never
+        // nudges a card on the right by a pixel, and nothing is left over.
+        var rounded: [CGFloat] = []
+        var exact: CGFloat = 0
+        var placed: CGFloat = 0
+        for length in lengths {
+            exact += length
+            let end = exact.rounded()
+            rounded.append(end - placed)
+            placed = end
+        }
         return rounded
     }
 
