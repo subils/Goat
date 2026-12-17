@@ -50,6 +50,8 @@ enum Theme {
     static let defaultTerminalForeground = dynamic(hex(0x3A3A3A), hex(0xD6D6D6))
     static let historyPreviewBackground = dynamic(hex(0xE9E9E9), hex(0x2A2A2A))
     static let statusBarBackground = dynamic(hex(0xF1F1F2), hex(0x141416))
+    /// The opaque sidebar's colour, for a row lifted over the others.
+    static let sidebarSolid = dynamic(hex(0xF0F0F0), hex(0x282828))
     static let sidebarBorder = dynamic(hex(0xD9D9D9), hex(0x292929))
     static let hairline = dynamic(hex(0x000000, alpha: 0.08), hex(0xFFFFFF, alpha: 0.06))
 

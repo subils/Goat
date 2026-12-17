@@ -118,12 +118,8 @@ extension SidebarView {
                     .padding(.horizontal, ui(8))
 
                     ScrollView {
-                        VStack(spacing: 0) {
-                            ForEach(model.visibleSpaces) { entry in
-                                TintedSpaceRow(entry: entry, model: model)
-                            }
-                        }
-                        .padding(.horizontal, ui(8))
+                        SpaceList(model: model)
+                            .padding(.horizontal, ui(8))
                     }
                     .scrollBounceBehavior(.basedOnSize)
                 }
@@ -177,56 +173,162 @@ private struct SidebarSearchField: View {
     }
 }
 
+private struct SpaceDrag: Equatable {
+    let id: String
+    var offset: CGFloat
+}
+
+/// The spaces, dragged up and down to reorder them as tabs are: the rows in between
+/// stand aside with `Motion.move`, and on release the list reorders at once while the
+/// row settles from where the mouse let go. A space moves among its own device's.
+private struct SpaceList: View {
+    @ObservedObject var model: AppModel
+    @State private var drag: SpaceDrag?
+    @State private var settle: SpaceDrag?
+
+    var body: some View {
+        let spaces = model.visibleSpaces
+        let row = ui(30)
+        VStack(spacing: 0) {
+            ForEach(Array(spaces.enumerated()), id: \.element.id) { index, entry in
+                let lifted = drag?.id == entry.id || settle?.id == entry.id
+                let shift = shift(of: index, in: spaces, row: row)
+                TintedSpaceRow(
+                    entry: entry,
+                    model: model,
+                    lifted: lifted,
+                    siblings: spaces.filter { $0.device.id == entry.device.id && !$0.indented },
+                    onDrag: { offset in
+                        if settle?.id == entry.id { settle = nil }
+                        drag = SpaceDrag(id: entry.id, offset: held(offset, index: index, in: spaces, row: row))
+                    },
+                    onDragEnd: { offset in
+                        drop(entry, index: index, offset: held(offset, index: index, in: spaces, row: row), in: spaces, row: row)
+                    }
+                )
+                .offset(y: shift)
+                .animation(drag == nil ? nil : Motion.move, value: shift)
+                .offset(y: drag?.id == entry.id ? drag?.offset ?? 0 : settle?.id == entry.id ? settle?.offset ?? 0 : 0)
+                .zIndex(lifted ? 2 : 0)
+            }
+        }
+        // Showing another device's spaces is a new list, not a reorder.
+        .transaction(value: model.deviceFilter) { $0.animation = nil }
+        .animation(Motion.move, value: spaces.map(\.id))
+    }
+
+    /// The rows of the dragged space's device, which is as far as it can go.
+    private func range(of index: Int, in spaces: [AppModel.SpaceEntry]) -> ClosedRange<Int> {
+        let device = spaces[index].device.id
+        let first = spaces.firstIndex { $0.device.id == device } ?? index
+        let last = spaces.lastIndex { $0.device.id == device } ?? index
+        return first...last
+    }
+
+    private func target(from index: Int, offset: CGFloat, in spaces: [AppModel.SpaceEntry], row: CGFloat) -> Int {
+        let bounds = range(of: index, in: spaces)
+        return min(max(index + Int((offset / row).rounded()), bounds.lowerBound), bounds.upperBound)
+    }
+
+    private func held(_ offset: CGFloat, index: Int, in spaces: [AppModel.SpaceEntry], row: CGFloat) -> CGFloat {
+        let bounds = range(of: index, in: spaces)
+        return min(max(offset, CGFloat(bounds.lowerBound - index) * row), CGFloat(bounds.upperBound - index) * row)
+    }
+
+    private func shift(of index: Int, in spaces: [AppModel.SpaceEntry], row: CGFloat) -> CGFloat {
+        guard let drag, let from = spaces.firstIndex(where: { $0.id == drag.id }), from != index else { return 0 }
+        let to = target(from: from, offset: drag.offset, in: spaces, row: row)
+        if index > from, index <= to { return -row }
+        if index < from, index >= to { return row }
+        return 0
+    }
+
+    private func drop(_ entry: AppModel.SpaceEntry, index: Int, offset: CGFloat, in spaces: [AppModel.SpaceEntry], row: CGFloat) {
+        let to = target(from: index, offset: offset, in: spaces, row: row)
+        Motion.instantly {
+            // A move that would split a repository from its worktrees is refused: back home.
+            let moved = to != index && model.moveSpace(entry, onto: spaces[to], placeAfter: to > index)
+            settle = SpaceDrag(id: entry.id, offset: moved ? offset - CGFloat(to - index) * row : offset)
+            drag = nil
+        }
+        DispatchQueue.main.async {
+            withAnimation(Motion.move, completionCriteria: .logicallyComplete) {
+                settle = SpaceDrag(id: entry.id, offset: 0)
+            } completion: {
+                if settle?.id == entry.id, settle?.offset == 0 { settle = nil }
+            }
+        }
+    }
+}
+
 private struct TintedSpaceRow: View {
     let entry: AppModel.SpaceEntry
     @ObservedObject var model: AppModel
+    let lifted: Bool
+    let siblings: [AppModel.SpaceEntry]
+    let onDrag: (CGFloat) -> Void
+    let onDragEnd: (CGFloat) -> Void
     @State private var hovered = false
 
     var body: some View {
         let selected = model.currentSpace == entry.ref
-        Button { model.openSpace(entry.ref) } label: {
-            HStack(spacing: ui(9)) {
-                RoundedRectangle(cornerRadius: ui(3))
-                    .fill(SpaceTint.color(entry.workspace.workspaceID))
-                    .frame(width: ui(9), height: ui(9))
-                    .frame(width: ui(15))
-                Text(entry.workspace.label)
-                    .font(.system(size: ui(13), weight: selected ? .medium : .regular))
-                    .foregroundStyle(selected ? Theme.text : Theme.textSecondary)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                if model.showsRowDeviceBadges { DeviceChip(device: entry.device) }
-            }
-            .padding(.leading, entry.indented ? SidebarDefaults.indentWidth : 0)
-            .padding(.horizontal, ui(8))
-            .frame(height: ui(30))
-            .background(RoundedRectangle(cornerRadius: ui(7))
-                .fill(selected ? AnyShapeStyle(Theme.itemWashSelected)
-                      : hovered ? AnyShapeStyle(Theme.itemWash) : AnyShapeStyle(.clear)))
-            .contentShape(Rectangle())
+        HStack(spacing: ui(9)) {
+            RoundedRectangle(cornerRadius: ui(3))
+                .fill(SpaceTint.color(entry.workspace.workspaceID))
+                .frame(width: ui(9), height: ui(9))
+                .frame(width: ui(15))
+            Text(entry.workspace.label)
+                .font(.system(size: ui(13), weight: selected ? .medium : .regular))
+                .foregroundStyle(selected ? Theme.text : Theme.textSecondary)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            if model.showsRowDeviceBadges { DeviceChip(device: entry.device) }
         }
-        .buttonStyle(.plain)
+        .padding(.leading, entry.indented ? SidebarDefaults.indentWidth : 0)
+        .padding(.horizontal, ui(8))
+        .frame(height: ui(30))
+        .background(RoundedRectangle(cornerRadius: ui(7))
+            .fill(selected || lifted ? AnyShapeStyle(Theme.itemWashSelected)
+                  : hovered ? AnyShapeStyle(Theme.itemWash) : AnyShapeStyle(.clear)))
+        // Lifted, the row is solid and casts a little shadow, so it passes over the others.
+        .background {
+            RoundedRectangle(cornerRadius: ui(7))
+                .fill(Theme.sidebarSolid)
+                .shadow(color: .black.opacity(0.18), radius: ui(5), y: ui(1.5))
+                .opacity(lifted ? 1 : 0)
+        }
+        .contentShape(Rectangle())
+        .overlay {
+            RowMouseHost(
+                onClick: { model.openSpace(entry.ref) },
+                onDoubleClick: { model.spaceToRename = entry },
+                onDrag: onDrag,
+                onDragEnd: onDragEnd,
+                menu: { menu }
+            )
+        }
         .onHover { hovered = $0 }
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .contextMenu {
-            Button("New Terminal") { model.openSpace(entry.ref); model.newTerminalInCurrentSpace() }
-            Divider()
-            Button("Rename…") { model.spaceToRename = entry }
-            if let index = siblings.firstIndex(where: { $0.id == entry.id }) {
-                if index > 0 {
-                    Button("Move Up") { model.moveSpace(entry, onto: siblings[index - 1], placeAfter: false) }
-                }
-                if index + 1 < siblings.count {
-                    Button("Move Down") { model.moveSpace(entry, onto: siblings[index + 1], placeAfter: true) }
-                }
-            }
-            Divider()
-            Button("Close Space…", role: .destructive) { model.closeSpace(entry) }
-        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { model.openSpace(entry.ref) }
     }
 
-    private var siblings: [AppModel.SpaceEntry] {
-        model.visibleSpaces.filter { $0.device.id == entry.device.id && !$0.indented }
+    private var menu: [RowMouseHost.MenuItem] {
+        var items: [RowMouseHost.MenuItem] = [
+            .init(title: "New Terminal") { model.openSpace(entry.ref); model.newTerminalInCurrentSpace() },
+            .separator,
+            .init(title: "Rename…") { model.spaceToRename = entry },
+        ]
+        if let index = siblings.firstIndex(where: { $0.id == entry.id }) {
+            if index > 0 {
+                items.append(.init(title: "Move Up") { model.moveSpace(entry, onto: siblings[index - 1], placeAfter: false) })
+            }
+            if index + 1 < siblings.count {
+                items.append(.init(title: "Move Down") { model.moveSpace(entry, onto: siblings[index + 1], placeAfter: true) })
+            }
+        }
+        items += [.separator, .init(title: "Close Space") { model.closeSpace(entry) }]
+        return items
     }
 }
 

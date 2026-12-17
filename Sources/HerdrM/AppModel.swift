@@ -1943,24 +1943,26 @@ final class AppModel: ObservableObject {
 
     /// Reorders a Space by dropping it on another Space of the same device.
     /// Cross-device drops are ignored; herdr remains the source of truth after refresh.
-    func moveSpace(_ source: SpaceEntry, onto target: SpaceEntry, placeAfter: Bool) {
-        guard source.device.id == target.device.id else { return }
+    /// Reorders at once and tells herdr, which keeps the order. Not animated here: the
+    /// sidebar's list moves its own rows. False when the move would split a repository
+    /// from its worktrees, and nothing changes.
+    @discardableResult
+    func moveSpace(_ source: SpaceEntry, onto target: SpaceEntry, placeAfter: Bool) -> Bool {
+        guard source.device.id == target.device.id else { return false }
         // A main checkout brings its worktrees; a drop never splits a group.
         guard let plan = WorktreeGroups.plan(
             moving: source.workspace.workspaceID,
             onto: target.workspace.workspaceID,
             placeAfter: placeAfter,
             workspaces: session(source.device.id).workspaces
-        ) else { return }
+        ) else { return false }
 
         if let current = sessions[source.device.id]?.workspaces {
-            withAnimation(.easeInOut(duration: 0.2)) {
-                sessions[source.device.id]?.workspaces = WorkspaceReorder.applying(
-                    current,
-                    id: \.workspaceID,
-                    plan: plan
-                )
-            }
+            sessions[source.device.id]?.workspaces = WorkspaceReorder.applying(
+                current,
+                id: \.workspaceID,
+                plan: plan
+            )
         }
 
         Task {
@@ -1975,6 +1977,7 @@ final class AppModel: ObservableObject {
                 actionError = actionErrorMessage(error, device: source.device)
             }
         }
+        return true
     }
 
     /// Not private: the tab strip (TabStrip.swift) reorders through it too.

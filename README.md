@@ -24,7 +24,8 @@ click. Each one runs in its real terminal.
 - **Agents sorted by what they need.** Needs input, Done, Working, Idle. Claude
   Code's subagents appear under the agent that started them. Drag the line above
   them to give agents or spaces more room.
-- **Tabs like a browser.** Each space has its own, and you drag them to reorder.
+- **Tabs like a browser.** Each space has its own, and you drag them to reorder,
+  as you drag spaces in the sidebar.
 - **A header on every terminal.** What's running, in which folder, and whether
   it's busy.
 - **One size for everything.** ⌘+ and ⌘− scale the whole window, not only the

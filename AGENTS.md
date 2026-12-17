@@ -82,6 +82,9 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   space grouped as Needs input / Done / Working / Idle with the time in that state. Times
   are only known from when the app opened. Upstream's lists, and grouping them by space,
   are gone.
+  Spaces reorder by dragging (`SpaceList`, rows on `RowMouseHost`, AppKit so the press never
+  moves the window): the same stand-aside and settle as tabs, within the space's device;
+  `moveSpace` returns false when a drop would split a repository from its worktrees.
   Spaces and Agents split the height by `sidebar.spacesShare` (a proportion, half by
   default), with an AppKit handle on the line between them (`SidebarListSplit.swift`):
   drag to move, double click to reset. Heights come from the share alone, never from the
