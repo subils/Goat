@@ -586,7 +586,11 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   - Read-only and incremental (`JSONLFollower`: byte offset, restarts on a rewritten file;
     `api-request*` lines skipped). A 33 MB transcript is read once in about 0.3 s on a
     background queue, then only what's added. FSEvents (0.15 s) on the session's project
-    folder, `sessions` and `tasks`, or on `~/.claude` until those exist. Hidden panel or
+    folder, `sessions` and `tasks`, or on `~/.claude` until those exist. The refresh that
+    first finds the transcript reads everything once (session file included): Claude writes
+    `sessions/<pid>.json` at launch, before the transcript, and while only `~/.claude` was
+    watched that change was never seen, so main showed "not running" and its subagents
+    "Stopped" until the status changed. Hidden panel or
     another selection: nothing is watched. The stream retains the worker (context
     `retain`/`release`), so a callback in flight never meets a freed worker; the model's
     `deinit` calls `stop()`, which ends the stream on the worker's queue.

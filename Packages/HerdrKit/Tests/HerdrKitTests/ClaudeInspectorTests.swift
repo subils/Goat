@@ -246,6 +246,22 @@ final class ClaudeInspectorTests: XCTestCase {
         XCTAssertEqual(snapshot.agents.first { $0.id == "agent-c3" }?.status, .stopped)
     }
 
+    func testASessionFileWrittenBeforeTheTranscriptIsStillRead() throws {
+        // Claude writes sessions/<pid>.json at launch; the transcript only after the first prompt.
+        try writeProcess(pid: 4242, startedAt: 0, status: "busy")
+        var inspector = inspector()
+        XCTAssertFalse(inspector.refresh().found)
+
+        // Only the transcript and a subagent change after that, never the sessions folder.
+        try append(transcript, [user("go", at: 0)])
+        try writeMeta("a1", "Read the docs")
+        try append(subagents.appendingPathComponent("agent-a1.jsonl"), [user("Read the docs please", at: 10, sidechain: true)])
+        let snapshot = inspector.refresh(changed: [transcript.path, subagents.appendingPathComponent("agent-a1.jsonl").path])
+        XCTAssertTrue(snapshot.found)
+        XCTAssertEqual(snapshot.main.status, .working)
+        XCTAssertEqual(snapshot.agents.map(\.status), [.working])
+    }
+
     func testMainTokensAndIdleStatus() throws {
         try append(transcript, [
             user("hi", at: 0),

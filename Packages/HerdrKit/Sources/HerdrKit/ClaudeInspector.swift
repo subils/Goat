@@ -616,9 +616,12 @@ public struct ClaudeSessionInspector: Sendable {
     @discardableResult
     public mutating func refresh(changed paths: [String]? = nil) -> ClaudeSessionSnapshot {
         guard Self.isValid(sessionID) else { return snapshot }
-        if transcript == nil { transcript = locateTranscript() }
+        // The session file may have been written before the transcript showed up, and
+        // the sessions folder is only watched from then on: read it once when found.
+        var found = false
+        if transcript == nil { transcript = locateTranscript(); found = transcript != nil }
         guard let transcript else { return snapshot }
-        let all = paths == nil
+        let all = paths == nil || found
         let changed = paths ?? []
         func touched(_ folder: URL) -> Bool { all || changed.contains { $0.hasPrefix(folder.path) } }
 
