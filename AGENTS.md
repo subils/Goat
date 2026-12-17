@@ -5,9 +5,6 @@ coding agents). Sidebar lists Spaces (herdr workspaces) and Agents; the bottom-l
 footer switches devices (Local + remote herdr hosts over SSH); the right pane is a pure
 embedded terminal running `herdr agent attach` — no chat composer.
 
-Design canvas (waku-style sidebar, light/dark): `design/` — published as the
-"Herdr for Mac" artifact. `design/canvas.json` notes carry the design tokens and specs.
-
 ## Goat, a fork of HerdrM
 
 **Goat** is a modified HerdrM 0.7.4 (tag `v0.7.4` is the untouched upstream source):
@@ -200,7 +197,6 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   local `forkpty` byte pump. `LineBreakTerminalView` subclasses ghostty's
   `AppTerminalView` and keeps herdrm's own behavior (light-mode ANSI adapter,
   ⌘-editing-key readline chords via `session.sendInput`, agent-aware paste).
-- `design/` — design canvas working files (`*.dc.html` artboards + `canvas.json`).
 
 ## Build & test
 
