@@ -15,7 +15,7 @@ enum SidebarWidth {
 
 /// The line between the sidebar and the detail pane. Drag it to resize the
 /// sidebar; double-click it to go back to the default width. The line stays
-/// 1pt; the grab area is 7pt wide (as in SplitContainer) and straddles it, so the parent must keep
+/// 1pt; the grab area is 7pt wide and straddles it, so the parent must keep
 /// this view above the detail pane (`.zIndex`).
 struct SidebarResizeDivider: View {
     @Binding var width: Double

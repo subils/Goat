@@ -44,16 +44,9 @@ struct SSHAuthenticationRequest: Identifiable {
     var id: UUID { deviceID }
 }
 
-/// vertical = panes side by side with a vertical divider (iTerm2's convention).
-enum SplitAxis { case vertical, horizontal }
-
-/// Identifies one of the two panes in the local-shell split. Used for focus tracking and
-/// keyboard-driven resize.
-enum SplitSide { case agent, shell }
-
 /// A standalone local or SSH shell shown as its own sidebar entry — app-owned,
 /// outside any herdr space (unlike the persistent herdr terminals under
-/// TERMINALS) and not the local-shell split.
+/// TERMINALS).
 struct ShellSession: Identifiable, Equatable {
     let id: UUID
     var title: String
@@ -196,31 +189,6 @@ final class AppModel: ObservableObject {
     /// from that space's menu; the sheet reads it once, then clears it.
     @Published var newItemSpace: SpaceRef?
     @Published var showSearch = false
-    @Published var shellSplitAxis: SplitAxis?
-    /// Set by `reveal` when a jump lands while the local-shell split is open, and consumed once the
-    /// main window is key again. Only an actual jump sets it: dismissing the search with
-    /// Escape never calls `reveal`, and the sidebar assigns `selectedPane` directly.
-    @Published var pendingSplitAgentFocus = false
-    /// The pane that currently holds the keyboard within the local-shell split. Reset to
-    /// the agent side whenever the split closes so reopening it is predictable.
-    @Published var activeSplitSide: SplitSide = .agent
-    /// Persisted divider ratio for the local-shell split, shared with the resize commands.
-    /// Deliberately not `@AppStorage`: that publishes only from inside a View, so the
-    /// menu commands would write UserDefaults without ever redrawing the split.
-    @Published var splitRatio: Double =
-        UserDefaults.standard.object(forKey: AppModel.splitRatioKey) as? Double ?? 0.5
-    {
-        didSet { UserDefaults.standard.set(splitRatio, forKey: AppModel.splitRatioKey) }
-    }
-    static let splitRatioKey = "terminal.splitRatio"
-    /// Live terminal views of the local-shell split, used by menu commands to move focus.
-    /// The agent side is resolved from the attach registry by the current selection
-    /// (kept-alive attach views persist across switches, so a stored ref would go
-    /// stale); the shell side stays a weak ref since the split shell is a single view.
-    var splitAgentView: LineBreakTerminalView? {
-        selectedAttachedEntry.flatMap { AttachViewRegistry.view(for: $0.id) }
-    }
-    weak var splitShellView: LineBreakTerminalView?
     /// Standalone terminals. Their views stay alive while deselected —
     /// unlike agents, a local shell has no server side to reattach to.
     @Published var shellSessions: [ShellSession] = []
@@ -1083,16 +1051,6 @@ final class AppModel: ObservableObject {
         selectedPane = ref
         selectedShellID = nil
         markSelectedAgentRead()
-        // Only the search sheet needs the deferred request: its dismissal restores the
-        // parent window's previous responder after the view tree has asked for focus.
-        // `showSearch` is still true here — SearchView calls this before dismissing.
-        //
-        // Notification clicks deliberately do NOT arm it. With the app already frontmost
-        // there may be no key-window transition at all, so nothing would consume the flag
-        // and a later unrelated activation would cash it in, pulling the keyboard out of
-        // the shell. Those clicks get focus from the recreated attach and from the
-        // entry-change request instead.
-        if shellSplitAxis != nil, showSearch { pendingSplitAgentFocus = true }
     }
 
     // MARK: - Recent panes

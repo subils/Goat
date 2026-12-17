@@ -187,10 +187,8 @@ struct WorkingSpinner: NSViewRepresentable {
 /// terminal, and when another pane is shown. Nothing runs while nobody types.
 @MainActor
 final class FolderFollower: ObservableObject {
-    /// Folder of each shell the app runs itself (not in herdr), by session; the shell
-    /// beside the agent has no session and uses `splitShell`.
+    /// Folder of each shell the app runs itself (not in herdr), by session.
     @Published private(set) var ownShells: [UUID: String] = [:]
-    static let splitShell = UUID()
 
     private weak var model: AppModel?
     private var monitor: Any?
@@ -226,9 +224,6 @@ final class FolderFollower: ObservableObject {
         var folders: [UUID: String] = [:]
         for session in model.shellSessions where session.device.isLocal {
             folders[session.id] = ShellViewRegistry.view(for: session.id).flatMap(Self.folder)
-        }
-        if model.shellSplitAxis != nil {
-            folders[Self.splitShell] = model.splitShellView.flatMap(Self.folder)
         }
         if folders != ownShells { ownShells = folders }
     }

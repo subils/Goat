@@ -162,6 +162,10 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     PowerShell probes, `SSHTunnel.RemotePlatform`, the Windows attach command and the
     Windows guard in `ClaudeTranscriptStore`. SSH devices are macOS or Linux: the tunnel is
     an OpenSSH stream-local forward to `$HOME/.config/herdr/herdr.sock`.
+  - The local shell split beside an agent (⌃⇧D / ⌃⇧S, `SplitContainer`, `shellSplitAxis`,
+    the split's ratio, focus side and resize items). herdr's own split (⌘D, ⇧⌘D) stays;
+    ⌥⌘ arrows move between its panes, and `SplitFocusTracker` now only follows clicks into
+    another pane of a tab layout. `terminal.splitRatio` is no longer read.
 - No New Agent (user's decision, 17/12/2026: "todo esto lo veo super innecesario"), as in
   Herdr: agents are born in a terminal. ⌘T or the tabs' + opens one, the user types
   `claude` (or any kind), and herdr's detection turns the pane into an agent. Gone with it:

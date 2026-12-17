@@ -21,7 +21,7 @@ All notable changes to Goat are documented in this file. The format is based on
 
 - **Keys for agents and spaces**: ⌘] and ⌘[ go to the next and previous agent in the sidebar's order, ⌃1–⌃9 open a space.
 
-- **Inactive split panes fade**, after Herdr's `veil`, in split tabs and beside a local shell.
+- **Inactive split panes fade**, after Herdr's `veil`, in split tabs.
 
 - **Claude Code's subagents in the sidebar**: the ones at work, each under its agent with a loader. A click opens the agent.
 
@@ -52,6 +52,8 @@ All notable changes to Goat are documented in this file. The format is based on
 - **Less work while nothing changes.** A herdr update that changes nothing no longer redraws the window, and with the history drawer closed Goat reads the conversation when the agent starts or ends a turn instead of every 3 s.
 
 ### Removed
+
+- **The local shell beside an agent** (⌃⇧D, ⌃⇧S) and its resize keys. Split the herdr pane with ⌘D or ⇧⌘D instead.
 
 - **Windows machines.** Other machines are reached over SSH when they run macOS or Linux.
 

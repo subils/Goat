@@ -61,18 +61,11 @@ private struct AppModelFocusedValueKey: FocusedValueKey {
     typealias Value = AppModel
 }
 
-/// The split axis travels as its own focused value, not read off the model. `Commands`
-/// gets the AppModel by reference and never subscribes to its objectWillChange, so
-/// `focusedModel?.shellSplitAxis` was evaluated once and stuck: the menu items stayed
-/// disabled with a split open, and a disabled NSMenuItem does not fire its key
-/// equivalent. A value type changes identity, which does invalidate the commands body —
-/// that is also what lets the shortcuts follow the current axis.
-private struct SplitAxisFocusedValueKey: FocusedValueKey {
-    typealias Value = SplitAxis
-}
-
-/// Same reasoning as the split axis: whether a tab layout is on screen travels as
-/// a value so the pane-navigation items enable and disable with it.
+/// Whether a tab layout is on screen travels as its own focused value, not read off the
+/// model. `Commands` gets the AppModel by reference and never subscribes to its
+/// objectWillChange, so a property read there is evaluated once and sticks, and a
+/// disabled NSMenuItem does not fire its key equivalent. A value type changes identity,
+/// which does invalidate the commands body, so the pane-navigation items follow it.
 private struct TabLayoutActiveFocusedValueKey: FocusedValueKey {
     typealias Value = Bool
 }
@@ -91,11 +84,6 @@ extension FocusedValues {
     var appModel: AppModel? {
         get { self[AppModelFocusedValueKey.self] }
         set { self[AppModelFocusedValueKey.self] = newValue }
-    }
-
-    var splitAxis: SplitAxis? {
-        get { self[SplitAxisFocusedValueKey.self] }
-        set { self[SplitAxisFocusedValueKey.self] = newValue }
     }
 
     var tabLayoutActive: Bool? {
@@ -122,7 +110,6 @@ struct HerdrMApp: App {
     /// invalidates the commands body, so the menu checkmark follows the setting.
     @AppStorage(TerminalDefaults.tabLayoutKey) private var tabLayoutEnabled = true
     @FocusedValue(\.appModel) private var focusedModel
-    @FocusedValue(\.splitAxis) private var focusedSplitAxis
     @FocusedValue(\.tabLayoutActive) private var focusedTabLayoutActive
     @FocusedValue(\.spaceCount) private var spaceCount
     @FocusedValue(\.claudeHistorySelected) private var claudeHistorySelected
@@ -215,25 +202,12 @@ struct HerdrMApp: App {
             CommandMenu("Terminal") {
                 // ⌘D splits the herdr pane, as it does in the herdr TUI: the new
                 // shell joins the tab, shows in the sidebar under its pane, and is
-                // reachable with the pane keys. The app's own local shell split is
-                // the ⌃⇧ pair below.
+                // reachable with the pane keys.
                 Button("Split Pane Right") { focusedModel?.splitSelectedPane(.right) }
                     .keyboardShortcut("d", modifiers: .command)
                     .disabled(focusedModel?.selectedAttachedEntry == nil)
                 Button("Split Pane Down") { focusedModel?.splitSelectedPane(.down) }
                     .keyboardShortcut("d", modifiers: [.command, .shift])
-                    .disabled(focusedModel?.selectedAttachedEntry == nil)
-                // A login shell on this Mac beside the attach, outside herdr: no pane,
-                // no sidebar row, gone with the window. Guarded on selectedAttachedEntry,
-                // not just on the model: with the placeholder on screen there is no
-                // SplitContainer to render into, so a split would be invisible yet leave
-                // shellSplitAxis non-nil, and the next ⌘W would "close" that phantom
-                // instead of the window.
-                Button("Split with Local Shell Right") { focusedModel?.shellSplitAxis = .vertical }
-                    .keyboardShortcut("d", modifiers: [.control, .shift])
-                    .disabled(focusedModel?.selectedAttachedEntry == nil)
-                Button("Split with Local Shell Down") { focusedModel?.shellSplitAxis = .horizontal }
-                    .keyboardShortcut("s", modifiers: [.control, .shift])
                     .disabled(focusedModel?.selectedAttachedEntry == nil)
 
                 Divider()
@@ -261,68 +235,26 @@ struct HerdrMApp: App {
 
                 Divider()
 
-                // Eight items with FIXED shortcuts, enabled per axis — deliberately not
-                // four items whose shortcut follows the axis. Measured: `.disabled` IS
-                // revalidated when the menu opens, but a key equivalent already registered
-                // in the NSMenu is NOT reassigned when the commands body re-evaluates, so
-                // the arrows stayed frozen on the axis that was current at launch.
-                // Labels name the direction so no two rows read the same.
-                //
-                // Focus is directional and idempotent: in the local-shell split the left/top
-                // pane is always the agent, the right/bottom one always the shell.
-                // Without that split, a tab layout moves to the neighbouring herdr pane.
-                Button("Focus Left Pane") {
-                    if let model = focusedModel { focusDirection(.left, splitSide: .agent, in: model) }
-                }
-                .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
-                .disabled(!(focusedSplitAxis == .vertical || (focusedSplitAxis == nil && tabLayoutActive)))
-                Button("Focus Right Pane") {
-                    if let model = focusedModel { focusDirection(.right, splitSide: .shell, in: model) }
-                }
-                .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
-                .disabled(!(focusedSplitAxis == .vertical || (focusedSplitAxis == nil && tabLayoutActive)))
-                Button("Focus Top Pane") {
-                    if let model = focusedModel { focusDirection(.up, splitSide: .agent, in: model) }
-                }
-                .keyboardShortcut(.upArrow, modifiers: [.command, .option])
-                .disabled(!(focusedSplitAxis == .horizontal || (focusedSplitAxis == nil && tabLayoutActive)))
-                Button("Focus Bottom Pane") {
-                    if let model = focusedModel { focusDirection(.down, splitSide: .shell, in: model) }
-                }
-                .keyboardShortcut(.downArrow, modifiers: [.command, .option])
-                .disabled(!(focusedSplitAxis == .horizontal || (focusedSplitAxis == nil && tabLayoutActive)))
-
-                Divider()
-
-                // Resize moves the divider by 5% relative to the active pane.
-                Button("Widen Active Pane") {
-                    if let model = focusedModel { resizeSplit(grow: true, in: model) }
-                }
-                .keyboardShortcut(.rightArrow, modifiers: [.command, .control])
-                .disabled(focusedSplitAxis != .vertical)
-                Button("Narrow Active Pane") {
-                    if let model = focusedModel { resizeSplit(grow: false, in: model) }
-                }
-                .keyboardShortcut(.leftArrow, modifiers: [.command, .control])
-                .disabled(focusedSplitAxis != .vertical)
-                Button("Grow Active Pane") {
-                    if let model = focusedModel { resizeSplit(grow: true, in: model) }
-                }
-                .keyboardShortcut(.downArrow, modifiers: [.command, .control])
-                .disabled(focusedSplitAxis != .horizontal)
-                Button("Shrink Active Pane") {
-                    if let model = focusedModel { resizeSplit(grow: false, in: model) }
-                }
-                .keyboardShortcut(.upArrow, modifiers: [.command, .control])
-                .disabled(focusedSplitAxis != .horizontal)
+                // Directional focus moves to the neighbouring herdr pane of a tab layout.
+                Button("Focus Left Pane") { focusedModel?.focusNeighbourPane(.left) }
+                    .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
+                    .disabled(!tabLayoutActive)
+                Button("Focus Right Pane") { focusedModel?.focusNeighbourPane(.right) }
+                    .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
+                    .disabled(!tabLayoutActive)
+                Button("Focus Top Pane") { focusedModel?.focusNeighbourPane(.up) }
+                    .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+                    .disabled(!tabLayoutActive)
+                Button("Focus Bottom Pane") { focusedModel?.focusNeighbourPane(.down) }
+                    .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+                    .disabled(!tabLayoutActive)
             }
+
             CommandGroup(replacing: .saveItem) {
-                // ⌘W closes the most local thing first: the split, then the
-                // selected standalone terminal, then the selected tab, then the window.
+                // ⌘W closes the most local thing first: the selected standalone
+                // terminal, then the selected tab, then the window.
                 Button(closeButtonTitle) {
-                    if let model = focusedModel, model.shellSplitAxis != nil {
-                        model.shellSplitAxis = nil
-                    } else if let model = focusedModel, let shell = model.selectedShell {
+                    if let model = focusedModel, let shell = model.selectedShell {
                         model.closeShellSession(shell.id)
                     } else if let model = focusedModel,
                               let tab = model.stripTabs.first(where: { $0.id == model.selectedStripTabID }) {
@@ -341,7 +273,6 @@ struct HerdrMApp: App {
     }
 
     private var closeButtonTitle: String {
-        if focusedModel?.shellSplitAxis != nil { return String(localized: "Close Split") }
         if focusedModel?.selectedShell != nil { return String(localized: "Close Terminal") }
         return String(localized: "Close")
     }
@@ -352,31 +283,6 @@ struct HerdrMApp: App {
         case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
         default: NSApp.appearance = nil
         }
-    }
-
-    // MARK: - Split commands
-
-    private func focusDirection(_ direction: PaneNeighborDirection, splitSide: SplitSide, in model: AppModel) {
-        if model.shellSplitAxis != nil {
-            focusSplitSide(splitSide, in: model)
-        } else {
-            model.focusNeighbourPane(direction)
-        }
-    }
-
-    private func focusSplitSide(_ side: SplitSide, in model: AppModel) {
-        guard model.shellSplitAxis != nil else { return }
-        let target = (side == .agent) ? model.splitAgentView : model.splitShellView
-        guard let target, let window = target.window else { return }
-        window.makeFirstResponder(target)
-    }
-
-    private func resizeSplit(grow: Bool, in model: AppModel) {
-        guard model.shellSplitAxis != nil else { return }
-        let step = 0.05
-        let signed = (model.activeSplitSide == .agent) ? step : -step
-        let delta = grow ? signed : -signed
-        model.splitRatio = min(0.8, max(0.2, model.splitRatio + delta))
     }
 
     private static func runSSHAskPass() -> Never {

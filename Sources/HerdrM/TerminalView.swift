@@ -2317,38 +2317,6 @@ func focusTerminal(_ view: LineBreakTerminalView?) {
     }
 }
 
-/// Hands the keyboard back to whichever terminal is left after a split closes. The
-/// shell view that held first responder is gone by then, and AppKit falls back to the
-/// window itself, which reads as a dead keyboard until the user clicks.
-///
-/// `preferred` is the selected agent's attach view. It matters now that kept-alive
-/// attaches stay in the hierarchy while hidden: a blind depth-first search could land
-/// on an invisible terminal and strand the keyboard there, so the visible selected one
-/// is focused instead.
-func focusRemainingTerminal(preferring preferred: LineBreakTerminalView? = nil) {
-    DispatchQueue.main.async {
-        guard let window = NSApp.keyWindow else { return }
-        // Only fill a focus vacuum. If the shell died on its own while the user was
-        // typing in the sidebar filter or in Search, that field is still first
-        // responder and yanking the keyboard into a live agent session is worse than
-        // doing nothing.
-        guard window.firstResponder === window else { return }
-        guard let terminal = preferred ?? window.contentView?.firstTerminalDescendant()
-        else { return }
-        window.makeFirstResponder(terminal)
-    }
-}
-
-private extension NSView {
-    func firstTerminalDescendant() -> LineBreakTerminalView? {
-        if let terminal = self as? LineBreakTerminalView { return terminal }
-        for subview in subviews {
-            if let found = subview.firstTerminalDescendant() { return found }
-        }
-        return nil
-    }
-}
-
 /// Embeds a Ghostty terminal running a direct agent or ordinary-terminal attach
 /// (locally or over SSH).
 struct AttachTerminalView: NSViewRepresentable {
@@ -2677,7 +2645,7 @@ enum ShellViewRegistry {
 }
 
 struct ShellTerminalView: NSViewRepresentable {
-    /// Session identity for the registry; nil for the local-shell split.
+    /// Session identity for the registry.
     var sessionID: UUID?
     var device: Device = .local
     var fontName: String = TerminalDefaults.defaultFontName
@@ -2695,9 +2663,6 @@ struct ShellTerminalView: NSViewRepresentable {
     var onAttachmentError: (String) -> Void = { _ in }
     var onAttachmentUploadingChanged: (Bool) -> Void = { _ in }
     var onExit: ((Int32?) -> Void)? = nil
-    /// Delivers the created view so a focus tracker can observe its window's
-    /// first responder without retaining the terminal itself.
-    var onViewReady: ((LineBreakTerminalView) -> Void)? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -2751,7 +2716,6 @@ struct ShellTerminalView: NSViewRepresentable {
             guard let view, let window = view.window else { return }
             window.makeFirstResponder(view)
         }
-        onViewReady?(view)
         return view
     }
 

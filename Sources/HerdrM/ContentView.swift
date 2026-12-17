@@ -46,7 +46,6 @@ struct RootView: View {
         )
         .modifier(WindowScale(sidebarWidth: sidebarWidth))
         .focusedSceneValue(\.appModel, model)
-        .focusedSceneValue(\.splitAxis, model.shellSplitAxis)
         .focusedSceneValue(\.tabLayoutActive, model.visibleTabLayout != nil)
         .focusedSceneValue(\.spaceCount, model.visibleSpaces.count)
         .focusedSceneValue(\.claudeHistorySelected, model.isClaudeHistorySelected)
@@ -294,22 +293,11 @@ struct DetailView: View {
                 .onAppear { folders.start(model) }
                 .onChange(of: model.visiblePaneRefs) { _, _ in folders.check() }
                 .onChange(of: model.selectedShellID) { _, _ in folders.check() }
-                .onChange(of: model.shellSplitAxis) { _, _ in folders.check() }
                 .onChange(of: tabLayoutEnabled) { _, enabled in model.showsTabLayout = enabled }
-                // Losing the selected agent tears the SplitContainer down without
-                // resetting the axis, which would leave the same phantom split.
-                //
-                // Load-bearing beyond that: this is the ONLY thing that clears the axis
-                // when the agent goes away. `dismantleNSView` nils the coordinator's
-                // onExit before killing the shell, so the shell's own onExit never fires
-                // on teardown. Remove this and "split open with no agent selected"
-                // becomes reachable, which is a state a deferred focus request can be
-                // armed into with nothing left in the tree to consume it.
                 .onChange(of: model.selectedAttachedEntry?.id) { _, id in
                     if id == nil {
-                        model.shellSplitAxis = nil
-                        // The placeholder tore every kept-alive attach down along with
-                        // the SplitContainer. Empty the session list and per-entry state
+                        // The placeholder tore every kept-alive attach down. Empty the
+                        // session list and per-entry state
                         // so a later selection doesn't resurrect them all at once.
                         model.attachSessions = []
                         endedAttach = [:]
@@ -417,125 +405,59 @@ struct DetailView: View {
     @ViewBuilder
     private var attachedTerminal: some View {
         if let entry = model.selectedAttachedEntry {
-            SplitContainer(
-                axis: model.shellSplitAxis,
-                activeSide: model.activeSplitSide,
-                ratio: $model.splitRatio
-            ) {
-                // One structural position holding every kept-alive attach. Each child
-                // keeps a stable identity and is toggled by opacity, so switching the
-                // selection — or opening/closing the split — never tears a terminal
-                // down: its content survives the round trip. Do not key this on the
-                // selection; that rebuild-on-switch is exactly what this removes.
-                tabLayoutArea(selected: entry)
-                    // Reserve a column for history so its marks cannot intercept
-                    // selection at the beginning of a terminal line. Keep padding
-                    // structural so the retained terminal views keep their identity.
-                    .padding(.leading, model.isClaudeHistorySelected ? ConversationHistoryOverlay.reservedWidth : 0)
-                    .overlay {
-                        if model.isClaudeHistorySelected {
-                            ConversationHistoryOverlay(
-                                controller: model.conversationHistory,
-                                onClose: {
-                                    if let selected = model.selectedAttachedEntry { AttachViewRegistry.focus(selected.id) }
-                                },
-                                onJump: { model.jumpToConversationTurn($0) },
-                                canReturnToLive: model.conversationCanReturnToLive,
-                                onReturnToLive: { model.returnConversationToLive() }
-                            )
-                            .padding(.top, PaneHeader.height)
-                            .onAppear { model.setConversationHistoryVisible(true) }
-                            .onDisappear { model.setConversationHistoryVisible(false) }
-                        }
+            // One structural position holding every kept-alive attach. Each child
+            // keeps a stable identity and is toggled by opacity, so switching the
+            // selection never tears a terminal down: its content survives the round trip.
+            // Do not key this on the selection; that rebuild-on-switch is exactly what
+            // this removes.
+            tabLayoutArea(selected: entry)
+                // Reserve a column for history so its marks cannot intercept
+                // selection at the beginning of a terminal line. Keep padding
+                // structural so the retained terminal views keep their identity.
+                .padding(.leading, model.isClaudeHistorySelected ? ConversationHistoryOverlay.reservedWidth : 0)
+                .overlay {
+                    if model.isClaudeHistorySelected {
+                        ConversationHistoryOverlay(
+                            controller: model.conversationHistory,
+                            onClose: {
+                                if let selected = model.selectedAttachedEntry { AttachViewRegistry.focus(selected.id) }
+                            },
+                            onJump: { model.jumpToConversationTurn($0) },
+                            canReturnToLive: model.conversationCanReturnToLive,
+                            onReturnToLive: { model.returnConversationToLive() }
+                        )
+                        .padding(.top, PaneHeader.height)
+                        .onAppear { model.setConversationHistoryVisible(true) }
+                        .onDisappear { model.setConversationHistoryVisible(false) }
                     }
-            } second: {
-                ShellTerminalView(
-                    fontName: terminalFontName,
-                    fontSize: ui(terminalFontSize),
-                    thinStrokes: terminalThinStrokes,
-                    fontWeight: terminalFontWeight,
-                    lineSpacing: terminalLineSpacing,
-                    dark: colorScheme == .dark,
-                    mouseReporting: terminalMouseReporting,
-                    copyOnSelect: terminalCopyOnSelect,
-                    optionAsAlt: terminalOptionAsAlt,
-                    themeID: terminalThemeID,
-                    isVisible: model.selectedShellID == nil,
-                    onExit: { _ in model.shellSplitAxis = nil },
-                    onViewReady: {
-                        splitTracker.shellView = $0
-                        model.splitShellView = $0
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.terminalBackground)
+                .overlay(alignment: .bottomTrailing) {
+                    if uploadingAttachment { uploadIndicator }
+                }
+                .onAppear {
+                    splitTracker.isAgentView = { view in
+                        AttachViewRegistry.liveViews.contains { $0 === view }
                     }
-                )
-                    // Deliberately not keyed on colorScheme like the attach above:
-                    // a new id tears the view down and kills the shell with whatever
-                    // was running in it, and unlike a herdr pane a local shell has no
-                    // server-side state to reattach to. updateNSView re-themes it.
-                    .id("shell")
-                    .terminalInsets()
-                    .headed(by: PaneHeader(
-                        kind: nil, name: ownShellName(.local),
-                        folder: AppModel.headerFolder(folders.ownShells[FolderFollower.splitShell], on: .local),
-                        focused: model.activeSplitSide == .shell,
-                        onClick: { focusTerminal(model.splitShellView) }
-                    ))
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Theme.terminalBackground)
-            .overlay(alignment: .bottomTrailing) {
-                if uploadingAttachment { uploadIndicator }
-            }
-            .onAppear {
-                // Single source of truth: the tracker writes straight into the model
-                // instead of holding its own copy for a second onChange to mirror.
-                splitTracker.onSideChanged = { model.activeSplitSide = $0 }
-                splitTracker.isAgentView = { view in
-                    AttachViewRegistry.liveViews.contains { $0 === view }
+                    // A click into a neighbouring pane of the shown tab moves the selection
+                    // there, so the sidebar row and unread marks follow the keyboard.
+                    splitTracker.onAttachViewFocused = { view in
+                        guard let id = AttachViewRegistry.id(for: view),
+                              let session = model.attachSessions.first(where: { $0.id == id })
+                        else { return }
+                        model.focusVisiblePane(session.ref)
+                    }
+                    splitTracker.start()
                 }
-                // A click into a neighbouring pane of the shown tab moves the selection
-                // there, so the sidebar row and unread marks follow the keyboard.
-                splitTracker.onAttachViewFocused = { view in
-                    guard let id = AttachViewRegistry.id(for: view),
-                          let session = model.attachSessions.first(where: { $0.id == id })
-                    else { return }
-                    model.focusVisiblePane(session.ref)
+                .onChange(of: entry.id) { _, newID in
+                    uploadingAttachment = false
+                    // A re-selected kept-alive view does not self-focus (makeNSView ran once
+                    // at creation), so hand it the keyboard explicitly — matching how every
+                    // selection used to focus the freshly built terminal.
+                    AttachViewRegistry.focus(newID)
                 }
-                splitTracker.start()
-            }
-            .onChange(of: entry.id) { _, newID in
-                uploadingAttachment = false
-                // A re-selected kept-alive view does not self-focus (makeNSView ran once
-                // at creation), so hand it the keyboard explicitly — matching how every
-                // selection used to focus the freshly built terminal.
-                AttachViewRegistry.focus(newID)
-            }
-            // Keyed on the window becoming key rather than on a delay: that is the event
-            // that follows the sheet's responder restore. Filtered to the terminal's own
-            // window and consumed no matter which window it was, so a pending request can
-            // never survive to a later, unrelated activation — coming back from ⌘Tab or
-            // closing Settings would otherwise yank the keyboard into a live pane.
-            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
-                guard model.pendingSplitAgentFocus else { return }
-                model.pendingSplitAgentFocus = false
-                guard let window = note.object as? NSWindow,
-                      window === model.splitAgentView?.window
-                else { return }
-                focusTerminal(model.splitAgentView)
-            }
-            // Splitting moves the keyboard to the shell, so closing the split has to
-            // hand it back — by ⌘W or by the shell exiting on its own. Reset the
-            // tracked side to the agent so the next split starts predictably.
-            .onChange(of: model.shellSplitAxis) { _, axis in
-                if axis == nil {
-                    model.activeSplitSide = .agent
-                    model.pendingSplitAgentFocus = false
-                    focusRemainingTerminal(preferring: model.splitAgentView)
-                }
-            }
         } else {
-            // The .onReceive below only exists on the branch above, so a request armed
-            // while no pane is selected would have no consumer and would be cashed in by
-            // some later activation. Revealing a pane that has since gone away lands here.
             VStack(spacing: ui(10)) {
                 Image(systemName: "terminal")
                     .font(.system(size: ui(28), weight: .light))
@@ -552,7 +474,6 @@ struct DetailView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.terminalBackground)
-            .onAppear { model.pendingSplitAgentFocus = false }
         }
     }
 
@@ -675,7 +596,7 @@ struct DetailView: View {
                 onActivate: Self.inputActivation(for: session.ref, in: model)
             )
                 // Keyed on the retry generation only — NOT colorScheme. A theme toggle
-                // must re-theme live via updateNSView (as the split shell already does);
+                // must re-theme live via updateNSView (as the standalone shells do);
                 // rebuilding here would tear down every kept-alive terminal at once and
                 // throw away the very content this keeps alive.
                 .id("attach-\(session.id)-\(attachRetry[session.id] ?? 0)")
@@ -684,12 +605,11 @@ struct DetailView: View {
                 attachEndedOverlay(session)
             }
         }
-        // Split tabs, and the agent beside a local shell. The header quiets itself.
-        .veiled(isVisible && (inTabLayout || model.shellSplitAxis != nil)
-            && !(isSelected && (model.shellSplitAxis == nil || model.activeSplitSide == .agent)))
+        // Split tabs. The header quiets itself.
+        .veiled(isVisible && inTabLayout && !isSelected)
         .headed(by: model.paneHeader(
             for: session,
-            focused: isSelected && (model.shellSplitAxis == nil || model.activeSplitSide == .agent)
+            focused: isSelected
         ).padding(.leading, -headerOutset))
         // Ghostty's Metal layer is non-opaque (clear background), and the
         // `.opacity` below forces SwiftUI to composite this child offscreen —
@@ -823,7 +743,7 @@ private struct PaneDivider: View {
                         onEnd(divider.ratio(at: value.location))
                     }
             )
-            // set() instead of push()/pop(), as the local-shell split divider does: a divider can
+            // set() instead of push()/pop(): a divider can
             // vanish under the pointer when the tab's layout changes, and an
             // unbalanced push leaves the resize cursor stuck app-wide.
             .onHover { inside in
