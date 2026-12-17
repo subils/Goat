@@ -154,6 +154,14 @@ struct HerdrMApp: App {
                 Button("New Space") { focusedModel?.newSpaceNow() }
                     .keyboardShortcut("n", modifiers: [.command, .shift])
                     .disabled(focusedModel == nil)
+                // App-owned shells, outside herdr: they end with Goat.
+                if let model = focusedModel {
+                    ForEach(model.devices.filter { !$0.isNamedSession }) { device in
+                        Button(device.isLocal ? "New Standalone Terminal" : "New Standalone Terminal on \(device.name)") {
+                            model.newShellSession(on: device)
+                        }
+                    }
+                }
             }
 
             CommandGroup(after: .sidebar) {

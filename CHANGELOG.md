@@ -16,6 +16,8 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ### Changed
 
+- **Fewer context menus**: the tab bar's + opens a terminal on a plain click, and New Standalone Terminal is in the File menu. Agent rows close with a ✕ on hover (double-click renames, drag pins), pinned tiles unpin by dragging out, and an imported terminal theme is removed with its ✕ on hover.
+
 - **One way between panes**: the Terminal menu keeps Focus Left / Right / Top / Bottom (⌥⌘ arrows); Next and Previous Pane (⌃⇧ arrows) are gone, so those keys reach the terminal. ⌘K marks an agent that needs you with the orange mark only.
 
 - **A shorter Settings**: two panes, General (theme, interface size, sound) and Terminal (theme, size, Option as Meta). The About pane, the tab-panes switch (still in Terminal › Show Tab Panes, ⇧⌘L), the herdr status symbols option and the explanatory lines are gone.

@@ -73,10 +73,6 @@ extension AppModel {
     var liveAgentRefs: Set<PaneRef> {
         Set(devices.flatMap { device in session(device.id).agents.map { PaneRef(deviceID: device.id, paneID: $0.paneID) } })
     }
-
-    func togglePin(_ ref: PaneRef) {
-        if PinnedAgents.isPinned(ref) { PinnedAgents.unpin(ref) } else { PinnedAgents.pin(ref, among: liveAgentRefs) }
-    }
 }
 
 /// Dragging agents, tabs and panes: onto a tile to pin, onto a space to move there, a tile
@@ -207,12 +203,6 @@ private struct PinnedTile: View {
         .accessibilityLabel(Text(verbatim: "Pinned: \(entry.title)"))
         .accessibilityValue(Text(group.title))
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .contextMenu {
-            Button("Unpin") { PinnedAgents.unpin(entry.ref) }
-            Button("Rename") { model.beginRename(entry.ref, in: .sidebar) }
-            Divider()
-            Button("Close", role: .destructive) { model.closePane(entry.ref) }
-        }
     }
 }
 

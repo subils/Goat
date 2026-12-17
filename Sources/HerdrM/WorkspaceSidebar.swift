@@ -539,6 +539,14 @@ private struct AgentRow: View {
                 }
             }
         }
+        // Close on hover at the row's end, over the state mark, as tabs show theirs.
+        .overlay(alignment: .trailing) {
+            TabCloseButton(help: "Close", label: "Close") { model.closePane(entry.ref) }
+                .padding(.trailing, Aster.rowCloseTrailing)
+                .opacity(closeShown ? 1 : 0)
+                .allowsHitTesting(closeShown)
+                .hoverFade(closeShown)
+        }
         .onHover { hovered = $0 }
         .zIndex(travelling ? 2 : 1)
         .onChange(of: group) { _, _ in travel() }
@@ -548,19 +556,9 @@ private struct AgentRow: View {
         .accessibilityLabel(Text(verbatim: "\(entry.title), \(space)"))
         .accessibilityValue(Text(group.title))
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .contextMenu {
-            Button(PinnedAgents.isPinned(entry.ref) ? "Unpin" : "Pin") { model.togglePin(entry.ref) }
-            Divider()
-            Button("Rename") { model.beginRename(entry.ref, in: .sidebar) }
-            if ["claude", "claude-code"].contains(entry.agent.agent.lowercased()) {
-                Button("Read full conversation") {
-                    model.toggleConversationHistory(for: entry.ref)
-                }
-            }
-            Divider()
-            Button("Close", role: .destructive) { model.closePane(entry.ref) }
-        }
     }
+
+    private var closeShown: Bool { hovered && model.renaming != .pane(entry.ref, .sidebar) }
 
     /// Lifted above the rows it crosses while it slides to its new place.
     private func travel() {
@@ -624,6 +622,9 @@ private struct AgentRow: View {
                 }
             }
             .frame(width: ui(14), height: ui(14))
+            // The ✕ takes its place on hover.
+            .opacity(closeShown ? 0 : 1)
+            .hoverFade(closeShown)
         }
         .padding(.leading, Aster.iconLeading)
         .padding(.trailing, ui(10))

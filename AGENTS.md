@@ -67,9 +67,10 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     row dragged onto a tile pins it there (`PaneDrag`, an app-only UTType declared in
     `project.yml`, so terminals and other apps take nothing), a tile dragged onto the other
     swaps them, a tile dropped anywhere else in the window unpins it
-    (`unpinsDroppedTiles()` on the root). Pin and Unpin are still in the context menus, but
-    the user wants those menus gone ("reducirlos a 0"): every action needs a way without
-    one. A third pin replaces the oldest, a closed agent frees its tile. Then Spaces and Agents as Aster's rows (`asterRow`: a 31 pt light
+    (`unpinsDroppedTiles()` on the root). Pinning and unpinning are drags only: the rows
+    and tiles have no context menu. An agent row shows a small ✕ at its end on hover
+    (`TabCloseButton`, over the state mark, hidden while renaming) to close it; a
+    double-click renames it. A third pin replaces the oldest, a closed agent frees its tile. Then Spaces and Agents as Aster's rows (`asterRow`: a 31 pt light
     pill for the selected row, 40 pt from row to row, a 16 pt icon box), section titles in
     small grey. At its foot, Settings at the left, a button per machine in the middle (a dot in
     its state's colour when a server isn't connected; a click opens a small card with its
@@ -503,6 +504,12 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   "needs input" text), and the Terminal menu moves between panes only with the ⌥⌘ arrows
   (Focus Left / Right / Top / Bottom); Next / Previous Pane (⌃⇧ arrows,
   `AppModel.focusPane(offset:)`) are gone, and ⌃⇧ arrows reach the terminal.
+  Context menus, toward none: the tab bar's + is a plain click (New Terminal) and New
+  Standalone Terminal (one per device) is in the File menu; pinned tiles, agent rows and
+  the theme list have none (an imported theme shows ✕ on hover, `ThemeListRow`). Still
+  there, on purpose or not yet decided: the terminal's right-click (the standard text menu:
+  Copy, Paste, Look Up), a tab's right-click (`TabMouseHost.menu`) and the Spaces +
+  (New Space on a device, New Space in Folder…).
 - No New Agent (user's decision, 17/12/2026: "todo esto lo veo super innecesario"), as in
   Herdr: agents are born in a terminal. ⌘T or the tabs' + opens one, the user types
   `claude` (or any kind), and herdr's detection turns the pane into an agent. Gone with it:

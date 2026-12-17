@@ -53,6 +53,8 @@ enum Aster {
     static var paletteWidth: CGFloat { ui(557) }
     static var paletteRadius: CGFloat { ui(13) }
     static var paletteRowHeight: CGFloat { ui(34) }
+    /// An agent row's ✕ (17 pt) centred where its 14 pt state mark is, 10 pt from the end.
+    static var rowCloseTrailing: CGFloat { ui(10) - ui(1.5) }
 }
 
 /// The window's background behind the sidebar and around the card: the system HUD

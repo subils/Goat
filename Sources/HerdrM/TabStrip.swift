@@ -120,15 +120,6 @@ private struct TabRow: View {
                     .accessibilityIdentifier("tabstrip.new")
                     Spacer(minLength: 0)
                 }
-                .contextMenu {
-                    Button("New Terminal") { model.newTerminalInCurrentSpace() }
-                    // App-owned shells, outside herdr: they end with Goat.
-                    ForEach(model.devices.filter { !$0.isNamedSession }) { device in
-                        Button(device.isLocal ? "New Standalone Terminal" : "New Standalone Terminal on \(device.name)") {
-                            model.newShellSession(on: device)
-                        }
-                    }
-                }
                 .frame(width: TabStripMetrics.trailingRoom, height: TabStripMetrics.height)
             }
             // Another space's tabs replace these at once; only tabs of the same space
@@ -361,7 +352,10 @@ private struct StripTabStatus: View {
     }
 }
 
-private struct TabCloseButton: View {
+/// The small round ✕ shown on hover: tabs at their leading end, agent rows at theirs.
+struct TabCloseButton: View {
+    var help: LocalizedStringKey = "Close Tab (⌘W)"
+    var label: LocalizedStringKey = "Close Tab"
     let action: () -> Void
 
     var body: some View {
@@ -374,8 +368,8 @@ private struct TabCloseButton: View {
         }
         .buttonStyle(AsterIconButtonStyle(radius: nil))
         .focusEffectDisabled()
-        .help("Close Tab (⌘W)")
-        .accessibilityLabel("Close Tab")
+        .help(help)
+        .accessibilityLabel(Text(label))
     }
 }
 

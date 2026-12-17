@@ -365,39 +365,8 @@ struct TerminalThemePickerSheet: View {
     }
 
     private func row(id: String, name: String, detail: String?, theme: GhosttyThemeDefinition?, removable: Bool) -> some View {
-        let selected = selection == id
-        return Button {
-            selection = id
-        } label: {
-            HStack(spacing: ui(10)) {
-                TerminalThemeSwatch(theme: theme)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: name).font(.system(size: ui(12)))
-                    if let detail {
-                        Text(detail).font(.system(size: ui(10.5))).foregroundStyle(Theme.textTertiary)
-                    }
-                }
-                Spacer()
-                if selected {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: ui(11), weight: .semibold))
-                        .foregroundStyle(Theme.accent)
-                }
-            }
-            .padding(.horizontal, ui(8))
-            .padding(.vertical, ui(4))
-            .contentShape(Rectangle())
-            .background(selected ? Theme.itemWashSelected : .clear, in: RoundedRectangle(cornerRadius: ui(6)))
-        }
-        .buttonStyle(.plain)
-        .id(id)
-        .accessibilityLabel(name)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .contextMenu {
-            if removable {
-                Button(String(localized: "Remove Theme")) { remove(id) }
-            }
-        }
+        ThemeListRow(id: id, name: name, detail: detail, theme: theme, selected: selection == id,
+                     select: { selection = id }, remove: removable ? { remove(id) } : nil)
     }
 
     private func importTheme() {
@@ -420,5 +389,60 @@ struct TerminalThemePickerSheet: View {
         TerminalThemeLibrary.removeImported(id)
         if selection == id { selection = TerminalThemeID.default }
         entries = TerminalThemeLibrary.allEntries()
+    }
+}
+
+/// A theme in the picker. An imported one shows ✕ on hover to remove it, as tabs show
+/// theirs: no context menu.
+private struct ThemeListRow: View {
+    let id: String
+    let name: String
+    let detail: String?
+    let theme: GhosttyThemeDefinition?
+    let selected: Bool
+    let select: () -> Void
+    let remove: (() -> Void)?
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: select) {
+            HStack(spacing: ui(10)) {
+                TerminalThemeSwatch(theme: theme)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: name).font(.system(size: ui(12)))
+                    if let detail {
+                        Text(detail).font(.system(size: ui(10.5))).foregroundStyle(Theme.textTertiary)
+                    }
+                }
+                Spacer()
+                if selected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: ui(11), weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                }
+                if remove != nil {
+                    // Room for the ✕, so the checkmark never sits under it.
+                    Color.clear.frame(width: ui(22), height: ui(22))
+                }
+            }
+            .padding(.horizontal, ui(8))
+            .padding(.vertical, ui(4))
+            .contentShape(Rectangle())
+            .background(selected ? Theme.itemWashSelected : .clear, in: RoundedRectangle(cornerRadius: ui(6)))
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .trailing) {
+            if let remove {
+                InspectorCardButton(systemName: "xmark", help: "Remove Theme", action: remove)
+                    .padding(.trailing, ui(8))
+                    .opacity(hovered ? 1 : 0)
+                    .hoverFade(hovered)
+                    .allowsHitTesting(hovered)
+            }
+        }
+        .onHover { hovered = $0 }
+        .id(id)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
