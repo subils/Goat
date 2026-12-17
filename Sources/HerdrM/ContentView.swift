@@ -298,11 +298,20 @@ struct DetailView: View {
     /// Where the cards are going while they move; the only state that carries the animation.
     @State private var paneShown = PaneArrangement()
     @State private var paneAreaSize: CGSize = .zero
+    /// Local addition: a tab dragged over the cards to make a split (TabSplitDrop.swift).
+    @StateObject private var splitDrop = SplitDropController()
+    @ObservedObject private var drags = PaneDragSession.shared
+
+    /// Where the cards go: the model's arrangement, or, while a tab is held over a card
+    /// (and until herdr has moved it there), that arrangement with the tab's preview in it.
+    private var targetPanes: PaneArrangement {
+        splitDrop.hover?.arrangement ?? model.paneArrangement
+    }
 
     /// What the terminal area draws now: the model's arrangement, or the one the cards
     /// are moving to.
     private var shownPanes: PaneArrangement {
-        paneMotion.arrangement(target: model.paneArrangement, shown: paneShown)
+        paneMotion.arrangement(target: targetPanes, shown: paneShown)
     }
 
     var body: some View {
@@ -331,7 +340,12 @@ struct DetailView: View {
                 .onAppear { folders.start(model) }
                 .onChange(of: model.visiblePaneRefs) { _, _ in folders.check() }
                 .onChange(of: model.selectedShellID) { _, _ in folders.check() }
-                .onChange(of: model.paneArrangement) { _, next in arrangementChanged(to: next) }
+                .onChange(of: targetPanes) { _, next in arrangementChanged(to: next) }
+                .onAppear { splitDrop.model = model }
+                // herdr has moved the dropped tab (or couldn't): the cards go to its layout.
+                .onChange(of: model.pendingPaneDrop == nil) { _, done in if done { splitDrop.release() } }
+                // However a drag ended, no preview stays behind.
+                .onChange(of: drags.current == nil) { _, ended in if ended { splitDrop.exit() } }
                 .onChange(of: tabLayoutEnabled) { _, enabled in model.showsTabLayout = enabled }
                 .onChange(of: model.selectedAttachedEntry?.id) { _, id in
                     if id == nil {
@@ -541,7 +555,9 @@ struct DetailView: View {
         GeometryReader { proxy in
             let bounds = CGRect(origin: .zero, size: proxy.size)
             let shown = shownPanes
-            let overrides = paneMotion.moving ? [:] : model.visibleSplitOverrides
+            // A tab held over the cards: no dividers or ratios of the tree it isn't yet.
+            let previewing = shown.hasDropPreview
+            let overrides = paneMotion.moving || previewing ? [:] : model.visibleSplitOverrides
             let frames = shown.frames(in: proxy.size, overrides: overrides)
             let device = shown.deviceID ?? entry.device.id
             let cards = shown.tree != nil
@@ -561,9 +577,16 @@ struct DetailView: View {
                 // goes on shrinking into its edge from where it was, instead of vanishing.
                 ForEach(cardIDs, id: \.self) { id in
                     let rect = frames[id] ?? paneMotion.edges[id] ?? .zero
-                    Theme.terminalBackground
-                        .floatingCard()
-                        .opacity(attached.contains(id) && !leaving.contains(id) ? 0 : 1)
+                    Group {
+                        if id == SplitHover.placeholder {
+                            // The card a tab held over this one will be.
+                            SplitDropPreview(title: splitDrop.label.title, kind: splitDrop.label.kind)
+                        } else {
+                            Theme.terminalBackground
+                                .floatingCard()
+                                .opacity(attached.contains(id) && !leaving.contains(id) ? 0 : 1)
+                        }
+                    }
                         .frame(width: rect.width, height: rect.height)
                         .offset(x: rect.minX, y: rect.minY)
                         .opacity(shown.paneIDs.contains(id) ? 1 : 0)
@@ -594,7 +617,7 @@ struct DetailView: View {
                     .opacity(visible && !(onDevice && leaving.contains(id)) ? 1 : 0)
                     .allowsHitTesting(visible && !paneMotion.moving)
                 }
-                ForEach(shown.dividers(in: proxy.size, overrides: overrides), id: \.path) { divider in
+                ForEach(previewing ? [] : shown.dividers(in: proxy.size, overrides: overrides), id: \.path) { divider in
                     PaneDivider(
                         divider: divider,
                         coordinateSpace: Self.tabLayoutSpace,
@@ -606,8 +629,20 @@ struct DetailView: View {
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            // While a tab of the bar is dragged, the whole area takes it: on a card's side it
+            // splits that card. Only then, so it never stands in a click's way.
+            .overlay {
+                if drags.current?.source == .tab {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onDrop(of: [PaneDrag.type], delegate: SplitDropDelegate(controller: splitDrop))
+                }
+            }
             .coordinateSpace(name: Self.tabLayoutSpace)
-            .onChange(of: proxy.size, initial: true) { _, size in paneAreaSize = size }
+            .onChange(of: proxy.size, initial: true) { _, size in
+                paneAreaSize = size
+                splitDrop.size = size
+            }
         }
     }
 
@@ -618,12 +653,17 @@ struct DetailView: View {
         let from = paneMotion.moving ? paneShown : paneMotion.settled
         let size = paneAreaSize
         let sameTab = from.deviceID == next.deviceID && from.tabID == next.tabID && next.tabID != nil
-        guard from.moves(to: next) || (paneMotion.moving && sameTab && from != next),
+        // A tab held over a card, going to another side, let go there or taken away.
+        let preview = sameTab && from != next && (from.hasDropPreview || next.hasDropPreview)
+        guard from.moves(to: next) || (paneMotion.moving && sameTab && from != next) || preview,
               Motion.move != nil, size.width > 0, size.height > 0
         else {
             if paneMotion.moving || paneMotion.settled != next {
                 Motion.instantly {
-                    paneMotion = PaneCardMotion(settled: next, generation: paneMotion.generation + 1)
+                    var motion = PaneCardMotion(settled: next, generation: paneMotion.generation + 1)
+                    // A tab held over the cards resizes no terminal, even without the motion.
+                    if next.hasDropPreview { motion.held = Self.keeping(paneMotion.held, from.terminalSizes(in: size)) }
+                    paneMotion = motion
                     paneShown = next
                 }
             }
@@ -631,14 +671,29 @@ struct DetailView: View {
         }
         let before = from.terminalSizes(in: size)
         let after = next.terminalSizes(in: size)
+        let added = next.paneIDs.subtracting(from.paneIDs)
+        let removed = from.paneIDs.subtracting(next.paneIDs)
+        // The dropped tab's panes take the preview's place: they are where they go already.
+        let handover = from.hasDropPreview && !next.hasDropPreview && !added.isEmpty
         // First, at once: the terminals held, and the panes joining put at their edge
         // (still hidden), while the cards show where they start from.
         Motion.instantly {
             var motion = paneMotion
             motion.settled = next
-            motion.held = PaneCardMotion.held(before: before, after: after, current: motion.moving ? motion.held : [:])
-            for id in next.paneIDs.subtracting(from.paneIDs) { motion.edges[id] = next.edge(of: id, in: size) }
-            for id in from.paneIDs.subtracting(next.paneIDs) { motion.edges[id] = from.edge(of: id, in: size) }
+            let current = motion.moving || from.hasDropPreview ? motion.held : [:]
+            if next.hasDropPreview || (from.hasDropPreview && !handover) {
+                // While a tab is held over the cards, and as it leaves: no terminal resizes;
+                // each keeps the size it has, clipped by its card as the cards make room.
+                motion.held = Self.keeping(current, before)
+            } else {
+                motion.held = PaneCardMotion.held(before: before, after: after, current: current)
+            }
+            for id in added {
+                motion.edges[id] = handover && id != SplitHover.placeholder ? next.frames(in: size)[id] : next.edge(of: id, in: size)
+            }
+            for id in removed {
+                motion.edges[id] = handover && id == SplitHover.placeholder ? from.frames(in: size)[id] : from.edge(of: id, in: size)
+            }
             if !motion.moving { paneShown = from }
             motion.moving = true
             motion.generation += 1
@@ -652,19 +707,31 @@ struct DetailView: View {
             withAnimation(Motion.move) { paneShown = next }
             DispatchQueue.main.asyncAfter(deadline: .now() + InspectorTiling.settle) {
                 guard paneMotion.generation == generation else { return }
-                // Settled: the terminals take their final size, once.
+                // Settled: the terminals take their final size, once; not while a tab is
+                // still held over the cards.
+                let holding = paneMotion.settled.hasDropPreview ? paneMotion.held : [:]
                 Motion.instantly {
                     var motion = paneMotion
-                    motion.held = [:]
+                    motion.held = holding
                     motion.edges = [:]
                     paneMotion = motion
                     paneShown = motion.settled
                 }
                 // Then, outside that, so the card around a pane alone fades in with
                 // `quick` (`paneCardsShown`) instead of popping.
-                paneMotion = PaneCardMotion(settled: paneMotion.settled, generation: generation + 1)
+                var settled = PaneCardMotion(settled: paneMotion.settled, generation: generation + 1)
+                settled.held = holding
+                paneMotion = settled
             }
         }
+    }
+
+    /// Every terminal at the size it has now: `held` where it is held, else `sizes`.
+    private static func keeping(_ held: [String: CGSize], _ sizes: [String: CGSize]) -> [String: CGSize] {
+        var kept = held
+        for (id, size) in sizes where kept[id] == nil { kept[id] = size }
+        kept[SplitHover.placeholder] = nil
+        return kept
     }
 
     /// The app's own shells run the login shell; on another device, whichever it has.

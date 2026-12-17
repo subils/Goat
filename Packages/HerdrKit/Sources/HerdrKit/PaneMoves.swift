@@ -2,8 +2,8 @@ import Foundation
 
 /// Where `HerdrService.movePane` puts a pane.
 public enum PaneMoveDestination: Sendable, Equatable {
-    /// A tab of its own at the end of a workspace.
-    case newTab(workspaceID: String)
+    /// A tab of its own at the end of a workspace, with a label if given.
+    case newTab(workspaceID: String, label: String? = nil)
     /// Beside a pane of an existing tab.
     case split(tabID: String, beside: String, direction: SplitDirection)
 

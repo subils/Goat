@@ -162,8 +162,10 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
 
 - `Sources/HerdrM/TabStrip.swift`: the tabs of the current space at the top of the card,
   as Aster's address bar, plus the standalone shells. One tab alone is a centred 481 pt
-  pill with its icon, name, folder and state. A click on a tab only selects it (on the
-  selected one it gives its terminal the keyboard back): nothing in the bar opens ⌘K (user,
+  pill with its icon, name, folder and state. A click on a tab only selects it, on the
+  mouse's release (so a press that turns into a drag never switches tabs first; a
+  double click still renames on the press), and on the selected one it gives its
+  terminal the keyboard back: nothing in the bar opens ⌘K (user,
   17/12/2026: the pill used to open it, and every click on a lone tab did). Several share the bar in
   equal widths, as Safari's, the selected one in the pill, close at the leading end on
   hover; going from one to several slides (`move`). Click, close, middle-click, rename by
@@ -172,6 +174,35 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   tab settles from where the mouse let go. Opening and closing slide the others; after a
   close with the mouse the widths hold until the pointer leaves the strip. `TabRow` keeps
   hover and drag state, so a mouse move doesn't rebuild the tabs from the model.
+- **Dragging a tab into a split** (`TabSplitDrop.swift`, HerdrKit `PaneDrop.swift`; user,
+  17/12/2026: "els agents aquests també els he de poder arrossegar per posar a pantalla
+  dividida"). A tab dragged down out of the bar over the terminal area splits the pane
+  under the pointer, as Safari's and Xcode's editors do: the nearest side of that pane's
+  card (`PaneDropZone.at`: left, right, top or bottom half; nothing in its middle third
+  either way, nor on a card too small to halve, 2 × 150 or 2 × 110 pt) shows where. The
+  hover is the real arrangement with a placeholder card (`SplitHover`, id
+  `goat-drop-preview`): the cards make room on `move` and a translucent card (the
+  floating card at 55 %, an accent wash and edge, the tab's mark and name in a pill)
+  stands where the pane will be, springing from side to side; the terminals keep their
+  size and are clipped by their cards (no resize per zone). The middle, the bar or
+  outside the window means no split: leaving, Esc or a drop there springs everything
+  back. On the drop the tab leaves the bar at once (`pendingPaneDrop`) and its panes
+  join the tab on screen through `pane.move --target-pane --split right|down`; herdr
+  splits only right or down, so left and top are that move and a `pane.swap`
+  (`HerdrService.swapPanes`; both keep their ids within the space). The placeholder
+  hands over to the real card in place (its terminal already attached by
+  `keepAttached` on the first hover, so no attach flash), the moved pane gets the
+  keyboard, and the terminals take their size once, after the settle. Back the other
+  way, a pane's header dragged onto the bar makes it a tab of its own where it is let
+  go: the bar opens a faint slot under the pointer, the split folds from the drop as a
+  close does (`pendingPullOut`, `closingPanes`), `pane.move` to a new tab and a
+  `moveTab` to the slot happen in one turn, and the slot becomes the tab (`TabRow`'s
+  `aliases` keep its identity), with the label the tab had before it was dropped
+  (`droppedTabLabels`, herdr's new-tab `label`). What is being dragged is known from
+  the drag's start (`PaneDragSession`; a drop target can't read the payload before the
+  drop), and the drop overlays exist only during a drag, so they never take a click.
+  A mouse-up timer ends a session whose drag AppKit ended without telling SwiftUI.
+  Filmed off screen against an isolated herdr: `~/Documents/Goat-publish/films/tab-split-2026-12-17`.
 - Hiding the sidebar (⌘B) slides it with `move`, but the terminals don't follow frame by
   frame: `SidebarSplit` holds them at the widest size they will have (`heldDetailWidth`),
   so they are resized once, at the start of a hide or the end of a show. The sidebar's edge

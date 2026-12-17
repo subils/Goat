@@ -88,8 +88,11 @@ enum PaneDrag {
         Data((source.rawValue + "|" + PinnedAgents.encode(refs)).utf8)
     }
 
+    /// Called as a drag starts (SwiftUI asks for the item then): the app knows what is
+    /// dragged before any drop (`PaneDragSession`).
     static func provider(_ refs: [PaneRef], from source: Source) -> NSItemProvider {
-        NSItemProvider(item: payload(refs, from: source) as NSData, typeIdentifier: type.identifier)
+        PaneDragSession.shared.began(.init(refs: refs, source: source))
+        return NSItemProvider(item: payload(refs, from: source) as NSData, typeIdentifier: type.identifier)
     }
 
     /// Reads a drop; `done` runs on the main thread with the panes and where they came from.
@@ -97,14 +100,18 @@ enum PaneDrag {
         guard let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(type.identifier) })
         else { return false }
         provider.loadDataRepresentation(forTypeIdentifier: type.identifier) { data, _ in
-            guard let data, let text = String(data: data, encoding: .utf8) else { return }
-            let parts = text.split(separator: "|", maxSplits: 1)
-            guard parts.count == 2, let source = Source(rawValue: String(parts[0])) else { return }
-            let refs = PinnedAgents.decode(String(parts[1]))
-            guard !refs.isEmpty else { return }
+            guard let data, let (refs, source) = decode(data) else { return }
             DispatchQueue.main.async { MainActor.assumeIsolated { done(refs, source) } }
         }
         return true
+    }
+
+    static func decode(_ data: Data) -> ([PaneRef], Source)? {
+        guard let text = String(data: data, encoding: .utf8) else { return nil }
+        let parts = text.split(separator: "|", maxSplits: 1)
+        guard parts.count == 2, let source = Source(rawValue: String(parts[0])) else { return nil }
+        let refs = PinnedAgents.decode(String(parts[1]))
+        return refs.isEmpty ? nil : (refs, source)
     }
 }
 

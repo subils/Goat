@@ -71,4 +71,36 @@ final class IsolatedMoveTests: XCTestCase {
 
         XCTAssertEqual(second.tabID, first.tabID)
     }
+
+    /// A tab dropped on the left of a pane: herdr splits only right or down, so a move to the
+    /// right and then a swap. Both panes keep their ids within the space.
+    func testATabDroppedOnTheLeftOfAPaneIsAMoveAndASwap() async throws {
+        let service = try service()
+        _ = try await service.connect()
+        let space = try await service.createWorkspace(label: "goat-drop-left", cwd: "/tmp")
+        defer { Task { try? await service.closeWorkspace(workspaceID: space.workspaceID) } }
+        let snapshot = try await service.snapshot()
+        let target = try XCTUnwrap(snapshot.panes?.first { $0.workspaceID == space.workspaceID })
+        let dropped = try await service.createTab(workspaceID: space.workspaceID, cwd: "/tmp", label: nil)
+        let tabID = try XCTUnwrap(target.tabID)
+
+        let outcome = try await service.movePane(
+            paneID: dropped, to: .split(tabID: tabID, beside: target.paneID, direction: PaneDropZone.left.moveDirection), focus: false
+        )
+        try await service.swapPanes(source: outcome.paneID, target: target.paneID)
+
+        XCTAssertEqual(outcome.paneID, dropped, "same space, same id")
+        let layout = try await service.exportLayout(tabID: tabID)
+        XCTAssertEqual(layout.root, LayoutNode.pane(paneID: target.paneID).splitting(target.paneID, with: dropped, zone: .left))
+        let after = try await service.snapshot()
+        XCTAssertEqual(after.tabs?.filter { $0.workspaceID == space.workspaceID }.count, 1, "the dropped tab is gone")
+
+        // Pulled back out: a tab of its own again, at the end of the space, with its label back.
+        let out = try await service.movePane(paneID: dropped, to: .newTab(workspaceID: space.workspaceID, label: "server"), focus: false)
+        XCTAssertNotEqual(out.tabID, tabID)
+        let pulled = try await service.snapshot().tabs?.first { $0.tabID == out.tabID }
+        XCTAssertEqual(pulled?.customLabel, "server")
+        let single = try await service.exportLayout(tabID: tabID)
+        XCTAssertEqual(single.root, .pane(paneID: target.paneID))
+    }
 }

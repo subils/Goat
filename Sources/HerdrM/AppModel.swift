@@ -127,6 +127,15 @@ final class AppModel: ObservableObject {
     /// Local addition: panes Goat has asked herdr to close, until it has. A split's card
     /// starts folding away at the click (PaneCards.swift), not when the snapshot comes.
     @Published var closingPanes: Set<PaneRef> = []
+    /// Local addition: a tab dropped on a pane's side to make a split, until herdr has moved
+    /// it (TabSplitDrop.swift). Its tab leaves the strip at the drop.
+    @Published var pendingPaneDrop: PendingPaneDrop?
+    /// Local addition: a pane dragged out of a split onto the tab bar, until it is a tab of
+    /// its own; the bar holds its slot meanwhile (TabSplitDrop.swift).
+    @Published var pendingPullOut: PendingPullOut?
+    /// The label a tab had before it was dropped into a split, by the pane it became:
+    /// pulled back out, the pane's tab gets it again (herdr drops a tab's label with it).
+    var droppedTabLabels: [PaneRef: String] = [:]
 
     /// Keeps every visible pane's attach alive so switching back preserves its content.
     /// Runs synchronously inside the `selectedPane` assignment, so the kept-alive entry
@@ -802,6 +811,17 @@ final class AppModel: ObservableObject {
         let gen = (tabLayoutFetchGen[ref] ?? 0) + 1
         tabLayoutFetchGen[ref] = gen
         return gen
+    }
+
+    /// Fetches a tab's split tree and waits for it, superseding any fetch in flight.
+    func fetchTabLayout(_ ref: TabRef) async {
+        guard showsTabLayout, let device = device(ref.deviceID) else { return }
+        let gen = nextTabLayoutGen(ref)
+        guard let layout = try? await service(for: device).exportLayout(tabID: ref.tabID),
+              tabLayoutFetchGen[ref] == gen
+        else { return }
+        if tabLayouts[ref] != layout { tabLayouts[ref] = layout }
+        noteVisibleAttachSessions()
     }
 
     func refreshTabLayout(_ ref: TabRef) {

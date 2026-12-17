@@ -42,14 +42,46 @@ struct StripTab: Identifiable, Equatable {
 
 struct TabStrip: View {
     @ObservedObject var model: AppModel
+    @ObservedObject private var drags = PaneDragSession.shared
 
     var body: some View {
         // The row keeps the pointer and drag state itself, so a mouse move redraws the
         // row alone instead of rebuilding the space's tabs from the model each time.
-        TabRow(model: model, tabs: model.stripTabs, selectedID: model.selectedStripTabID,
+        TabRow(model: model, tabs: tabs, selectedID: model.selectedStripTabID,
                space: model.currentSpace,
-               renaming: { if case .pane(let ref, .tab) = model.renaming { ref } else { nil } }())
+               renaming: { if case .pane(let ref, .tab) = model.renaming { ref } else { nil } }(),
+               dragged: drags.current,
+               pulled: pulled)
     }
+
+    /// The space's tabs, less one dropped into a split (gone from the drop on) and the tab
+    /// herdr is making for a pane pulled out of a split (its slot is `pulled` until then).
+    private var tabs: [StripTab] {
+        let dropped = model.pendingPaneDrop?.stripTabID
+        let pulled = model.pendingPullOut?.ref
+        return model.stripTabs.filter { tab in
+            guard tab.id != dropped else { return false }
+            if let pulled, case .pane(_, let main, let panes) = tab.kind, main == pulled, panes.count <= 1 { return false }
+            return true
+        }
+    }
+
+    /// A pane on its way out of a split into a tab of its own: its slot in the bar.
+    private var pulled: PulledTab? {
+        guard let pending = model.pendingPullOut, let tab = model.stripTab(pulling: pending.ref) else { return nil }
+        return PulledTab(tab: tab, index: pending.index, faint: false,
+                         realID: pending.tabID.map { "tab-\(pending.ref.deviceID.uuidString)-\($0)" })
+    }
+}
+
+/// The slot a pane pulled out of a split takes in the bar, shown before herdr has made its
+/// tab. It keeps one identity (`tab.id`) into the real tab (`realID`), so nothing jumps.
+private struct PulledTab: Equatable {
+    var tab: StripTab
+    var index: Int
+    /// While it is only hovered over the bar.
+    var faint: Bool
+    var realID: String?
 }
 
 private struct TabDrag: Equatable {
@@ -65,6 +97,10 @@ private struct TabRow: View {
     let space: SpaceRef?
     /// The pane whose tab title is being edited in place, if any.
     let renaming: PaneRef?
+    /// What is being dragged in the app (`PaneDragSession`), for drops on the bar.
+    let dragged: PaneDragSession.Current?
+    /// A pane pulled out of a split, until its tab is there.
+    let pulled: PulledTab?
     @State private var hoveredID: String?
     @State private var drag: TabDrag?
     /// The tab just dropped, on its way from where the mouse let go to its new slot.
@@ -74,26 +110,53 @@ private struct TabRow: View {
     /// After a close with the mouse, the tabs keep their width until the pointer leaves
     /// the strip, as in Chrome: the next tab's close button comes to rest under it.
     @State private var frozenWidth: CGFloat?
+    /// A tab dragged out of the bar and back over it: its neighbours stand aside under the
+    /// pointer, the drag's own picture standing in for it.
+    @State private var overBar = false
+    /// A pane's header held over the bar: the slot it would open.
+    @State private var incoming: PulledTab?
+    /// Tabs that began as a pulled pane's slot keep that slot's identity.
+    @State private var aliases: [String: String] = [:]
+
+    /// The tabs as drawn: with the slot of a pane coming out of a split.
+    private var shownTabs: [StripTab] {
+        guard let slot = pulled ?? incoming else { return tabs }
+        var shown = tabs
+        shown.insert(slot.tab, at: min(slot.index, movableCount))
+        return shown
+    }
+
+    private func key(_ id: String) -> String {
+        if let pulled, pulled.realID == id { return pulled.tab.id }
+        return aliases[id] ?? id
+    }
 
     var body: some View {
         GeometryReader { geometry in
-            let single = tabs.count <= 1
-            let leading = single ? TabStripMetrics.trailingRoom : 0
-            let available = max(0, geometry.size.width - leading - TabStripMetrics.trailingRoom)
-            let count = CGFloat(max(1, tabs.count))
-            let fitted = single ? min(Aster.pillWidth, available)
-                : max(TabStripMetrics.minTabWidth, (available - (count - 1) * Aster.tabGap) / count)
-            let width = frozenWidth.map { min($0, fitted) } ?? fitted
-            let pitch = width + Aster.tabGap
+            let shown = shownTabs
+            let strip = StripGeometry(count: shown.count, width: geometry.size.width, frozen: frozenWidth)
+            let single = strip.single
+            let width = strip.tabWidth
+            let pitch = strip.pitch
+            let count = CGFloat(max(1, shown.count))
+            let available = strip.available
+            let leading = strip.leading
             let edge = ui(4)
             HStack(spacing: 0) {
                 Spacer(minLength: 0).frame(width: leading)
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: Aster.tabGap) {
-                            ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
+                            ForEach(shown.map { StripItem(key: key($0.id), tab: $0) }) { item in
+                                let tab = item.tab
+                                let slot = (pulled ?? incoming)?.tab.id == tab.id ? (pulled ?? incoming) : nil
+                                // Its place among the bar's own tabs, which reorders count in.
+                                let index = tabs.firstIndex { $0.id == tab.id } ?? 0
                                 tabView(tab, index: index, width: width, pitch: pitch, single: single)
-                                    .id(tab.id)
+                                    .opacity(slot?.faint == true ? 0.55 : 1)
+                                    .animation(Motion.quick, value: slot?.faint)
+                                    .allowsHitTesting(slot == nil)
+                                    .id(key(tab.id))
                                     .transition(TabSlot.transition)
                             }
                         }
@@ -109,7 +172,7 @@ private struct TabRow: View {
                     .padding(-edge)
                     // A shortcut must land at once, so the strip never scrolls with animation.
                     .onChange(of: selectedID) { _, id in
-                        if let id { proxy.scrollTo(id) }
+                        if let id { proxy.scrollTo(key(id)) }
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -125,12 +188,119 @@ private struct TabRow: View {
             // Another space's tabs replace these at once; only tabs of the same space
             // opening, closing or moving slide, and so does one tab turning into several.
             .transaction(value: space) { $0.animation = nil }
-            .animation(Motion.move, value: tabs.map(\.id))
+            .animation(Motion.move, value: shown.map { key($0.id) })
             .onHover { inside in
                 if !inside, frozenWidth != nil { withAnimation(Motion.move) { frozenWidth = nil } }
             }
+            // A tab dragged out and back, or a pane's header out of a split: the bar takes it.
+            .overlay {
+                if dropSource != nil {
+                    let delegate = StripDropDelegate(
+                        accepts: { dropSource != nil },
+                        update: { stripHover(at: $0, width: geometry.size.width) },
+                        exit: { stripExit() },
+                        drop: { stripDrop(at: $0, width: geometry.size.width) }
+                    )
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onDrop(of: [PaneDrag.type], delegate: delegate)
+                        .onAppear { StripDropDelegate.current = delegate }
+                        .onDisappear { StripDropDelegate.current = nil }
+                }
+            }
         }
         .frame(height: TabStripMetrics.height)
+        .onChange(of: pulled?.realID) { _, real in
+            if let real, let pulled { aliases[real] = pulled.tab.id }
+        }
+        .onChange(of: tabs.map(\.id)) { _, ids in
+            let live = Set(ids)
+            let kept = aliases.filter { live.contains($0.key) || $0.key == pulled?.realID }
+            if kept.count != aliases.count { aliases = kept }
+        }
+        .onChange(of: dragged == nil) { _, ended in
+            // However the drag ended, nothing it showed here stays.
+            if ended { stripExit() }
+        }
+    }
+
+    // MARK: Drops on the bar
+
+    private enum DropSource {
+        /// A tab of the bar, dragged out and back: it reorders.
+        case tab(StripTab, index: Int)
+        /// A pane of the split on screen: it becomes a tab of its own.
+        case pane(PaneRef)
+    }
+
+    private var dropSource: DropSource? {
+        guard let dragged, pulled == nil, let first = dragged.refs.first else { return nil }
+        switch dragged.source {
+        case .tab:
+            guard let index = tabs.firstIndex(where: { tab in
+                if case .pane(_, let main, let panes) = tab.kind { return main == first || panes.contains(first) }
+                return false
+            }), index < movableCount else { return nil }
+            return .tab(tabs[index], index: index)
+        case .pane:
+            guard dragged.refs.count == 1, model.visibleTabLayout?.root.paneIDs.contains(first.paneID) == true,
+                  model.visiblePaneRefs.contains(first)
+            else { return nil }
+            return .pane(first)
+        case .row, .tile:
+            return nil
+        }
+    }
+
+    private func stripHover(at point: CGPoint, width: CGFloat) {
+        switch dropSource {
+        case .tab(let tab, let index):
+            // As the bar is laid out without the slot of a pulled pane (there is none now).
+            let strip = StripGeometry(count: tabs.count, width: width, frozen: frozenWidth)
+            let centre = strip.origin + CGFloat(index) * strip.pitch + strip.tabWidth / 2
+            let offset = held(point.x - (dragged?.grab ?? 0) - centre, index: index, width: strip.pitch)
+            overBar = true
+            drag = TabDrag(id: tab.id, offset: offset)
+        case .pane(let ref):
+            // Measured without the slot, so it doesn't move the place it is measured from.
+            let strip = StripGeometry(count: tabs.count, width: width, frozen: frozenWidth)
+            let index = min(max(Int(((point.x - strip.origin) / strip.pitch).rounded()), 0), movableCount)
+            guard let tab = model.stripTab(pulling: ref) else { return }
+            let next = PulledTab(tab: tab, index: index, faint: true)
+            if incoming != next { incoming = next }
+        case nil:
+            break
+        }
+    }
+
+    private func stripExit() {
+        if incoming != nil { incoming = nil }
+        guard overBar || drag != nil, let id = drag?.id else { overBar = false; return }
+        overBar = false
+        // The neighbours go back to their places, then the drag lets go of the tab.
+        drag = TabDrag(id: id, offset: 0)
+        DispatchQueue.main.asyncAfter(deadline: .now() + InspectorTiling.settle) {
+            if drag?.id == id, drag?.offset == 0, !overBar { drag = nil }
+        }
+    }
+
+    private func stripDrop(at point: CGPoint, width: CGFloat) -> Bool {
+        stripHover(at: point, width: width)
+        switch dropSource {
+        case .tab(let tab, let index):
+            let strip = StripGeometry(count: tabs.count, width: width, frozen: frozenWidth)
+            overBar = false
+            outID = nil
+            drop(tab, index: index, offset: drag?.offset ?? 0, width: strip.pitch)
+        case .pane(let ref):
+            guard let slot = incoming else { return true }
+            // The model's slot (`pulled`) takes over this one in the same update.
+            model.pullPaneOut(ref, at: slot.index)
+            incoming = nil
+        case nil:
+            break
+        }
+        return true
     }
 
     /// Where a dragged tab would land. herdr's tabs come first and only move among
@@ -255,7 +425,7 @@ private struct TabRow: View {
                 .hoverFade(closeShown)
         }
         .frame(width: width, height: TabStripMetrics.tabHeight)
-        .opacity(outID == tab.id ? 0.45 : 1)
+        .opacity(outID == tab.id ? (overBar && dragging ? 0 : 0.45) : 1)
         .animation(Motion.quick, value: outID)
         .offset(x: shift)
         .animation(drag == nil ? nil : Motion.move, value: shift)
@@ -307,6 +477,57 @@ private struct TabRow: View {
         items.append(("Close Tab", { model.closeStripTab(tab) }))
         return items
     }
+}
+
+/// Where the bar's tabs are, as `TabRow` lays them out: one alone is the centred pill, several
+/// share the room in equal widths, centred in it.
+private struct StripGeometry {
+    let single: Bool
+    let leading: CGFloat
+    let available: CGFloat
+    let tabWidth: CGFloat
+    let pitch: CGFloat
+    /// The first tab's leading edge.
+    let origin: CGFloat
+
+    init(count: Int, width: CGFloat, frozen: CGFloat?) {
+        single = count <= 1
+        leading = single ? TabStripMetrics.trailingRoom : 0
+        available = max(0, width - leading - TabStripMetrics.trailingRoom)
+        let n = CGFloat(max(1, count))
+        let fitted = single ? min(Aster.pillWidth, available)
+            : max(TabStripMetrics.minTabWidth, (available - (n - 1) * Aster.tabGap) / n)
+        tabWidth = frozen.map { min($0, fitted) } ?? fitted
+        pitch = tabWidth + Aster.tabGap
+        let strip = min(n * pitch - Aster.tabGap, available)
+        origin = leading + (available - strip) / 2
+    }
+}
+
+private struct StripItem: Identifiable {
+    let key: String
+    let tab: StripTab
+    var id: String { key }
+}
+
+/// SwiftUI's side of a drop on the bar.
+struct StripDropDelegate: DropDelegate {
+    /// The bar's, while it takes a drag: the off-screen films drive it without a mouse.
+    @MainActor static var current: StripDropDelegate?
+
+    let accepts: () -> Bool
+    let update: (CGPoint) -> Void
+    let exit: () -> Void
+    let drop: (CGPoint) -> Bool
+
+    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [PaneDrag.type]) && accepts() }
+    func dropEntered(info: DropInfo) { update(info.location) }
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        update(info.location)
+        return DropProposal(operation: .move)
+    }
+    func dropExited(info _: DropInfo) { exit() }
+    func performDrop(info: DropInfo) -> Bool { drop(info.location) }
 }
 
 /// A tab opening or closing: its slot grows from nothing or closes up, and it fades.
@@ -399,7 +620,9 @@ private struct TabMouseHost: NSViewRepresentable {
             startY = event.locationInWindow.y
             dragged = false
             draggedOut = false
-            if event.clickCount == 2 { host?.onDoubleClick() } else { host?.onClick() }
+            // A click selects on release, not on press: a tab pulled down out of the bar to
+            // split the one on screen must not replace it first.
+            if event.clickCount == 2 { host?.onDoubleClick() }
         }
 
         override func mouseDragged(with event: NSEvent) {
@@ -419,6 +642,10 @@ private struct TabMouseHost: NSViewRepresentable {
             draggedOut = true
             dragged = false
             host?.onDragOut(true)
+            if let (refs, source) = PaneDrag.decode(payload) {
+                PaneDragSession.shared.began(.init(refs: refs, source: source,
+                                                   grab: startX - convert(bounds, to: nil).midX))
+            }
             let item = NSPasteboardItem()
             item.setData(payload, forType: PaneDrag.pasteboardType)
             let dragging = NSDraggingItem(pasteboardWriter: item)
@@ -444,10 +671,14 @@ private struct TabMouseHost: NSViewRepresentable {
         func draggingSession(_: NSDraggingSession, endedAt _: NSPoint, operation _: NSDragOperation) {
             draggedOut = false
             host?.onDragOut(false)
+            PaneDragSession.shared.ended()
         }
 
         override func mouseUp(with event: NSEvent) {
-            guard dragged else { return }
+            guard dragged else {
+                if !draggedOut, event.clickCount < 2 { host?.onClick() }
+                return
+            }
             dragged = false
             host?.onDragEnd(event.locationInWindow.x - startX)
         }
@@ -533,6 +764,31 @@ extension AppModel {
         case .agent(let agent): return agent.title
         case .terminal(let terminal): return terminal.title
         }
+    }
+
+    /// The title the pane's own tab will have: the label it had before it was dropped into
+    /// the split, or none, as the split's label stays with the split.
+    private func pulledTitle(of entry: AttachedEntry) -> String {
+        let label = droppedTabLabels[entry.ref]
+        switch entry {
+        case .agent(let agent): return agent.agent.title(tabLabel: label)
+        case .terminal(let terminal):
+            return label ?? TerminalEntry(device: terminal.device, pane: terminal.pane, tab: nil, terminalID: terminal.terminalID).title
+        }
+    }
+
+    /// The tab a pane of a split will be once pulled out of it, for the bar to hold its slot.
+    func stripTab(pulling ref: PaneRef) -> StripTab? {
+        guard let entry = attachedEntry(for: ref) else { return nil }
+        let agent: AgentEntry? = if case .agent(let agent) = entry { agent } else { nil }
+        return StripTab(
+            kind: .pane(TabRef(deviceID: ref.deviceID, tabID: "pull-\(ref.paneID)"), main: ref, panes: [ref]),
+            title: pulledTitle(of: entry),
+            agentKind: agent?.agent.agent,
+            status: agent?.agent.status ?? .idle,
+            unread: agent.map { isUnread($0) } ?? false,
+            path: workingDirectory(for: ref).map { ($0 as NSString).abbreviatingWithTildeInPath }
+        )
     }
 
     func selectStripTab(_ tab: StripTab) {

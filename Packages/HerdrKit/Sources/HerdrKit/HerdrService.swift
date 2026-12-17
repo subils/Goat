@@ -295,10 +295,11 @@ public actor HerdrService {
     /// `pane.move`). herdr gives it a new pane id there; its terminal id stays, so an attach
     /// already open keeps streaming. A tab or workspace left empty is closed by herdr.
     public func movePane(paneID: String, to destination: PaneMoveDestination, focus: Bool) async throws -> PaneMoveOutcome {
-        let target: [String: JSONValue]
+        var target: [String: JSONValue]
         switch destination {
-        case .newTab(let workspaceID):
+        case .newTab(let workspaceID, let label):
             target = ["type": .string("new_tab"), "workspace_id": .string(workspaceID)]
+            if let label { target["label"] = .string(label) }
         case .split(let tabID, let beside, let direction):
             target = [
                 "type": .string("tab"), "tab_id": .string(tabID),
@@ -321,6 +322,16 @@ public actor HerdrService {
             paneID: newPaneID,
             tabID: tabID,
             closedWorkspaceID: moved["closed_workspace_id"]?.stringValue
+        )
+    }
+
+    /// Swaps two panes' places in their layout (`pane.swap`); both keep their ids. herdr moves
+    /// its own focus to `source`. With `pane.move`, which only splits to the right or down,
+    /// this puts a moved pane on the left or on top.
+    public func swapPanes(source: String, target: String) async throws {
+        _ = try await client().request(
+            method: "pane.swap",
+            params: .object(["source_pane_id": .string(source), "target_pane_id": .string(target)])
         )
     }
 
