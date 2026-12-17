@@ -15,6 +15,10 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ### Changed
 
+- **A calmer agent list.** One list, most urgent first, without status headers: each agent shows its own name first, its space as a coloured dot, and its state as a small mark at the end; idle agents fold into one row. The header says how many need you.
+
+- **Quieter sounds**: the finished and needs-you chimes play at 40 % of their former volume.
+
 - **New README pictures**: Goat live with real Claude Code fixing a bug, two subagents working and its task list in the cards, on a sky-and-sea desktop with the Lyre icon; light and dark, plus close-ups of the sidebar and the cards.
 
 - **A new icon, Lyre**: an ibex's horns seen head-on, in polished chrome on obsidian. It is a layered Icon Composer icon, so macOS lights the chrome as glass, with a soft reflection under the horns.
@@ -35,6 +39,8 @@ All notable changes to Goat are documented in this file. The format is based on
 
 - **Split panes float as cards of their own**, a small gap apart and no line between them. Drag in the gap to share the space; the pane without the keyboard fades.
 
+- **Your Claude usage at the foot of the sidebar**: the 5-hour and weekly limits as two thin bars with their percentage, coloured as they get close; the reset time is in the tooltip. Shown only when a Claude subscription reports it.
+
 - **Two pinned agents** at the top of the sidebar. Drag an agent onto a tile to pin it there, a tile onto the other to swap them, a tile anywhere else in the window to unpin it (Pin is in the agent's menu too); a third pin replaces the oldest.
 
 - **Drag an agent, a tab or a pane to another space** in the sidebar and it moves there still running: its terminal, its subagents, its state and its pin go with it, and if it was the one on screen, you go with it. Drag a tab down out of the bar, or a pane by its header; the space under it lifts to take it.
@@ -47,7 +53,7 @@ All notable changes to Goat are documented in this file. The format is based on
 
 - **Drag spaces to reorder them**, as tabs: the others stand aside, the space settles where you let go, and herdr keeps the order. ⌃1–⌃9 follow it. A click still selects.
 
-- **Spaces and Agents share the sidebar as you like.** Drag the line between them up or down; a double click puts it back at half. Each keeps at least its title and one row, the rest scrolls, and the split is kept as a proportion, so it holds at any window height and interface size.
+- **Spaces and Agents share the sidebar as you like.** Drag the Agents header up or down (a small grabber shows on hover); a double click puts it back at half. Each keeps at least its title and one row, the rest scrolls, and the split is kept as a proportion, so it holds at any window height and interface size.
 
 - **Goat.** The app has its own name, icon, id (`com.gsubils.goat`) and *About* window, which credits HerdrM and Herdr.
 

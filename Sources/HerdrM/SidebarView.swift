@@ -18,6 +18,7 @@ struct SidebarView: View {
             workspaceSections
 
             Spacer(minLength: 0)
+            UsageMeter()
             footer
         }
         .frame(width: width)

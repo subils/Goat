@@ -33,10 +33,12 @@ click. Each one runs in its real terminal.
   </picture>
 </p>
 
-- **Agents sorted by what they need.** Needs input, Done, Working, Idle; an agent
-  slides to its new group as its state changes. Claude Code's subagents appear
-  under the agent that started them. Drag the line above them to give agents or
-  spaces more room.
+- **Agents sorted by what they need.** The ones waiting for you first, each with
+  its own name, its space and a small state mark; an agent slides to its new place
+  as its state changes. Claude Code's subagents appear under the agent that started
+  them. Drag the Agents header to give agents or spaces more room.
+- **Your Claude usage, out of the way.** The 5-hour and weekly limits sit quietly
+  at the foot of the sidebar.
 - **Move work between spaces by dragging.** Drop an agent, a tab or a pane on
   another space and it moves there without stopping.
 - **Two agents always in reach.** Drag an agent onto one of the two tiles at the

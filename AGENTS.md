@@ -159,7 +159,8 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     dark-theme output. Not fixed: the cells can't be told from Claude's own dark-theme art.
 - No macOS notifications (user's decision, 17/12/2026): they are off on the user's Mac and
   the alerts reach the notch through Droppy, from a Claude Code hook outside this repo.
-  Goat only plays Glass (finished) or Funk (needs you), `AgentSound`, with its switch in
+  Goat only plays Glass (finished) or Funk (needs you), `AgentSound`, at 40 % of the system
+  level (`AgentSound.volume`; user: "baja un pelín los sonidos"), with its switch in
   Settings → Sound. It never asks for notification permission; `notifications.enabled` is
   no longer read. Don't bring UserNotifications back.
 - New spaces as in Herdr (`newSpaceNow`): nothing asked; the open space's folder (herdr's
@@ -338,22 +339,42 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   right of the terminal tile; ⌘⏎ or the pill toggles it. Events only: herdr's state, a
   vnode source on the transcript, keys, one wake-up.
 - `Sources/HerdrM/WorkspaceSidebar.swift`: the pinned tiles, spaces with a colour, agents
-  of every space grouped as Needs input / Done / Working / Idle with the time in that state
-  (search is ⌘K, from the bar's pill). The groups are one flat `ForEach` with stable ids
-  (`AgentListItem`), so an agent changing state slides to its new group as itself, lifted
-  above the rows it crosses, with all its marks kept in the row (only the shown one
-  visible; the spring of a mark's swap is scoped to its opacity and scale, so the mark
-  never leaves its row). The working mark is `RowSpinner`, SwiftUI, in phase with the
-  CA `WorkingSpinner` so all loaders turn together. Counts roll; nothing animates on the
-  first drawing. Times
-  are only known from when the app opened. Upstream's lists, and grouping them by space,
-  are gone.
+  of every space in one flat list, most urgent first (needs input, done, working), idle
+  ones folded into an "Idle 3" row at the end (`sidebar.idleCollapsed`); no status headers
+  (user, 17/12/2026: the old grouped list "no está a la altura de la app"; two layouts were
+  rendered and this one chosen). A row (`AgentRow`) leads with the agent's own title, then
+  its space as a dot in the space's colour and a quiet name, which truncates first; the
+  time shows only for needs input (how long it has waited) and done (since when); the state
+  is a mark at the end (orange !, spinner, green tick, faint dot), and a needs-input row's
+  title is a touch heavier. Idle rows are quieter. The Agents header says "N needs you" in
+  orange. Search is ⌘K, from the bar's pill. The list is one flat `ForEach` keyed by
+  terminal (`AgentListItem`), so an agent changing state or space slides to its new place
+  as itself, lifted above the rows it crosses (the lift is solid from the first frame and
+  fades out with `quick`), with all its marks kept in the row (only the shown one visible;
+  the spring of a mark's swap is scoped to its opacity and scale). The working mark is
+  `RowSpinner`, in phase with the CA `WorkingSpinner` so all loaders turn together. Counts
+  roll; nothing animates on the first drawing. Times are only known from when the app
+  opened. The list's foot fades instead of cutting the last row.
   Spaces reorder by dragging (`SpaceList`, rows on `RowMouseHost`, AppKit so the press never
   moves the window): the same stand-aside and settle as tabs, within the space's device.
   Spaces and Agents split the height by `sidebar.spacesShare` (a proportion, half by
-  default), with an AppKit handle on the line between them (`SidebarListSplit.swift`):
-  drag to move, double click to reset. Heights come from the share alone, never from the
-  lists' content, so collapsing Idle or a new subagent moves nothing.
+  default). The Agents header row is the divider (`SidebarListSplit.swift`, an AppKit
+  handle over the whole row; user: "esta pestaña tiene que ser como un separador"): resize
+  cursor, a short grabber that fades in on hover and brightens while dragging, no line or
+  pill (the sidebar isn't cards); drag to move live, double click to reset (animated).
+  Heights come from the share alone, never from the lists' content, so collapsing Idle or
+  a new subagent moves nothing.
+- Usage meter (`UsageMeter.swift`): the Claude subscription's 5-hour and weekly usage, out
+  of Claude's terminal footer, at the sidebar's foot above the bottom bar: "5h" and "Week",
+  a hairline bar and the percentage each (tabular figures), grey up to 75 %, accent past
+  it, orange past 90 %, the reset time in the tooltip; value changes animate. Re-checked
+  once a minute (`TimelineView`), so a window past its `resetsAt` shows 0 %, as the mod
+  draws it. It reads
+  `~/Library/Application Support/HerdrM/claude-usage.json` (written by a Claude Code mod
+  outside this repo, atomic rename; `fiveHour`/`week` with `percent` and ISO-8601
+  `resetsAt`), watching the folder with a file-system source, no polling. Lenient decode
+  (`ClaudeUsage.decode`): unknown keys ignored, a missing window left out, no file or no
+  usable window shows nothing (API-key users).
 - The terminal font is JetBrains Mono Medium, as in Herdr, and fixed. Its TTFs and OFL are
   in `Resources/Fonts`; `registerBundledFonts` registers every bundled TTF. Medium goes to
   Ghostty by style name (`TerminalDefaults.face`).

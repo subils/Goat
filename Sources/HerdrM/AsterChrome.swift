@@ -140,7 +140,9 @@ extension View {
                 shape.fill(Theme.sidebarSolid)
                     .shadow(color: .black.opacity(0.18), radius: ui(5), y: ui(1.5))
                     .opacity(lifted ? 1 : 0)
-                    .animation(Motion.quick, value: lifted)
+                    // Solid from the first frame (a row passing over others must hide them), and
+                    // settles with quick.
+                    .animation(lifted ? nil : Motion.quick, value: lifted)
             }
             .contentShape(Rectangle())
             .frame(height: Aster.rowPitch)
