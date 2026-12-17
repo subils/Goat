@@ -3,7 +3,6 @@ import Darwin
 import GhosttyTheme
 import HerdrKit
 import SwiftUI
-import UserNotifications
 
 /// Holds app termination open long enough to tear the SSH tunnels down: without
 /// `.terminateLater` the process dies before the teardown task gets to run, and the
@@ -415,8 +414,8 @@ struct SettingsView: View {
                 .tabItem { Label("Terminal", systemImage: "terminal") }
             AgentsSettingsView(model: model)
                 .tabItem { Label("Agents", systemImage: "sparkles") }
-            NotificationSettingsView()
-                .tabItem { Label("Notifications", systemImage: "bell") }
+            SoundSettingsView()
+                .tabItem { Label("Sound", systemImage: "speaker.wave.2") }
             AboutSettingsView()
                 .tabItem { Label("About", systemImage: "info.circle") }
         }
@@ -852,63 +851,18 @@ struct AppearanceSettingsView: View {
     }
 }
 
-struct NotificationSettingsView: View {
-    @AppStorage("notifications.enabled") private var enabled = true
-    @AppStorage("notifications.sound") private var sound = true
-    @State private var authorization: UNAuthorizationStatus?
+struct SoundSettingsView: View {
+    @AppStorage(AgentSound.key) private var sound = true
 
     var body: some View {
         Form {
-            Toggle("Notify when an agent finishes or needs input", isOn: $enabled)
-            Toggle("Play a sound", isOn: $sound)
-            Text("Finished agents only notify while you're not watching them — herdr reports panes you have open as idle, not done.")
+            Toggle("Play a sound when an agent finishes or needs input", isOn: $sound)
+            Text("Goat sends no macOS notifications. With Droppy installed, the alerts show in the notch.")
                 .font(.system(size: ui(11)))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-
-            Divider()
-
-            switch authorization {
-            case .denied:
-                HStack(spacing: ui(8)) {
-                    Text("Notifications are disabled in System Settings.")
-                        .font(.system(size: ui(11.5)))
-                        .foregroundStyle(.secondary)
-                    Button("Open System Settings…") {
-                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.notifications") {
-                            NSWorkspace.shared.open(url)
-                        }
-                    }
-                    .controlSize(.small)
-                }
-            case .notDetermined:
-                HStack(spacing: ui(8)) {
-                    Text("Notification permission hasn't been granted yet.")
-                        .font(.system(size: ui(11.5)))
-                        .foregroundStyle(.secondary)
-                    Button("Request Permission") {
-                        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in
-                            refreshAuthorization()
-                        }
-                    }
-                    .controlSize(.small)
-                }
-            case .authorized, .provisional:
-                Text("Notification permission granted.")
-                    .font(.system(size: ui(11.5)))
-                    .foregroundStyle(.secondary)
-            default:
-                EmptyView()
-            }
         }
         .padding(ui(20))
-        .onAppear { refreshAuthorization() }
-    }
-
-    private func refreshAuthorization() {
-        UNUserNotificationCenter.current().getNotificationSettings { settings in
-            DispatchQueue.main.async { authorization = settings.authorizationStatus }
-        }
     }
 }
 

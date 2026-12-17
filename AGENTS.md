@@ -69,6 +69,11 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   headers and pane switcher. It is Anthropic's character: the owner of this repository knows
   it and chose to keep it, in the public version too (17/12/2026). Don't swap it for the
   Claude logo, and keep its credit in the README and `THIRD-PARTY-NOTICES.md`.
+- No macOS notifications (user's decision, 17/12/2026): they are off on the user's Mac and
+  the alerts reach the notch through Droppy, from a Claude Code hook outside this repo.
+  Goat only plays Glass (finished) or Funk (needs you), `AgentSound`, with its switch in
+  Settings → Sound. It never asks for notification permission; `notifications.enabled` is
+  no longer read. Don't bring UserNotifications back.
 - Closing tabs, agents and spaces never asks (`AppModel.closePane`, `closeSpace`).
 - Sheets with nothing typed (⌘K search, New Terminal, theme picker, full message) close
   on a click in the window under them or when the app is left (`dismissesOnOutsideClick`);
@@ -112,7 +117,7 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   the language picker (the strings catalog went with it: the English text is the code's),
   and the symbol table in the shipped executable (`strip -x`; the `.dSYM` keeps it). Keep
   them out when merging upstream. Staying, by the same decision: SSH devices, Files,
-  Claude's conversation history and notifications. Mounted terminals are not limited:
+  Claude's conversation history and the agents' sound. Mounted terminals are not limited:
   every pane opened stays attached, as upstream does. Settings those features saved
   (`sidebar.classicLists`, `sidebar.groupBySpace`, `sidebar.showUsageStats`, `grazr.*`,
   `app.language`, a recent launch's `grazrAccountID`) are ignored, and the app opens with

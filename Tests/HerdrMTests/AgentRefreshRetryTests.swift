@@ -76,12 +76,9 @@ final class AgentRefreshRetryTests: XCTestCase {
         _ body: (AppModel, Device, SnapshotRetrySocket, AppModel.AgentEntry) async throws -> Void
     ) async throws {
         let savedSound = UserDefaults.standard.object(forKey: "notifications.sound")
-        let savedNotifications = UserDefaults.standard.object(forKey: "notifications.enabled")
         UserDefaults.standard.set(false, forKey: "notifications.sound")
-        UserDefaults.standard.set(false, forKey: "notifications.enabled")
         defer {
             UserDefaults.standard.set(savedSound, forKey: "notifications.sound")
-            UserDefaults.standard.set(savedNotifications, forKey: "notifications.enabled")
         }
         let server = try SnapshotRetrySocket(failures: failures)
         let device = Device(name: "Snapshot retry fixture", kind: .local, socketPath: server.path)

@@ -1364,7 +1364,6 @@ final class AppModel: ObservableObject {
         // Hosted UI tests use fixture models; never attach their app host to
         // the user's running agents merely because a window appears.
         guard ProcessInfo.processInfo.environment["HERDRM_TEST_MODE"] != "1" else { return }
-        NotificationManager.shared.setup(model: self)
         // Finder-launched apps have launchd's PATH. Capture the login +
         // interactive shell environment on a background thread once; New Agent
         // lookup, herdr spawn, and terminal attach all read the same snapshot.
@@ -1946,8 +1945,8 @@ final class AppModel: ObservableObject {
         "pane.agent_detected",
     ]
 
-    /// Blocked events can notify immediately. Completion notifications wait for
-    /// a snapshot with a new completion sequence, rather than a replayed status.
+    /// Blocked events chime at once. A finish waits for a snapshot with a new completion
+    /// sequence, rather than a replayed status.
     private func notifyTransitions(
         device: Device,
         from previous: [String: AgentStatus],
@@ -1960,15 +1959,7 @@ final class AppModel: ObservableObject {
             let newlyBlocked = agent.status == .blocked
                 && previous[agent.paneID] != nil && previous[agent.paneID] != .blocked
             guard newlyBlocked || completedPaneIDs.contains(agent.paneID) else { continue }
-            let tabLabel = tabs.first { $0.tabID == agent.tabID }?.customLabel
-            NotificationManager.shared.post(
-                agent: agent,
-                title: agent.title(tabLabel: tabLabel),
-                status: agent.status,
-                deviceID: device.id,
-                deviceName: device.name,
-                spaceName: workspaces.first { $0.workspaceID == agent.workspaceID }?.label ?? agent.workspaceID
-            )
+            AgentSound.play(for: agent.status)
         }
     }
 
