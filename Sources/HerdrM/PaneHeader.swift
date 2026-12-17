@@ -143,7 +143,9 @@ struct WorkingSpinner: NSViewRepresentable {
     final class SpinnerLayerView: NSView {
         private let ring = CAShapeLayer()
         private let arc = CAShapeLayer()
-        var color: NSColor = .labelColor { didSet { needsLayout = true } }
+        var color: NSColor = .labelColor { didSet { if color != oldValue { needsLayout = true } } }
+        /// A hidden loader kept in place (the sidebar keeps every mark in its row) stands still.
+        var running = true { didSet { if running != oldValue { updateTurn() } } }
 
         override init(frame: NSRect) {
             super.init(frame: frame)
@@ -162,7 +164,15 @@ struct WorkingSpinner: NSViewRepresentable {
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            guard window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+            updateTurn()
+        }
+
+        private func updateTurn() {
+            guard window != nil, running, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+                arc.removeAnimation(forKey: "turn")
+                return
+            }
+            guard arc.animation(forKey: "turn") == nil else { return }
             let turn = CABasicAnimation(keyPath: "transform.rotation.z")
             turn.fromValue = 0
             turn.toValue = -2 * Double.pi

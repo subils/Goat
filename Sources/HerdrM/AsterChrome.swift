@@ -200,34 +200,19 @@ struct AsterIconButtonStyle: ButtonStyle {
     }
 }
 
-/// The loader of a sidebar row, drawn by SwiftUI so it slides with its row when the row
-/// moves between groups (an NSView's frame isn't animated and would jump). It keeps the
-/// phase of `WorkingSpinner`, so it turns in step with the tab's and the header's: one
-/// turn every 0.9 s, counted from the media clock's zero, at 30 frames a second.
-struct RowSpinner: View {
+/// The loader of a sidebar row: `WorkingSpinner`'s layer, so Core Animation turns it in
+/// step with the tab's and the header's and the app does no work per frame. (A SwiftUI
+/// loader redrew the whole window 30 times a second while any agent worked, about 10 % of
+/// the main thread, and went on with the window hidden.) It slides with its row: SwiftUI
+/// moves the view's frame on every frame of the row's spring.
+struct RowSpinner: NSViewRepresentable {
     let color: Color
-    /// Hidden loaders kept in place (so a row's marks move with it) don't redraw.
+    /// Hidden loaders kept in place (so a row's marks move with it) don't turn.
     var running = true
-    static let period = 0.9
 
-    var body: some View {
-        GeometryReader { proxy in
-            let side = min(proxy.size.width, proxy.size.height)
-            let line = side * 3.2 / 24
-            let inset = line / 2 + side / 12
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: Motion.reduced || !running)) { _ in
-                let turn = Motion.reduced ? 0 : fmod(CACurrentMediaTime(), Self.period) / Self.period
-                ZStack {
-                    Circle().inset(by: inset).stroke(color.opacity(0.24), lineWidth: line)
-                    // From 12 to 3 o'clock, then clockwise: WorkingSpinner's arc and turn.
-                    Circle().inset(by: inset).trim(from: 0.75, to: 1)
-                        .stroke(color, style: StrokeStyle(lineWidth: line, lineCap: .round))
-                        .rotationEffect(.degrees(turn * 360))
-                }
-            }
-            .frame(width: side, height: side)
-            .frame(width: proxy.size.width, height: proxy.size.height)
-        }
-        .accessibilityHidden(true)
+    func makeNSView(context: Context) -> WorkingSpinner.SpinnerLayerView { WorkingSpinner.SpinnerLayerView() }
+    func updateNSView(_ view: WorkingSpinner.SpinnerLayerView, context: Context) {
+        view.color = NSColor(color)
+        view.running = running
     }
 }

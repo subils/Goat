@@ -364,7 +364,10 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   as itself, lifted above the rows it crosses (the lift is solid from the first frame and
   fades out with `quick`), with all its marks kept in the row (only the shown one visible;
   the spring of a mark's swap is scoped to its opacity and scale). The working mark is
-  `RowSpinner`, in phase with the CA `WorkingSpinner` so all loaders turn together. Counts
+  `RowSpinner`, the CA `WorkingSpinner`'s layer, so all loaders turn together and the app
+  does no work per frame; SwiftUI moves its frame with the row's spring (checked frame by
+  frame). Don't bring back a SwiftUI loader (`TimelineView`, `repeatForever`): it redraws
+  the whole window every frame (see Performance). Counts
   roll; nothing animates on the first drawing. Times are only known from when the app
   opened. The list's foot fades instead of cutting the last row.
   Spaces reorder by dragging (`SpaceList`, rows on `RowMouseHost`, AppKit so the press never
@@ -513,6 +516,21 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   `build.noindex/`, is hidden from Spotlight. Don't rebuild over a copy that is running.
   To update, merge the new upstream source and rebuild. Never open Goat and HerdrM at
   once: they would fight over the same terminals.
+
+## Performance
+
+Measured 17/12/2026 against an isolated herdr server (3 spaces, 8 panes, 3 Claude Code
+sessions working, shell output generators), with the perf kit in
+`~/Documents/Goat-publish/perf` (`README.md` there): an invisible, never-key copy of Goat
+built with a probe that reports CPU, main-thread busy time, wakeups, footprint and the cost
+of switching panes and spaces. Never point it at the user's server or Goat.
+
+- Anything SwiftUI animates every frame (`TimelineView(.animation)`, `repeatForever`)
+  re-renders the window's whole hosting view each frame, and keeps doing so with the window
+  hidden: ~3 ms a frame, 8–10 % of the main thread at 30 fps. Continuous motion is Core
+  Animation on a layer (`WorkingSpinner`), which costs the app nothing per frame.
+  `TimelineView(.periodic)` with a long period (the sidebar's 20 s, the usage meter's 60 s)
+  is fine.
 
 ## Layout
 
