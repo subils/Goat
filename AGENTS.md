@@ -152,7 +152,7 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   (herdr's server log shows every client resize). Reproduced against a throwaway server
   with three `scout` subagents and a long prompt; it ends when the subagents finish or the
   prompt shrinks. Nothing in Goat to fix; don't "correct" the grid for it.
-- Claude Code mods (midudev's better-claude: Image Preview, Sub Meter, Commit) work in Goat
+- Claude Code mods (midudev's better-claude: Image Preview, now as Goat's fork `image-preview@goat`, Sub Meter, Commit) work in Goat
   as in Herdr; checked 17/12/2026 with herdr 0.9.5 and Claude Code 2.1.351 against a
   throwaway server and an invisible copy of Goat. What they rely on:
   - Mouse motion: Ghostty reports it (any-event mode, set by `herdr … attach`), herdr passes
@@ -298,6 +298,21 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
       label (both engine-drawn; a `PromptHint` tree replaces only the hint after the
       label; ctrl+t is the global `showExpandedTodos` and a new list opens again), so
       those stay.
+  - Claude Code mod `image-preview` (`Integrations/claude-code-image-preview`, same "goat"
+    marketplace): a vendored fork of midudev's Image Preview 0.2.6 (better-claude, MIT;
+    its LICENSE and authorship kept). Only the hover window differs: at most 320 points on
+    its longest side (`WINDOW_SIZE` in `hooks/register.tsx`, passed as
+    `IMAGE_PREVIEW_SIZE`) and 40 % of the screen's height, centred on the pointer with its
+    bottom edge 10 points above it (under it, centred, where there is no room), clamped
+    to the screen, with a 120 ms fade-in on macOS (`hooks/window.ts`; Windows and Linux
+    got the same size and placement, not run there). Upstream's was 800 points, up and
+    to the right, and covered the screen. Installed for the user as `image-preview@goat`
+    with `image-preview@better-claude` disabled (never both: two previews). Test with
+    `claude plugin test Integrations/claude-code-image-preview` and
+    `node --test Integrations/claude-code-image-preview/test/` (on macOS it runs the real
+    JXA script with a made-up pointer, screen and scale and prints the panel's frame, no
+    window shown). To take an upstream update, diff its `plugins/image-preview` against
+    this folder and keep the window changes. Sessions load it when restarted.
   - Sources, Claude Code 2.1.351: tasks in `~/.claude/tasks/<session>/<n>.json`
     (TaskCreate/TaskUpdate, off unless `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`); with no folder,
     replayed from the transcript (TaskCreate/TaskUpdate, or the last TodoWrite).

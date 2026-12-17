@@ -16,6 +16,8 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ### Changed
 
+- **A small picture preview in Claude Code**: hovering a pasted `[Image #N]` opens the picture just above it, centred on it, at most 320 points and 40 % of the screen high, fading in, instead of a window up to 800 points beside the pointer that covered the screen. It is Goat's fork of midudev's Image Preview (`image-preview@goat`, in `Integrations/claude-code-image-preview`), installed in place of `image-preview@better-claude`; restart Claude sessions to load it.
+
 - **Fewer context menus**: the tab bar's + opens a terminal on a plain click, and New Standalone Terminal is in the File menu. Agent rows close with a ✕ on hover (double-click renames, drag pins), pinned tiles unpin by dragging out, and an imported terminal theme is removed with its ✕ on hover.
 
 - **One way between panes**: the Terminal menu keeps Focus Left / Right / Top / Bottom (⌥⌘ arrows); Next and Previous Pane (⌃⇧ arrows) are gone, so those keys reach the terminal. ⌘K marks an agent that needs you with the orange mark only.

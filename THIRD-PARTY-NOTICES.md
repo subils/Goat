@@ -16,6 +16,7 @@ Code character that marks Claude's sessions belong to Anthropic, which has no pa
 | [Symbols Nerd Font](https://github.com/ryanoasis/nerd-fonts) | `Resources/Fonts/SymbolsNerdFontMono-Regular.ttf` | MIT, in [`SymbolsNerdFont-LICENSE.txt`](Resources/Fonts/SymbolsNerdFont-LICENSE.txt) |
 | [Lobe Icons](https://github.com/lobehub/lobe-icons) | `Resources/AgentIcons` (Codex) | MIT, below |
 | [Simple Icons](https://github.com/simple-icons/simple-icons) | `Resources/OSIcons` (Apple, Linux) | CC0 1.0 |
+| [Image Preview](https://github.com/midudev/better-claude) by midudev, modified | `Integrations/claude-code-image-preview` (Claude Code mod) | MIT, in [`LICENSE`](Integrations/claude-code-image-preview/LICENSE) |
 
 ## Downloaded when you build
 

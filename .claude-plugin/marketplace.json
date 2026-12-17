@@ -14,6 +14,13 @@
       "description": "Inside Goat, Claude Code leaves its agent rows (while the panel is on) and its usage meter to Goat, and writes the usage for Goat to show.",
       "version": "0.1.0",
       "category": "productivity"
+    },
+    {
+      "name": "image-preview",
+      "source": "./Integrations/claude-code-image-preview",
+      "description": "Hover a pasted [Image #N] to see the picture in a small preview just above it, centred on it. Fork of midudev's Image Preview (MIT).",
+      "version": "0.2.6-goat.1",
+      "category": "productivity"
     }
   ]
 }
