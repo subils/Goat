@@ -9,6 +9,8 @@ import type { TaskTool } from './tasks'
 //
 // - Inside Goat (HERDR_ENV=1) with its right-hand panel on, Claude's agent rows under the
 //   prompt (`● main`, each subagent or teammate) are hidden; the Agents card lists them.
+//   With the panel off they show, until the prompt fills the room under the transcript:
+//   then they step aside, so the prompt's end and the footer stay on screen (see ROOM).
 // - Every session writes the 5-hour and weekly usage windows to a file Goat reads, and
 //   draws a usage meter at the right of the footer only outside Goat.
 // - The footer's "(shift+tab to cycle)" and "esc to interrupt" hints are dropped.
@@ -47,6 +49,9 @@ let tasksRoot: string | undefined
 let taskQueue: Promise<unknown> = Promise.resolve()
 let standingFor: string | undefined // the conversation that has the standing instruction
 let panelTimer: { cancel: () => void } | undefined
+let room = Infinity // rows the bottom slot has left above the prompt (AbovePrompt maxRows)
+let agentRows = 0 // the agents with a row under the prompt (`● main` and a blank come with them)
+let isCrowded = false // agent rows stepped aside for the prompt
 let tickTimer: { cancel: () => void } | undefined
 
 // ---- the panel signal --------------------------------------------------------------
@@ -65,6 +70,32 @@ async function checkPanel ($: EngineInterface) {
   }
   if (next !== isPanelOn) {
     isPanelOn = next
+    // Turned off over a tall prompt, the rows wait until they fit.
+    isCrowded = !next && room < agentRows + AROUND + 1
+    $.ui.invalidate('ui.render')
+  }
+}
+
+// ---- room for the prompt -----------------------------------------------------------
+
+// ROOM. Claude Code 2.1.351's fullscreen layout gives the slot under the transcript (task
+// list, prompt, footer, agent rows) at most half the terminal's rows, but lets the prompt
+// grow to a third of them without counting what else is in the slot. Past that, the
+// slot's last rows (the prompt's end, its border, the footer, the agent rows) are laid
+// out under the last row and never drawn, and the line being typed is off screen.
+// `AbovePrompt`'s maxRows is what the slot has left above the prompt: at 0 it is full, and
+// the agent rows (with the blank and the `● main` row above them) are the part a mod can
+// take out. They come back only with a row to spare, or they would take the last row and
+// go again at once.
+const AROUND = 2 // the blank row and `● main`, drawn with the agents' own rows
+
+/** Agent rows out of the way while the slot is full, back once they fit again. */
+function fit ($: EngineInterface) {
+  const next = isCrowded
+    ? room < agentRows + AROUND + 1
+    : agentRows > 0 && room <= 0
+  if (next !== isCrowded) {
+    isCrowded = next
     $.ui.invalidate('ui.render')
   }
 }
@@ -244,6 +275,9 @@ export const register: Register = on => {
   usage = {}
   written = ''
   standingFor = undefined
+  room = Infinity
+  agentRows = 0
+  isCrowded = false
   hintWidth = 0
   lastHint = lastTidied = ''
 
@@ -327,9 +361,24 @@ export const register: Register = on => {
 
   // The agent rows under the prompt: hidden, not removed. /tasks still lists and opens
   // them, and Goat's Agents card shows them.
+  // With the panel off they show, except while the prompt needs their rows (ROOM).
   on('ui.render', { component: 'AgentRow' }, ($, e, next) => {
-    if (e.surface !== 'terminal' || !isPanelOn) return next(e)
+    if (e.surface !== 'terminal') return next(e)
+    if (e.props.rowIds.length !== agentRows) {
+      agentRows = e.props.rowIds.length
+      if (!isPanelOn) fit($)
+    }
+    if (!isPanelOn && !isCrowded) return next(e)
     return next({ ...e, props: { ...e.props, isHidden: true } })
+  })
+
+  // Draws nothing: it only hears how much room the slot has left above the prompt.
+  on('ui.render', { component: 'AbovePrompt' }, ($, e, next) => {
+    if (e.surface === 'terminal' && inGoat && e.props.view.agentId === undefined) {
+      room = e.props.maxRows
+      if (!isPanelOn) fit($)
+    }
+    return next(e)
   })
 
   // The hint line after the mode label, without the cycle and interrupt hints. Its width

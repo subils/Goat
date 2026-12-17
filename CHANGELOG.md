@@ -7,6 +7,7 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ### Fixed
 
+- **A long prompt keeps its end and the footer on screen inside Goat.** Claude Code's fullscreen view gives everything under the transcript half the pane but lets the prompt take a third, so its task list or agent rows pushed the line being typed, the prompt's border and the footer below the last row. The goat-panel mod (0.3.1) now also moves the agent rows aside while the prompt needs their room when the panel is off; with the panel on they were already hidden and Claude's own task list is off. Restart Claude sessions started before the mod or with `CLAUDE_CODE_ENABLE_TODO_TOOLS` set.
 - **A click on a tab only selects it**: it no longer opens the ⌘K palette, which opens from ⌘K or the new search bar alone.
 - **The sidebar button no longer sits on the first tab** when ⌘B hides the sidebar: it drops onto the tab bar's line beside the traffic lights, the tabs make room for it, and it goes back when the sidebar opens, on the same spring as the sidebar.
 - **The terminal never runs past its card's bottom edge** when the window shrinks while the cards are still settling.

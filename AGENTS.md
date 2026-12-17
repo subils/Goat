@@ -154,16 +154,33 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   headers and ⌘K search. It is Anthropic's character: the owner of this repository knows
   it and chose to keep it, in the public version too (17/12/2026). Don't swap it for the
   Claude logo, and keep its credit in the README and `THIRD-PARTY-NOTICES.md`.
-- **Claude's prompt cut off at the bottom** (investigated 17/12/2026): with
-  `"tui": "fullscreen"` in `~/.claude/settings.json` and subagents running, Claude Code
-  2.1.351 draws its agents panel (`● main`, one line per subagent) under the footer without
-  taking those rows from the prompt's height, so a tall prompt makes its frame taller than
-  the terminal and the last rows (end of the prompt, footer, panel) never reach the screen.
-  It is Claude's own output: herdr's copy of the pane (`herdr pane read`) lacks them too,
-  and Goat's grid, the attach PTY, herdr's `viewport_rows` and Claude's PTY all agree
-  (herdr's server log shows every client resize). Reproduced against a throwaway server
-  with three `scout` subagents and a long prompt; it ends when the subagents finish or the
-  prompt shrinks. Nothing in Goat to fix; don't "correct" the grid for it.
+- **Claude's prompt cut off at the bottom** (root cause found 17/12/2026; the earlier note
+  here blamed the agents panel alone): with `"tui": "fullscreen"`, Claude Code 2.1.351
+  gives the slot under the transcript (a task list above the prompt, the prompt, the
+  footer, the agent rows under it, a status line) at most half the terminal's rows, but
+  lets the prompt grow to a third of them (11 lines in a 33-row pane) without counting
+  what else is in that slot. When the sum passes half, the slot's last rows (the end of the
+  prompt with the line being typed, its border, the footer, the agent rows) are laid out
+  under the last row and never drawn, and the prompt seems to stop following the cursor.
+  Measured against a throwaway herdr server at 120 x 33: an idle session with Claude's
+  built-in task list (`CLAUDE_CODE_ENABLE_TODO_TOOLS=1`; 6 rows) loses its footer from the
+  6th prompt line, one with four agent rows from the 8th; a prompt alone never does (14
+  rows of 16). While Claude works, its spinner, the task list under it and queued
+  messages sit in the transcript, not in the slot. It is Claude's output: herdr's grid
+  (`herdr pane read`) lacks the rows too, and Goat's grid matches it row for row, with
+  Ghostty's rows, the attach PTY and herdr's `viewport_rows` all equal and the whole
+  terminal view inside its card's mask (filmed off screen, frame by frame). Nothing in Goat
+  to fix; don't "correct" the grid for it. Inside Goat the goat-panel mod keeps the slot
+  clear: Claude's built-in task tools are off (its own tools write Goat's list) and the
+  agent rows are hidden while the panel is on, and step aside while the prompt fills the
+  slot when it is off (`AbovePrompt`'s `maxRows`, the room the slot has left, reaching 0).
+  A mod has no hook for the prompt's height or the built-in checklist, so a session started
+  with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`, or before the mod was installed, still overflows
+  until it is restarted. `"tui": "default"` (Claude's inline renderer) has no such slot,
+  at the cost of the fullscreen view; the user keeps fullscreen. No dim text was found in
+  any of it: typed text carries no SGR and Goat draws the terminal at full opacity; the
+  greys near the prompt are Claude's (queued messages `#A8A8A8` on `#323232`, their
+  "Press up to edit queued messages" placeholder, `↑ n more`).
 - Claude Code mods (midudev's better-claude: Image Preview, now as Goat's fork `image-preview@goat`, Sub Meter, Commit) work in Goat
   as in Herdr; checked 17/12/2026 with herdr 0.9.5 and Claude Code 2.1.351 against a
   throwaway server and an invisible copy of Goat. What they rely on:
@@ -377,7 +394,10 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
       `Application Support/HerdrM/claude-panel.json` on every change and `false` at quit
       (`GOAT_PANEL_FILE` overrides the path, for test copies). In panes with
       `HERDR_ENV=1` the mod stats it every 2 s and, while on, hides Claude's agent rows
-      under the prompt (`ui.render` `AgentRow`, `isHidden`).
+      under the prompt (`ui.render` `AgentRow`, `isHidden`). While off, the rows show
+      until the prompt fills the slot under the transcript (`AbovePrompt` `maxRows` at 0),
+      then step aside and come back once they fit with a row to spare (see "Claude's
+      prompt cut off at the bottom").
     - Usage file, for Goat to show: every Claude session with the mod (in Goat or not)
       writes `~/Library/Application Support/HerdrM/claude-usage.json` when the account's
       rate-limit windows change (`$.session.usage()` at start, `session.measure`), temp

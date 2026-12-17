@@ -1,6 +1,6 @@
 {
   "name": "goat-panel",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Inside Goat, Claude Code keeps its task list in Goat (its own task tools, kept current: background agents get a task each), leaves its agent rows and usage meter to Goat, and writes the usage for Goat to show.",
   "author": {
     "name": "Gsubils",

@@ -114,6 +114,42 @@ test('inside Goat with the panel on, agent rows are hidden; off, they come back'
   expect(await rowIsHidden($)).toBe(false)
 })
 
+/** The band above the prompt, mounted with what the slot has left: what the mod hears. */
+async function slotLeft ($: Engine, maxRows: number) {
+  const ui = await $.ui.mount({
+    plugin: 'goat-panel', surface: 'terminal', component: 'AbovePrompt',
+    props: { hasSurvey: false, isCollapsed: false, isWorking: true, maxRows, bodyColumns: 115, scroll: { offset: 0, bodyRows: maxRows }, view: {} },
+    viewport: { columns: 120, rows: 33 }
+  } as never)
+  await ui.unmount()
+}
+
+test('with the panel off, agent rows step aside while the prompt fills the slot', async ($, on) => {
+  const clock = mock.clock(on)
+  world(on, { HERDR_ENV: '1', HOME: '/Users/me' })
+  files[PANEL] = { text: '{ "enabled": false }', mtimeMs: 1 }
+  await start($)
+  await clock.advance(2000)
+
+  await slotLeft($, 4)
+  expect(await rowIsHidden($)).toBe(false)
+  await slotLeft($, 0) // the prompt grew into the last free row
+  expect(await rowIsHidden($)).toBe(true)
+  await slotLeft($, 3) // its row, `● main` and the blank above them would leave none to spare
+  expect(await rowIsHidden($)).toBe(true)
+  await slotLeft($, 4) // the prompt shrank: back
+  expect(await rowIsHidden($)).toBe(false)
+})
+
+test('outside Goat the slot is not watched', async ($, on) => {
+  mock.clock(on)
+  world(on, { HOME: '/Users/me' })
+  await start($)
+  await rowIsHidden($)
+  await slotLeft($, 0)
+  expect(await rowIsHidden($)).toBe(false)
+})
+
 test('a missing panel file counts as off', async ($, on) => {
   mock.clock(on)
   world(on, { HERDR_ENV: '1', HOME: '/Users/me' })
