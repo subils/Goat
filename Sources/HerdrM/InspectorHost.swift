@@ -247,7 +247,11 @@ struct InspectorFloatingLayout<Terminal: View>: View {
         case .terminal:
             // Held, its size never changes inside an animation, so it never redraws on a
             // frame of one; its card around it moves and resizes freely.
-            let size = heldTerminal ?? frame.size
+            // Never larger than its card: the window can shrink while a change holds it,
+            // and a held terminal taller than the card would lose its last rows under it.
+            let size = heldTerminal.map {
+                CGSize(width: min($0.width, frame.width), height: min($0.height, frame.height))
+            } ?? frame.size
             terminal
                 .frame(width: max(0, size.width), height: max(0, size.height), alignment: .topLeading)
                 .frame(width: frame.width, height: frame.height, alignment: .topLeading)

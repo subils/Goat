@@ -141,6 +141,16 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   headers and ⌘K search. It is Anthropic's character: the owner of this repository knows
   it and chose to keep it, in the public version too (17/12/2026). Don't swap it for the
   Claude logo, and keep its credit in the README and `THIRD-PARTY-NOTICES.md`.
+- **Claude's prompt cut off at the bottom** (investigated 17/12/2026): with
+  `"tui": "fullscreen"` in `~/.claude/settings.json` and subagents running, Claude Code
+  2.1.351 draws its agents panel (`● main`, one line per subagent) under the footer without
+  taking those rows from the prompt's height, so a tall prompt makes its frame taller than
+  the terminal and the last rows (end of the prompt, footer, panel) never reach the screen.
+  It is Claude's own output: herdr's copy of the pane (`herdr pane read`) lacks them too,
+  and Goat's grid, the attach PTY, herdr's `viewport_rows` and Claude's PTY all agree
+  (herdr's server log shows every client resize). Reproduced against a throwaway server
+  with three `scout` subagents and a long prompt; it ends when the subagents finish or the
+  prompt shrinks. Nothing in Goat to fix; don't "correct" the grid for it.
 - Claude Code mods (midudev's better-claude: Image Preview, Sub Meter, Commit) work in Goat
   as in Herdr; checked 17/12/2026 with herdr 0.9.5 and Claude Code 2.1.351 against a
   throwaway server and an invisible copy of Goat. What they rely on:
@@ -252,7 +262,9 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     `AppModel`; no implicit `.animation(value:)` over the cards). The terminal tile's
     inner frame is `heldTerminal` during any change: the smaller of before and after,
     taken at once, and the final size after `InspectorTiling.settle`, so the terminal
-    never resizes on an animation frame nor spills out of its card. Letting go of a
+    never resizes on an animation frame nor spills out of its card. The held size is also
+    capped by the card's frame as drawn: a window shrinking during the settle would
+    otherwise leave the terminal's last rows under the card's edge. Letting go of a
     carried card hands over without animation (an animated hand-over rebuilt the cards
     for a few frames, seen in the films); only the wash fades.
   - Global on/off in `inspector.visible` (⌥⌘I, the bar's button, View menu): off is the

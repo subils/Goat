@@ -7,6 +7,7 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ### Fixed
 
+- **The terminal never runs past its card's bottom edge** when the window shrinks while the cards are still settling.
 - **The prompt queue waits while you type in the terminal**, as it was meant to: what was typed was looked up under the wrong name, so a queued prompt could be pasted after a half-written one and sent. ⌥⏎ and ⇧⏎ (a new line in Claude) no longer count as sending.
 - **A queued prompt is never lost or stuck**: a question shown before herdr answered the hand-over no longer counts as taken; a turn that ended without its end mark no longer stalls the queue; a prompt being edited isn't sent with its old text.
 - **Queues follow their agent** when its pane moves to another space or `/clear` starts a new Claude session (that queue waits, paused, for you to resume it).
