@@ -53,6 +53,8 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ### Removed
 
+- **Windows machines.** Other machines are reached over SSH when they run macOS or Linux.
+
 - **The ⌃Tab switcher.** Go to agents with ⌘] and ⌘[, spaces with ⌃1–⌃9, anything with ⌘K. ⌃Tab now reaches the program in the terminal.
 
 - **Importing HerdrM's settings.** Goat starts from its own defaults; settings it already copied stay.

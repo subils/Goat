@@ -113,11 +113,8 @@ final class ClaudeHistoryProviderTests: XCTestCase {
         XCTAssertEqual(zsh.terminationStatus, ClaudeTranscriptReader.missingStatus)
     }
 
-    func testUnsupportedDevicesAndSessionIDsNeverStartAReader() async throws {
+    func testInvalidSessionIDsNeverStartAReader() async throws {
         let store = ClaudeTranscriptStore()
-        let windows = Device(name: "w", kind: .ssh(target: "w"), osID: "windows")
-        let snapshot = try await store.snapshot(device: windows, sessionID: sessionID)
-        guard case .unavailable("unsupported_device") = snapshot else { return XCTFail("\(snapshot)") }
         let local = Device(name: "l", kind: .local)
         let injected = try await store.snapshot(device: local, sessionID: "x'; rm -rf ~; '")
         guard case .unavailable("no_binding") = injected else { return XCTFail("\(injected)") }

@@ -39,17 +39,12 @@ public actor ClaudeTranscriptStore {
         self.idleTimeout = idleTimeout
     }
 
-    public static func isSupported(_ device: Device) -> Bool {
-        device.osID?.lowercased() != "windows"
-    }
-
     /// Claude session ids are UUIDs; anything else never reaches a shell.
     static func isValidSessionID(_ id: String) -> Bool {
         !id.isEmpty && id.count <= 128 && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
     }
 
     public func snapshot(device: Device, sessionID: String) async throws -> Snapshot {
-        guard Self.isSupported(device) else { return .unavailable("unsupported_device") }
         guard Self.isValidSessionID(sessionID) else { return .unavailable("no_binding") }
         let key = Key(deviceID: device.id, sessionID: sessionID)
         if let until = missingUntil[key], until > Date() { return .unavailable("source_missing") }

@@ -13,7 +13,7 @@ final class RemoteSSHTests: XCTestCase {
         let tunnel = SSHTunnel(target: target)
         let home = try await tunnel.probeRemoteHome()
         XCTAssertTrue(
-            home.hasPrefix("/") || SSHTunnel.isWindowsHome(home),
+            home.hasPrefix("/"),
             "unexpected remote home: \(home)"
         )
     }
@@ -60,10 +60,6 @@ final class RemoteSSHTests: XCTestCase {
     func testUploadFileRoundTrip() async throws {
         guard let target else { throw XCTSkip("HERDRM_E2E_SSH_TARGET not set") }
         let tunnel = SSHTunnel(target: target)
-        let platform = try await tunnel.probeRemotePlatform()
-        if case .windows = platform {
-            throw XCTSkip("remote file upload still uses a POSIX shell script")
-        }
 
         let localURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("herdrm-e2e-\(UUID().uuidString).txt")
@@ -87,10 +83,6 @@ final class RemoteSSHTests: XCTestCase {
     func testUploadDirectoryRoundTrip() async throws {
         guard let target else { throw XCTSkip("HERDRM_E2E_SSH_TARGET not set") }
         let tunnel = SSHTunnel(target: target)
-        let platform = try await tunnel.probeRemotePlatform()
-        if case .windows = platform {
-            throw XCTSkip("remote folder upload still uses a POSIX shell script")
-        }
 
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("herdrm-e2e-\(UUID().uuidString)", isDirectory: true)

@@ -1,8 +1,8 @@
 import Foundation
 
 /// A machine running herdr. `local` talks straight to the Unix socket;
-/// `ssh` reaches the remote socket through an OpenSSH stream-local forward
-/// (Unix hosts) or `herdr remote-api-bridge` over SSH stdio (Windows hosts).
+/// `ssh` reaches the remote socket (macOS or Linux) through an OpenSSH
+/// stream-local forward.
 public struct Device: Codable, Sendable, Identifiable, Equatable, Hashable {
     public enum Kind: Codable, Sendable, Equatable, Hashable {
         case local

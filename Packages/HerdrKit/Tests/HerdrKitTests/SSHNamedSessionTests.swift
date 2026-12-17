@@ -34,10 +34,9 @@ final class SSHNamedSessionTests: XCTestCase {
     }
 
     func testRemoteSocketPathFollowsTheSession() {
-        let unix = SSHTunnel.RemotePlatform.unix(home: "/home/u")
-        XCTAssertEqual(SSHTunnel.remoteSocketPath(platform: unix, sessionName: nil), "/home/u/.config/herdr/herdr.sock")
+        XCTAssertEqual(SSHTunnel.remoteSocketPath(home: "/home/u", sessionName: nil), "/home/u/.config/herdr/herdr.sock")
         XCTAssertEqual(
-            SSHTunnel.remoteSocketPath(platform: unix, sessionName: "work"),
+            SSHTunnel.remoteSocketPath(home: "/home/u", sessionName: "work"),
             "/home/u/.config/herdr/sessions/work/herdr.sock"
         )
     }
@@ -76,16 +75,6 @@ final class SSHNamedSessionTests: XCTestCase {
         XCTAssertFalse(command.args.last?.contains("HERDR_SOCKET_PATH") ?? true)
         XCTAssertEqual(HerdrService.remoteSessionExport(sessionName: nil), "")
         XCTAssertEqual(HerdrService.remoteSessionExport(sessionName: "default"), "")
-    }
-
-    func testWindowsAttachUsesTheSessionsBridgeSocket() {
-        let device = Device(name: "w", kind: .ssh(target: "u@win"), osID: "windows", sessionName: "work")
-        let command = HerdrService(device: device, localServer: nil)
-            .attachCommand(paneID: "w1:p1", serverVersion: "0.9.5")
-        XCTAssertEqual(
-            command.environment["HERDR_SOCKET_PATH"],
-            SSHTunnel.localSocketPath(for: "u@win", sessionName: "work")
-        )
     }
 
     func testScanOutputKeepsOnlyValidNamedSessions() {

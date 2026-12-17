@@ -158,6 +158,10 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     reached with ⌘] / ⌘[, ⌃1–⌃9 and ⌘K; ⌃Tab now reaches the terminal. `recentPanes` stays:
     a tab or space opens on the pane last used in it. `PaneSwitcher.swift` keeps only the
     row views ⌘K uses (`PaneRowLabel`, `RowTrailing`, `KeyHint`), left in place for merges.
+  - Windows hosts: `SSHRemoteAPIBridge` (`herdr remote-api-bridge` over SSH), the
+    PowerShell probes, `SSHTunnel.RemotePlatform`, the Windows attach command and the
+    Windows guard in `ClaudeTranscriptStore`. SSH devices are macOS or Linux: the tunnel is
+    an OpenSSH stream-local forward to `$HOME/.config/herdr/herdr.sock`.
 - No New Agent (user's decision, 17/12/2026: "todo esto lo veo super innecesario"), as in
   Herdr: agents are born in a terminal. ⌘T or the tabs' + opens one, the user types
   `claude` (or any kind), and herdr's detection turns the pane into an agent. Gone with it:
