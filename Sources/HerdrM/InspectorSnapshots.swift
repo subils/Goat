@@ -43,7 +43,7 @@ enum InspectorSnapshots {
             shot(scene(ClaudeSessionSnapshot(main: .init(status: .idle, tokens: 12_400), found: true), layout: .standard),
                  CGSize(width: 1200, height: 700), dark, folder, "tiles-empty-\(suffix)")
         }
-        // The prompt queue: the pill alone while Claude works, the card with prompts
+        // The prompt queue: its icon alone, its icon with a count, the card with prompts
         // waiting, and the card held because the user is typing in the terminal.
         var waiting = PromptQueue()
         for text in ["Now run the whole test suite and fix anything that fails",
@@ -51,7 +51,8 @@ enum InspectorSnapshots {
                      "Commit with a short message"] { waiting.add(text) }
         for dark in [false, true] {
             let suffix = dark ? "dark" : "light"
-            shot(queueScene(data, queue: PromptQueue(), hold: nil, open: false), wide, dark, folder, "queue-pill-\(suffix)")
+            shot(queueScene(data, queue: PromptQueue(), hold: nil, open: false), wide, dark, folder, "queue-button-\(suffix)")
+            shot(queueScene(data, queue: waiting, hold: nil, open: false), wide, dark, folder, "queue-count-\(suffix)")
             shot(queueScene(data, queue: waiting, hold: nil, open: true), wide, dark, folder, "queue-card-\(suffix)")
             shot(queueScene(data, queue: waiting, hold: .typing, open: true), wide, dark, folder, "queue-typing-\(suffix)")
         }
@@ -115,7 +116,7 @@ enum InspectorSnapshots {
 
     @MainActor
     private static func queueScene(_ data: Sample, queue: PromptQueue, hold: PromptQueueHold?, open: Bool) -> some View {
-        let pill = PromptQueuePill(count: queue.items.count, paused: hold == .paused, open: open) {}
+        let pill = PromptQueueButton(count: queue.items.count, paused: hold == .paused, open: open) {}
         let terminal = FakeClaudeTerminal(pill: AnyView(pill))
             .overlay(alignment: .bottomTrailing) {
                 if open {
@@ -385,7 +386,7 @@ enum InspectorSnapshots {
             .background(Theme.defaultTerminalBackground)
         }
 
-        /// Aster's bar as TabStrip draws one tab alone, with the queue pill and the
+        /// Aster's bar as TabStrip draws one tab alone, with the queue's icon and the
         /// cards' button at its end.
         struct Bar: View {
           let pill: AnyView?
@@ -406,8 +407,10 @@ enum InspectorSnapshots {
                     .background(shape.fill(Theme.barPill).overlay(shape.strokeBorder(Theme.barPillEdge, lineWidth: 1)))
                 }
                 .frame(maxWidth: .infinity)
-                if let pill { pill }
-                TitlebarIconButton(systemName: "sidebar.right", help: "") {}
+                HStack(spacing: ui(2)) {
+                    if let pill { pill }
+                    TitlebarIconButton(systemName: "sidebar.right", help: "") {}
+                }
             }
             .padding(.horizontal, ui(10))
             .padding(.top, Aster.barTop)

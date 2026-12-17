@@ -63,8 +63,8 @@ click. Each one runs in its real terminal.
   Claude Code mod, Claude hides its own agent rows under the prompt while the
   panel is on, and its usage meter inside Goat. Install it in Claude Code with
   `/plugin install goat-panel --marketplace subils/Goat` and restart Claude.
-- **A queue that waits for the turn to end.** While an agent works, the *Queue*
-  pill in the bar (or ⌘⏎) opens a small card for prompts. Each goes in only when
+- **A queue that waits for the turn to end.** The queue icon in the
+  bar (or ⌘⏎) opens a small card for prompts. Each goes in only when
   the turn is really over, one per turn, never mid-turn as Claude Code's own queue
   does; it waits while the agent asks you something or while you type. Prompts
   survive a restart, and the sidebar shows how many wait.

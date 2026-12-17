@@ -2,9 +2,9 @@ import HerdrKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-// Local addition (not upstream): the prompt queue's face. A small pill in the bar beside
-// the tabs while the agent works (or while prompts wait) and, on a click or ⌘⏎, a slim
-// card at the terminal's bottom right: the waiting prompts and a field for the next. Enter in
+// Local addition (not upstream): the prompt queue's face. An icon in the bar beside the
+// cards' toggle and, on a click or ⌘⏎, a card like ⌘K's palette at the terminal's bottom
+// right: a field for the next prompt and the ones waiting. Enter in
 // the terminal itself is left alone: Claude Code's input box, its menus and permission
 // prompts all need it, and Goat can't tell from outside which one has the keyboard.
 
@@ -21,22 +21,18 @@ struct PromptQueueActions {
     var editing: (Bool) -> Void = { _ in }
 }
 
-/// The pill for the agent on screen, in the bar beside the tabs: there whenever the
-/// agent works, prompts wait or the card is open. (A pane header shows only when panes
-/// share the card, so the bar is the one place it always fits without covering Claude.)
-struct PromptQueueBarPill: View {
+/// The queue's button in the bar, beside the cards' toggle and the same as it: an icon,
+/// with a small count only while prompts wait. There whenever an agent is on screen, so the
+/// bar never shifts as the agent starts and stops working.
+struct PromptQueueBarButton: View {
     @ObservedObject var model: AppModel
     @ObservedObject private var center = PromptQueueCenter.shared
 
     var body: some View {
         if let entry = model.selectedEntry {
             let key = PromptQueueKey(entry)
-            let count = center.count(key)
-            let open = center.openKey == key
-            if entry.agent.status == .working || count > 0 || open {
-                PromptQueuePill(count: count, paused: center.holds[key] == .paused, open: open) { center.toggle(key) }
-                    .transition(.opacity)
-            }
+            PromptQueueButton(count: center.count(key), paused: center.holds[key] == .paused,
+                              open: center.openKey == key) { center.toggle(key) }
         }
     }
 }
@@ -75,40 +71,47 @@ struct PromptQueueCardHost: View {
     }
 }
 
-/// The pill: "Queue", or how many wait.
-struct PromptQueuePill: View {
+/// The icon, as `TitlebarIconButton` draws the sidebar's: 13 pt symbol, 26 pt target, the
+/// same hover and press. Open, it keeps the deeper wash; a count sits on its corner.
+struct PromptQueueButton: View {
     let count: Int
     var paused = false
     var open = false
     let action: () -> Void
-    @State private var hovered = false
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: ui(5)) {
-                Image(systemName: paused ? "pause.fill" : "text.line.last.and.arrowtriangle.forward")
-                    .font(.system(size: ui(9.5), weight: .semibold))
-                Text(count == 0 ? "Queue" : paused ? "\(count) paused" : "\(count) queued")
-                    .font(.system(size: ui(11), weight: .medium))
-                    .monospacedDigit()
-            }
-            .foregroundStyle(count > 0 && !paused ? Theme.accent : Theme.textSecondary)
-            .padding(.horizontal, ui(8))
-            .frame(height: ui(20))
-            .background(Capsule().fill(count > 0 && !paused ? AnyShapeStyle(Theme.accentWash)
-                                       : open || hovered ? AnyShapeStyle(Theme.itemWashSelected) : AnyShapeStyle(Theme.itemWash)))
-            .contentShape(Capsule())
+            Image(systemName: "text.line.last.and.arrowtriangle.forward")
+                .font(.system(size: ui(13)))
+                .foregroundStyle(Theme.textTertiary)
+                .frame(width: ui(26), height: ui(26))
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AsterIconButtonStyle(on: open))
         .focusEffectDisabled()
-        .onHover { hovered = $0 }
-        .hoverFade(hovered)
-        .help("Prompts sent when the agent finishes its turn, one per turn (⌘⏎)")
-        .accessibilityIdentifier("promptQueue.pill")
+        .overlay(alignment: .topTrailing) {
+            if count > 0 {
+                Text(verbatim: "\(count)")
+                    .font(.system(size: ui(8.5), weight: .semibold).monospacedDigit())
+                    .foregroundStyle(Theme.palette)
+                    .padding(.horizontal, ui(3.5))
+                    .frame(minWidth: ui(13), minHeight: ui(13))
+                    // Quiet grey, not a notification: paused is fainter still.
+                    .background(Capsule().fill(paused ? Theme.textGhost : Theme.textTertiary))
+                    .offset(x: ui(3), y: ui(-2))
+                    .allowsHitTesting(false)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
+        }
+        .animation(Motion.quick, value: count > 0)
+        .help("Queue (⌘⏎)")
+        .accessibilityLabel(Text(count == 0 ? "Queue" : paused ? "Queue, \(count) paused" : "Queue, \(count) waiting"))
+        .accessibilityIdentifier("promptQueue.button")
     }
 }
 
-/// The card: what waits, and the field for the next one.
+/// The card, drawn as ⌘K's palette: the field on top, what waits under it, one quiet line
+/// at the foot while the queue holds. Esc or the bar's icon closes it.
 struct PromptQueueTray: View {
     let agent: String
     let queue: PromptQueue
@@ -121,11 +124,11 @@ struct PromptQueueTray: View {
     @FocusState private var fieldFocused: Bool
     @FocusState private var editFocused: Bool
 
-    static var width: CGFloat { ui(380) }
+    static var width: CGFloat { ui(400) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header
+            field
             if !queue.items.isEmpty {
                 ScrollView {
                     VStack(spacing: ui(2)) {
@@ -133,16 +136,19 @@ struct PromptQueueTray: View {
                             row(item, index: index)
                         }
                     }
-                    .padding(.horizontal, ui(6))
+                    .padding(.horizontal, ui(5.4))
                 }
                 .frame(maxHeight: ui(220))
                 .fixedSize(horizontal: false, vertical: true)
+                footer
             }
-            field
         }
         .frame(width: Self.width)
-        .floatingCard()
-        .shadow(color: Theme.cardShadow, radius: ui(10), y: ui(4))
+        .background(RoundedRectangle(cornerRadius: Aster.paletteRadius, style: .continuous).fill(Theme.palette))
+        .overlay(RoundedRectangle(cornerRadius: Aster.paletteRadius, style: .continuous)
+            .strokeBorder(Theme.paletteEdge, lineWidth: 0.75))
+        .compositingGroup()
+        .shadow(color: Theme.paletteShadow, radius: ui(12), y: ui(4))
         .onAppear { fieldFocused = true }
         .onChange(of: editing) { _, id in actions.editing(id != nil) }
         .onDisappear { if editing != nil { actions.editing(false) } }
@@ -153,30 +159,48 @@ struct PromptQueueTray: View {
 
     // MARK: Parts
 
-    private var header: some View {
-        HStack(spacing: ui(7)) {
-            Circle().fill(stateColor).frame(width: ui(6), height: ui(6))
+    private var field: some View {
+        TextField(working ? "Queue a prompt for after this turn" : "Queue a prompt", text: $draft, axis: .vertical)
+            .textFieldStyle(.plain)
+            .font(.system(size: ui(15)))
+            .lineLimit(1...6)
+            .focused($fieldFocused)
+            .onSubmit(submit)
+            .dropDestination(for: URL.self) { urls, _ in
+                // Files as paths, as dropping them on the terminal does.
+                let paths = urls.filter(\.isFileURL).map { $0.path.contains(" ") ? "\"\($0.path)\"" : $0.path }
+                guard !paths.isEmpty else { return false }
+                draft += (draft.isEmpty || draft.hasSuffix(" ") ? "" : " ") + paths.joined(separator: " ")
+                return true
+            }
+            .help("Return queues it; ⌥Return starts a new line")
+            .accessibilityIdentifier("promptQueue.field")
+            .padding(.horizontal, ui(14))
+            .padding(.vertical, ui(13))
+            .frame(minHeight: ui(46))
+    }
+
+    /// When the next prompt goes, and Pause or Resume. Only while something waits.
+    private var footer: some View {
+        HStack(spacing: ui(6)) {
             Text(stateText)
-                .font(.system(size: InspectorMetrics.detail, weight: .medium))
-                .foregroundStyle(Theme.textSecondary)
+                .font(.system(size: InspectorMetrics.detail))
+                .foregroundStyle(hold == .needsInput || hold == .typing ? AgentGroup.needsInput.textColor : Theme.textTertiary)
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: ui(4))
-            if !queue.items.isEmpty {
-                switch hold {
-                case .paused:
-                    PromptQueueTextButton(title: "Resume", action: actions.resume)
-                case .typing:
-                    PromptQueueTextButton(title: "Send anyway", action: actions.resume)
-                        .help("The text in the terminal will go along with the next prompt")
-                default:
-                    PromptQueueTextButton(title: "Pause", action: actions.pause)
-                }
+            switch hold {
+            case .paused:
+                PromptQueueTextButton(title: "Resume", action: actions.resume)
+            case .typing:
+                PromptQueueTextButton(title: "Send anyway", action: actions.resume)
+                    .help("The text in the terminal will go along with the next prompt")
+            default:
+                PromptQueueTextButton(title: "Pause", action: actions.pause)
             }
-            InspectorCardButton(systemName: "xmark", help: "Close (esc)", action: actions.close)
         }
-        .padding(.leading, ui(12))
-        .padding(.trailing, ui(6))
+        .padding(.leading, ui(14))
+        .padding(.trailing, ui(8))
         .frame(height: ui(34))
     }
 
@@ -184,20 +208,10 @@ struct PromptQueueTray: View {
         switch hold {
         case .paused: return String(localized: "Paused")
         case .needsInput: return String(localized: "Waiting: \(agent) is asking you something")
-        case .typing: return String(localized: "Waiting: you're typing in the terminal")
+        case .typing: return String(localized: "Waiting while you type in the terminal")
         case .unknown: return String(localized: "Waiting for the agent")
         case .editing: return String(localized: "Waiting while you edit")
-        case nil:
-            if queue.items.isEmpty { return working ? String(localized: "Sent when \(agent) finishes this turn") : String(localized: "Sent in a moment") }
-            return working ? String(localized: "Next goes when \(agent) finishes this turn") : String(localized: "Sending in a moment")
-        }
-    }
-
-    private var stateColor: Color {
-        switch hold {
-        case .paused, .unknown, .editing: Theme.textTertiary
-        case .needsInput, .typing: AgentGroup.needsInput.color
-        case nil: working ? Theme.working : AgentGroup.done.color
+        case nil: return working ? String(localized: "Next goes when \(agent) finishes this turn") : String(localized: "Sending in a moment")
         }
     }
 
@@ -224,33 +238,6 @@ struct PromptQueueTray: View {
         }
     }
 
-    private var field: some View {
-        HStack(alignment: .bottom, spacing: ui(8)) {
-            TextField("Queue a prompt for after this turn", text: $draft, axis: .vertical)
-                .textFieldStyle(.plain)
-                .font(.system(size: ui(12.5)))
-                .lineLimit(1...6)
-                .focused($fieldFocused)
-                .onSubmit(submit)
-                .dropDestination(for: URL.self) { urls, _ in
-                    // Files as paths, as dropping them on the terminal does.
-                    let paths = urls.filter(\.isFileURL).map { $0.path.contains(" ") ? "\"\($0.path)\"" : $0.path }
-                    guard !paths.isEmpty else { return false }
-                    draft += (draft.isEmpty || draft.hasSuffix(" ") ? "" : " ") + paths.joined(separator: " ")
-                    return true
-                }
-                .accessibilityIdentifier("promptQueue.field")
-            Text(verbatim: "⏎")
-                .font(.system(size: InspectorMetrics.caption, weight: .medium))
-                .foregroundStyle(draft.isEmpty ? Theme.textGhost : Theme.accent)
-                .padding(.bottom, ui(1))
-                .help("Return queues it; ⌥Return starts a new line")
-        }
-        .padding(.horizontal, ui(12))
-        .padding(.vertical, ui(9))
-        .background(Theme.itemWash.opacity(0.6))
-    }
-
     private func submit() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
@@ -272,22 +259,22 @@ private struct PromptQueueRow: View {
     @State private var hovered = false
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: ui(8)) {
+        HStack(alignment: .firstTextBaseline, spacing: ui(9)) {
             Text(verbatim: "\(index + 1)")
-                .font(.system(size: InspectorMetrics.caption, weight: .semibold).monospacedDigit())
-                .foregroundStyle(index == 0 ? Theme.accent : Theme.textTertiary)
-                .frame(width: ui(14), alignment: .trailing)
+                .font(.system(size: ui(11), weight: .medium).monospacedDigit())
+                .foregroundStyle(Theme.textGhost)
+                .frame(width: ui(12), alignment: .trailing)
             if editing {
                 TextField("", text: $editText, axis: .vertical)
                     .textFieldStyle(.plain)
-                    .font(.system(size: ui(12.5)))
+                    .font(.system(size: ui(13)))
                     .lineLimit(1...8)
                     .focused(editFocused)
                     .onSubmit(commitEdit)
                     .onChange(of: editFocused.wrappedValue) { _, focused in if !focused { commitEdit() } }
             } else {
                 Text(verbatim: item.text)
-                    .font(.system(size: ui(12.5)))
+                    .font(.system(size: ui(13)))
                     .foregroundStyle(Theme.text)
                     .lineLimit(3)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -297,10 +284,15 @@ private struct PromptQueueRow: View {
             }
             InspectorCardButton(systemName: "xmark", help: "Remove", action: remove)
                 .opacity(hovered || editing ? 1 : 0)
+                .hoverFade(hovered || editing)
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + ui(4) }
         }
-        .padding(.leading, ui(4))
-        .padding(.vertical, ui(5))
-        .background(RoundedRectangle(cornerRadius: InspectorMetrics.rowRadius).fill(hovered ? Theme.itemWash : .clear))
+        .padding(.leading, ui(9.5))
+        .padding(.trailing, ui(4))
+        .padding(.vertical, ui(7))
+        .frame(minHeight: Aster.paletteRowHeight)
+        .background(RoundedRectangle(cornerRadius: ui(8), style: .continuous)
+            .fill(Theme.paletteSelection).opacity(hovered || editing ? 1 : 0).hoverFade(hovered || editing))
         .onHover { hovered = $0 }
         .accessibilityElement(children: .contain)
     }

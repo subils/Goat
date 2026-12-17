@@ -338,9 +338,12 @@ struct DetailView: View {
     private var titlebar: some View {
         HStack(spacing: ui(6)) {
             TabStrip(model: model)
-            // Local additions: the prompt queue's pill, and the cards' buttons.
-            PromptQueueBarPill(model: model)
-            InspectorToggleButton(model: model, inspector: inspector)
+            // Local additions: the prompt queue's icon and the cards' buttons, one group
+            // of the same icon buttons.
+            HStack(spacing: ui(2)) {
+                PromptQueueBarButton(model: model)
+                InspectorToggleButton(model: model, inspector: inspector)
+            }
         }
         .animation(Motion.quick, value: model.selectedEntry?.agent.status)
         // As drawn, so the tabs make room for the lights and the sidebar button while

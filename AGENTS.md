@@ -344,11 +344,17 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   and a late success removes a copy `confirmWithin` had put back. Busy only on a fresh
   transcript's open turn, the queue wakes when that goes stale. A row being edited holds
   the queue (`editing`). Transcript lines are read and parsed on a utility queue; the main
-  thread gets the turn's state. The pill sits in the
-  bar beside the tabs (`PromptQueueBarPill`), there while the agent on screen works,
-  prompts wait or the card is open: the pane header shows only in splits, so the bar is
-  the one place it always has. The card (`PromptQueueCardHost`) floats at the bottom
-  right of the terminal tile; ⌘⏎ or the pill toggles it. Events only: herdr's state, a
+  thread gets the turn's state. Its button sits in the
+  bar beside the cards' toggle (`PromptQueueBarButton`), an icon identical to
+  `TitlebarIconButton` (13 pt symbol, 26 pt target, `AsterIconButtonStyle`, the deeper
+  wash while open), with a small grey count only while prompts wait, and there whenever
+  an agent is on screen so the bar never shifts (user, 17/12/2026: "solo quiero el
+  icono, como lo del sidebar"). The pane header shows only in splits, so the bar is the
+  one place it always has. The card (`PromptQueueCardHost`, `PromptQueueTray`) floats at
+  the bottom right of the terminal tile, drawn as ⌘K's palette: the field on top, the
+  waiting prompts as plain rows with a hover wash, and one quiet line at the foot with
+  the state and Pause / Resume / Send anyway, only while something waits; Esc, ⌘⏎ or the
+  icon closes it. Events only: herdr's state, a
   vnode source on the transcript, keys, one wake-up.
 - `Sources/HerdrM/WorkspaceSidebar.swift`: the pinned tiles, spaces with a colour, agents
   of every space in one flat list, most urgent first (needs input, done, working), idle

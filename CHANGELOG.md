@@ -18,6 +18,8 @@ All notable changes to Goat are documented in this file. The format is based on
 
 - **Lighter while agents work.** The sidebar's loaders are turned by Core Animation, so Goat no longer redraws its window 30 times a second while any agent works, nor while its window is hidden. With three Claude sessions working: 8.6 % CPU → 1.2 %, main thread 7.4 % → 0.2 %, 91 → 35 wake-ups a second.
 
+- **The queue is an icon** in the bar, the same as the cards' toggle beside it, with a small count while prompts wait. Its card is drawn as ⌘K's palette: the field on top, the prompts under it, and one quiet line at the foot only while something waits.
+
 - **A calmer agent list.** One list, most urgent first, without status headers: each agent shows its own name first, its space as a coloured dot, and its state as a small mark at the end; idle agents fold into one row. The header says how many need you.
 
 - **Quieter sounds**: the finished and needs-you chimes play at 40 % of their former volume.
