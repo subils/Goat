@@ -139,7 +139,6 @@ struct HerdrMApp: App {
         if ProcessInfo.processInfo.environment[SSHCredentialStore.askPassModeEnvironmentKey] == "1" {
             Self.runSSHAskPass()
         }
-        AppLanguage.synchronize()
         // Not in the test host, whose ad-hoc build the Keychain would ask about.
         if !LaunchEnvironment.isTestHost { SSHCredentialStore.purgeAuthorizations() }
         TerminalDefaults.registerBundledFonts()
@@ -737,9 +736,9 @@ struct TerminalSettingsView: View {
     }
 
     private func weightName(_ weight: Double) -> String {
-        if weight < TerminalDefaults.regularFontWeight { return String(localized: "font.weight.light", defaultValue: "Light") }
-        if weight > TerminalDefaults.regularFontWeight { return String(localized: "font.weight.medium", defaultValue: "Medium") }
-        return String(localized: "font.weight.regular", defaultValue: "Regular")
+        if weight < TerminalDefaults.regularFontWeight { return "Light" }
+        if weight > TerminalDefaults.regularFontWeight { return "Medium" }
+        return "Regular"
     }
 
     /// One-time import of the terminal font from `~/.config/ghostty/config`, so a
@@ -748,10 +747,7 @@ struct TerminalSettingsView: View {
     private func importFromGhostty() {
         guard let config = GhosttyConfigImporter.load() else {
             importSucceeded = false
-            importMessage = String(
-                localized: "ghostty.import.none",
-                defaultValue: "No Ghostty config found at ~/.config/ghostty/config."
-            )
+            importMessage = "No Ghostty config found at ~/.config/ghostty/config."
             return
         }
         var applied: [String] = []
@@ -788,10 +784,7 @@ struct TerminalSettingsView: View {
 
         if applied.isEmpty && skipped.isEmpty {
             importSucceeded = false
-            importMessage = String(
-                localized: "ghostty.import.empty",
-                defaultValue: "Ghostty config has no font or theme settings to import."
-            )
+            importMessage = "Ghostty config has no font or theme settings to import."
         } else if applied.isEmpty {
             importSucceeded = false
             importMessage = "Couldn't import: " + skipped.joined(separator: "; ") + "."
@@ -806,15 +799,14 @@ struct TerminalSettingsView: View {
 
 struct AppearanceSettingsView: View {
     @AppStorage("app.theme") private var themePreference = "system"
-    @AppStorage(AppLanguage.defaultsKey) private var language = AppLanguage.system.rawValue
     @AppStorage(SidebarDefaults.statusSymbolsKey) private var statusSymbols = false
 
     var body: some View {
         Form {
             Picker("Theme", selection: $themePreference) {
-                Text(String(localized: "theme.system", defaultValue: "System")).tag("system")
-                Text(String(localized: "theme.light", defaultValue: "Light")).tag("light")
-                Text(String(localized: "theme.dark", defaultValue: "Dark")).tag("dark")
+                Text("System").tag("system")
+                Text("Light").tag("light")
+                Text("Dark").tag("dark")
             }
             .pickerStyle(.segmented)
 
@@ -854,26 +846,6 @@ struct AppearanceSettingsView: View {
                 }
             }
             .accessibilityIdentifier("settings.statusSymbols")
-
-            LabeledContent("Language") {
-                HStack(spacing: ui(8)) {
-                    Picker("Language", selection: $language) {
-                        ForEach(AppLanguage.allCases) { option in
-                            Text(verbatim: option.displayName).tag(option.rawValue)
-                        }
-                    }
-                    .labelsHidden()
-                    .onChange(of: language) { _, newValue in
-                        AppLanguage.apply(AppLanguage(rawValue: newValue) ?? .system)
-                    }
-                    if AppLanguage.needsRelaunch(AppLanguage(rawValue: language) ?? .system) {
-                        Button("Relaunch") {
-                            AppLanguage.relaunch()
-                        }
-                        .help("Quit and reopen Goat so the new language takes effect.")
-                    }
-                }
-            }
         }
         .padding(ui(20))
     }

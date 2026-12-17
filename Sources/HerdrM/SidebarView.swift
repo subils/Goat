@@ -339,7 +339,7 @@ struct DevicePopoverRow: View {
                             .fill(dotColor)
                             .frame(width: ui(6), height: ui(6))
                     }
-                    Text(device.localizedSubtitle)
+                    Text(device.subtitle)
                         .font(.system(size: ui(11)))
                         .foregroundStyle(Theme.textTertiary)
                         .lineLimit(1)

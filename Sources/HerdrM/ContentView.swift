@@ -1939,7 +1939,7 @@ struct RenameAgentSheet: View {
                 SheetSectionLabel("NAME")
                 TextField("Agent name", text: $name)
                     .textFieldStyle(.roundedBorder)
-                Text("Chinese, spaces, and punctuation are allowed.")
+                Text("Spaces and punctuation are allowed.")
                     .font(.system(size: ui(11.5)))
                     .foregroundStyle(Theme.textTertiary)
             }
@@ -1991,7 +1991,7 @@ struct RenameTerminalSheet: View {
                 SheetSectionLabel("NAME")
                 TextField("Terminal name", text: $name)
                     .textFieldStyle(.roundedBorder)
-                Text("Chinese, spaces, and punctuation are allowed.")
+                Text("Spaces and punctuation are allowed.")
                     .font(.system(size: ui(11.5)))
                     .foregroundStyle(Theme.textTertiary)
             }

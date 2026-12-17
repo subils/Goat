@@ -42,6 +42,8 @@ HerdrM up to 0.7.4, the version it comes from. The format is based on
 
 - **grazr and plugin actions**: Claude accounts and their sync, the account picker in *New Agent*, and the automatic model switch. Recent launches saved with an account still open, without it.
 
+- **Chinese and the language picker.** The app is in English.
+
 - **Automatic updates.** They would have installed HerdrM over Goat.
 
 - **Machine Stats and the Project panel**. The sidebar no longer samples CPU, RAM and disk, and the titlebar and menus no longer open a project inspector.

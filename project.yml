@@ -7,7 +7,6 @@ options:
   developmentRegion: en
   knownRegions:
     - en
-    - zh-Hans
 packages:
   HerdrKit:
     path: Packages/HerdrKit
@@ -26,8 +25,7 @@ targets:
       - path: Resources
         buildPhase: resources
         excludes:
-          - Localizable.xcstrings
-      - path: Resources/Localizable.xcstrings
+          - AppIcon  # the icon's source, not used at run time
     dependencies:
       - package: HerdrKit
       - package: GhosttyTerminal
@@ -51,7 +49,6 @@ targets:
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations:
           - en
-          - zh-Hans
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gsubils.goat
