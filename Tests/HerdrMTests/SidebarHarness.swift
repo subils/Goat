@@ -18,7 +18,7 @@ final class SidebarHarness {
     private let scroll: NSScrollView
 
     /// - Parameters: number of fake workspaces / agents shown in the sidebar.
-    /// - Parameter sheets: attach the app's New Agent / New Terminal / New Space
+    /// - Parameter sheets: attach the app's New Terminal / New Space
     ///   sheets, so a button press can be followed to the sheet it opens.
     init(spaces: Int, agents: Int, terminals: Int = 0, agentKinds: [String] = [], device: Device = .local, sheets: Bool = false, appearance: NSAppearance.Name = .darkAqua, width: CGFloat = 260, height: CGFloat = 600, attentionDefaults: UserDefaults? = nil, configureModel: ((AppModel) throws -> Void)? = nil) throws {
         let suiteName = attentionDefaults == nil ? "SidebarHarness.attention.\(UUID().uuidString)" : nil
@@ -271,7 +271,7 @@ final class SidebarHarness {
         try XCTUnwrap(agentHistoryButtons.first { $0.identifier == "sidebar.agent.history.\(entry.id)" }, "history button for \(entry.agent.paneID)")
     }
 
-    /// Names of the sidebar's top action rows (New Agent … Search), top to bottom.
+    /// Names of the sidebar's top action rows (Search …), top to bottom.
     func actionRowNames() -> [String] {
         AccessibilityProbe.elements(in: window)
             .filter { $0.role == "AXButton" && $0.identifier == nil }

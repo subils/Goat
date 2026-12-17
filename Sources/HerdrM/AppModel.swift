@@ -9,24 +9,6 @@ enum ConnectionState: Equatable {
     case failed(String)
 }
 
-/// Agent kinds offered by the picker. Local manifests are filtered through the
-/// login-shell search PATH; remote manifests stay server-owned.
-enum AgentCatalogState: Equatable {
-    case loading
-    case loaded(kinds: [String], paths: [String: String] = [:])
-    case failed(String)
-
-    var kinds: [String] {
-        guard case .loaded(let kinds, _) = self else { return [] }
-        return kinds
-    }
-
-    var paths: [String: String] {
-        guard case .loaded(_, let paths) = self else { return [:] }
-        return paths
-    }
-}
-
 /// Global pane identity: pane ids like "w1:p1" collide across devices.
 struct PaneRef: Hashable {
     let deviceID: UUID
@@ -52,7 +34,6 @@ struct DeviceSessionState: Equatable {
     var workspaces: [WorkspaceInfo] = []
     var tabs: [TabInfo] = []
     var panes: [PaneInfo] = []
-    var agentCatalog: AgentCatalogState = .loading
     var attachmentCapabilities = AgentAttachmentCapabilityRegistry()
 }
 
@@ -77,79 +58,6 @@ struct ShellSession: Identifiable, Equatable {
     let id: UUID
     var title: String
     let device: Device
-}
-
-/// Per-kind CLI path overrides persisted in user defaults. Empty means automatic
-/// lookup on the login-shell search PATH. Invalid paths hide that kind until
-/// the user fixes or clears the field — they never silently fall back.
-enum AgentBinaryOverrides {
-    static let defaultsKey = "agent.binaryOverrides"
-
-    static func load(defaults: UserDefaults = .standard) -> [String: String] {
-        (defaults.dictionary(forKey: defaultsKey) as? [String: String] ?? [:])
-            .reduce(into: [:]) { result, entry in
-                let value = entry.value.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !value.isEmpty { result[entry.key] = value }
-            }
-    }
-
-    static func save(_ overrides: [String: String], defaults: UserDefaults = .standard) {
-        let trimmed = overrides.reduce(into: [String: String]()) { result, entry in
-            let value = entry.value.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !value.isEmpty { result[entry.key] = value }
-        }
-        if trimmed.isEmpty {
-            defaults.removeObject(forKey: defaultsKey)
-        } else {
-            defaults.set(trimmed, forKey: defaultsKey)
-        }
-    }
-}
-
-/// Per-kind default launch arguments, as shell-style strings. A stored key —
-/// even an empty string — is user-owned; a missing key follows YOLO mode
-/// (the kind's YOLO flags when on, nothing when off).
-enum AgentLaunchArgsStore {
-    static let defaultsKey = "agent.launchArgs"
-    /// Kept from the old per-sheet "Bypass permissions" toggle so existing
-    /// users keep their choice.
-    static let yoloModeKey = "agent.bypassDefault"
-
-    static func stored(defaults: UserDefaults = .standard) -> [String: String] {
-        defaults.dictionary(forKey: defaultsKey) as? [String: String] ?? [:]
-    }
-
-    static func yoloMode(defaults: UserDefaults = .standard) -> Bool {
-        defaults.object(forKey: yoloModeKey) as? Bool ?? true
-    }
-
-    static func resolved(for kind: String, defaults: UserDefaults = .standard) -> String {
-        if let value = stored(defaults: defaults)[kind] { return value }
-        guard yoloMode(defaults: defaults) else { return "" }
-        return AgentLaunchArguments.yoloArguments(for: kind) ?? ""
-    }
-
-    static func save(_ value: String, for kind: String, defaults: UserDefaults = .standard) {
-        var all = stored(defaults: defaults)
-        all[kind] = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        defaults.set(all, forKey: defaultsKey)
-    }
-
-    static func reset(_ kind: String, defaults: UserDefaults = .standard) {
-        var all = stored(defaults: defaults)
-        all.removeValue(forKey: kind)
-        defaults.set(all, forKey: defaultsKey)
-    }
-
-    /// Flips YOLO mode and pre-fills (or strips) the YOLO flags in every
-    /// customized kind, so their other arguments survive the switch.
-    static func setYoloMode(_ enabled: Bool, defaults: UserDefaults = .standard) {
-        defaults.set(enabled, forKey: yoloModeKey)
-        let updated = stored(defaults: defaults).reduce(into: [String: String]()) { result, entry in
-            result[entry.key] = AgentLaunchArguments.setYolo(enabled, in: entry.value, kind: entry.key)
-        }
-        defaults.set(updated, forKey: defaultsKey)
-    }
 }
 
 @MainActor
@@ -276,8 +184,6 @@ final class AppModel: ObservableObject {
     @Published private(set) var unreadAgents: Set<AgentUnreadKey> = []
     /// Local addition: when each agent's state last changed, for the sidebar's "2m".
     @Published var statusSince: [PaneRef: Date] = [:]
-    /// New Agent's Recent list: the last launches, newest first.
-    @Published private(set) var recentLaunches: [RecentAgentLaunch] = RecentAgentLaunches.load()
     /// Panes in the order they were last selected, newest first, for ⌃Tab.
     /// Kept across launches; a device's closed panes drop out when it reports.
     @Published private(set) var recentPanes: [RecentPane]
@@ -288,10 +194,9 @@ final class AppModel: ObservableObject {
     @Published var paneSwitcherShown = false
 
     @Published var showAddDevice = false
-    @Published var showNewAgent = false
     @Published var showNewTerminal = false
     @Published var showNewSpace = false
-    /// The space a New Agent / New Terminal sheet opens on when it was started
+    /// The space a New Terminal sheet opens on when it was started
     /// from that space's menu; the sheet reads it once, then clears it.
     @Published var newItemSpace: SpaceRef?
     @Published var showSearch = false
@@ -356,15 +261,6 @@ final class AppModel: ObservableObject {
     let subagentWatcher = SubagentWatcher()
     /// Transient action failures: shown as an alert, never by tearing down sessions.
     @Published var actionError: String?
-
-    /// New Agent on a host with no room left (`HostCapacity.Level.critical`): the
-    /// alert names the reasons and starts the agent only if asked to.
-    struct CapacityWarning {
-        let title: String
-        let message: String
-        let proceed: () -> Void
-    }
-    @Published var capacityWarning: CapacityWarning?
 
     private let store: DeviceStore
     private var services: [UUID: HerdrService] = [:]
@@ -1146,7 +1042,7 @@ final class AppModel: ObservableObject {
 
     /// Badges on sidebar/titlebar rows are scoped by the device filter: with a
     /// single device selected every row belongs to it, so the badge says
-    /// nothing. ⌘K search and the New Agent/Space device pickers stay on
+    /// nothing. ⌘K search and the New Space device picker stay on
     /// `showsDeviceBadges` — search crosses all devices regardless of the
     /// filter, and the pickers must stay reachable while filtered.
     var showsRowDeviceBadges: Bool {
@@ -1155,12 +1051,7 @@ final class AppModel: ObservableObject {
 
     // MARK: - Selection
 
-    func showNewAgent(in space: SpaceRef) {
-        newItemSpace = space
-        showNewAgent = true
-    }
-
-    /// The space a New Agent / New Terminal sheet should open on.
+    /// The space a New Terminal sheet should open on.
     func takeNewItemSpace() -> SpaceRef? {
         defer { newItemSpace = nil }
         return newItemSpace ?? selectedSpace ?? selectedAttachedEntry.map {
@@ -1458,7 +1349,7 @@ final class AppModel: ObservableObject {
                         self.probeOSIfNeeded(current)
                     }
                     await self.refresh(device.id)
-                    await self.loadAgentCatalog(deviceID: device.id, using: service)
+                    await self.loadAttachmentCapabilities(deviceID: device.id, using: service)
                     eventSubscriptions: while !Task.isCancelled {
                         let subscribedPaneIDs = self.statusSubscriptionPaneIDs(device.id)
                         let stream = try await service.events(statusPaneIDs: subscribedPaneIDs)
@@ -1507,15 +1398,6 @@ final class AppModel: ObservableObject {
                     }
                 } catch {
                     self.sessions[device.id]?.connection = .failed(error.localizedDescription)
-                    // The catalog's initial state is .loading; when connect()
-                    // itself fails the load never runs, and without this the
-                    // New Agent panel spins on "Checking agents…" forever
-                    // while the only hint is the footer indicator (#69).
-                    if case .loading = self.sessions[device.id]?.agentCatalog ?? .loading {
-                        self.sessions[device.id]?.agentCatalog = .failed(
-                            self.actionErrorMessage(error, device: device)
-                        )
-                    }
                     if let target = device.sshTarget, Self.isSSHAuthenticationFailure(error) {
                         self.sshAuthenticationRequest = SSHAuthenticationRequest(
                             deviceID: device.id,
@@ -1531,38 +1413,11 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Locally, keeps only advertised CLIs whose binaries are on the login-shell
-    /// search PATH (or a Settings override). SSH hosts keep their server-owned
-    /// catalog; `agent.start` validates in the target pane instead. Manifests
-    /// also feed the attachment-capability registry (paste path vs upload).
-    private func loadAgentCatalog(deviceID: UUID, using service: HerdrService) async {
-        sessions[deviceID]?.agentCatalog = .loading
-        do {
-            let manifests = try await service.agentManifests()
-            sessions[deviceID]?.attachmentCapabilities =
-                AgentAttachmentCapabilityRegistry(manifests: manifests)
-            let advertised = manifests.map(\.agent)
-            let catalogDevice = await service.device
-            // Herdr supports OMP through its lifecycle extension, so it has
-            // no screen-detection manifest in server.agent_manifests.
-            let found = try await service.installedAgents(
-                from: advertised,
-                includingIntegrationKinds: ["omp"],
-                overrides: catalogDevice.isLocal ? AgentBinaryOverrides.load() : [:]
-            )
-            sessions[deviceID]?.agentCatalog = .loaded(
-                kinds: found.map(\.kind),
-                paths: Dictionary(uniqueKeysWithValues: found.map { ($0.kind, $0.path) })
-            )
-        } catch {
-            sessions[deviceID]?.agentCatalog = .failed(error.localizedDescription)
-        }
-    }
-
-    func reloadAgentCatalog(deviceID: UUID) {
-        guard let device = device(deviceID) else { return }
-        let service = service(for: device)
-        Task { await loadAgentCatalog(deviceID: deviceID, using: service) }
+    /// The agents' manifests feed the attachment-capability registry (paste a path or
+    /// upload the file). Goat launches no agents itself: they start in a terminal.
+    private func loadAttachmentCapabilities(deviceID: UUID, using service: HerdrService) async {
+        guard let manifests = try? await service.agentManifests() else { return }
+        sessions[deviceID]?.attachmentCapabilities = AgentAttachmentCapabilityRegistry(manifests: manifests)
     }
 
     /// Tears down every live tunnel. Awaited from the app's terminate hook — `stopSession`
@@ -1782,7 +1637,6 @@ final class AppModel: ObservableObject {
                 state.panes = snapshot.ordinaryTerminalPanes
                 if state != sessions[deviceID] { sessions[deviceID] = state }
             }
-            seedRecentLaunches(deviceID: deviceID)
             let paneIDs = Set((snapshot.panes ?? []).map(\.paneID))
                 .union(snapshot.agents.map(\.paneID))
             // Drop kept-alive attaches whose pane is gone (closed). A pane only taken
@@ -2019,42 +1873,6 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// A fresh pane for New Agent: a new tab in the chosen space, or in herdr's
-    /// focused one. herdr closes a space with its last pane, so a device can be
-    /// left with no space at all, and `tab.create` then fails with
-    /// `workspace_not_found`. In that case a space is created (in the home
-    /// folder on this Mac) and the agent starts in its first pane.
-    private func newAgentPane(
-        service: HerdrService,
-        device: Device,
-        workspaceID: String?,
-        kind: String
-    ) async throws -> String {
-        let label = newAgentLabel(device: device, workspaceID: workspaceID, kind: kind)
-        do {
-            return try await service.createTab(workspaceID: workspaceID, cwd: nil, label: label)
-        } catch HerdrError.rpc(let code, _) where code == "workspace_not_found" && workspaceID == nil {
-            let created = try await service.createWorkspace(
-                label: nil,
-                cwd: device.isLocal ? NSHomeDirectory() : nil
-            )
-            if let rootPaneID = created.rootPaneID { return rootPaneID }
-            return try await service.createTab(workspaceID: created.workspaceID, cwd: nil, label: kind)
-        }
-    }
-
-    /// The new agent is named after its space (the project), numbered when
-    /// the space already has an agent of that name.
-    private func newAgentLabel(device: Device, workspaceID: String?, kind: String) -> String {
-        let state = session(device.id)
-        let space = workspaceID.map { id in state.workspaces.first { $0.workspaceID == id } }
-            ?? state.workspaces.first { $0.focused == true }
-        let taken = Set(state.agents.map { agent in
-            agent.title(tabLabel: state.tabs.first { $0.tabID == agent.tabID }?.customLabel)
-        })
-        return NewAgentLabel.make(spaceLabel: space?.label, kind: kind, taken: taken)
-    }
-
     // MARK: - Closing
 
     /// Closing never asks, whatever is running inside.
@@ -2225,7 +2043,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Creates a workspace rooted at the given directory ("~" expands to the device's
-    /// home, local or remote), then goes straight into the New Agent sheet for it.
+    /// home, local or remote), and selects it.
     func createNewSpace(device: Device, directory: String, label: String?) {
         Task {
             do {
@@ -2242,7 +2060,6 @@ final class AppModel: ObservableObject {
                 )
                 await refresh(device.id)
                 selectedSpace = SpaceRef(deviceID: device.id, workspaceID: created.workspaceID)
-                showNewAgent = true
             } catch {
                 actionError = actionErrorMessage(error, device: device)
             }
@@ -2277,163 +2094,6 @@ final class AppModel: ObservableObject {
                 selectedSpace = SpaceRef(deviceID: device.id, workspaceID: workspaceID)
                 selectedPane = PaneRef(deviceID: device.id, paneID: paneID)
                 selectedShellID = nil
-            } catch {
-                actionError = actionErrorMessage(error, device: device)
-            }
-        }
-    }
-
-    /// New Agent: a fresh tab in the space plus agent.start. Agent names are
-    /// session-global in herdr, so collisions retry with a unique suffix.
-    /// `args` are appended to the kind's command, already tokenized.
-    func startNewAgent(
-        device: Device,
-        kind: String,
-        workspaceID: String?,
-        args: [String],
-        recordedArguments: [String]? = nil,
-        closingPane: String? = nil,
-        ignoringCapacity: Bool = false
-    ) {
-        Task {
-            // A host whose agents are about to be OOM-killed asks first. A host that
-            // cannot be sampled in time starts the agent as before.
-            if !ignoringCapacity, let capacity = await HostCapacity.read(device: device), capacity.level == .critical {
-                capacityWarning = CapacityWarning(
-                    title: String(localized: "\(device.name) is full"),
-                    message: HostCapacityFormat.summary(capacity, device: device.name)
-                        + "\n\n" + HostCapacityFormat.levelHelp(.critical),
-                    proceed: { [weak self] in
-                        self?.startNewAgent(
-                            device: device, kind: kind, workspaceID: workspaceID, args: args,
-                            recordedArguments: recordedArguments, closingPane: closingPane, ignoringCapacity: true
-                        )
-                    }
-                )
-                return
-            }
-            let service = service(for: device)
-            var createdPane: String?
-            do {
-                let pane = try await newAgentPane(
-                    service: service, device: device, workspaceID: workspaceID, kind: kind
-                )
-                createdPane = pane
-                do {
-                    try await service.startAgent(
-                        name: kind,
-                        kind: kind,
-                        paneID: pane,
-                        args: args,
-                        waitForShell: true
-                    )
-                } catch HerdrError.rpc(let code, _) where code == "agent_name_taken" {
-                    let suffix = String(UUID().uuidString.prefix(4)).lowercased()
-                    try await service.startAgent(
-                        name: "\(kind)-\(suffix)",
-                        kind: kind,
-                        paneID: pane,
-                        args: args,
-                        waitForShell: true
-                    )
-                }
-                if let closingPane {
-                    try? await service.closePane(paneID: closingPane)
-                }
-                await refresh(device.id)
-                recordLaunch(
-                    device: device, kind: kind, paneID: pane,
-                    arguments: recordedArguments ?? args
-                )
-                isFileManagerActive = false
-                selectedPane = PaneRef(deviceID: device.id, paneID: pane)
-            } catch {
-                if let createdPane {
-                    try? await service.closePane(paneID: createdPane)
-                }
-                actionError = actionErrorMessage(error, device: device)
-            }
-        }
-    }
-
-    // MARK: - Recent launches
-
-    /// Remembers a launch for New Agent's Recent list, by its space's name
-    /// and folder, read once the new pane shows up in the snapshot.
-    private func recordLaunch(
-        device: Device, kind: String, paneID: String, arguments: [String]
-    ) {
-        let state = session(device.id)
-        guard let agent = state.agents.first(where: { $0.paneID == paneID }),
-              let space = state.workspaces.first(where: { $0.workspaceID == agent.workspaceID })
-        else { return }
-        let launch = RecentAgentLaunch(
-            deviceID: device.id, kind: kind, spaceLabel: space.label, directory: agent.cwd,
-            arguments: arguments, date: Date()
-        )
-        recentLaunches = RecentAgentLaunches.recording(launch, into: recentLaunches)
-        RecentAgentLaunches.save(recentLaunches)
-    }
-
-    /// Devices whose running agents were offered to the Recent list this run.
-    private var recentSeededDevices: Set<UUID> = []
-
-    /// Once per device and run: agents already running there join the Recent
-    /// list (behind recorded launches), with the kind's default arguments.
-    private func seedRecentLaunches(deviceID: UUID) {
-        guard !recentSeededDevices.contains(deviceID) else { return }
-        recentSeededDevices.insert(deviceID)
-        let state = session(deviceID)
-        let running = state.agents.compactMap { agent -> RecentAgentLaunch? in
-            guard let kind = agent.agentKindRaw,
-                  let space = state.workspaces.first(where: { $0.workspaceID == agent.workspaceID })
-            else { return nil }
-            return RecentAgentLaunch(
-                deviceID: deviceID, kind: kind, spaceLabel: space.label, directory: agent.cwd,
-                arguments: (try? AgentLaunchArguments.tokenize(AgentLaunchArgsStore.resolved(for: kind))) ?? [],
-                date: Date()
-            )
-        }
-        let seeded = RecentAgentLaunches.seeding(running, into: recentLaunches)
-        guard seeded != recentLaunches else { return }
-        recentLaunches = seeded
-        RecentAgentLaunches.save(recentLaunches)
-    }
-
-    func forgetRecentLaunch(_ launch: RecentAgentLaunch) {
-        recentLaunches.removeAll { $0.id == launch.id }
-        RecentAgentLaunches.save(recentLaunches)
-    }
-
-    /// Starts a remembered launch again: same device, agent and
-    /// arguments, in the space of that name. A space that was closed since is
-    /// opened again in the agent's folder. `continueConversation` adds
-    /// Claude's `--continue`, which resumes the folder's last conversation.
-    func startRecentLaunch(_ launch: RecentAgentLaunch, continueConversation: Bool = false) {
-        guard let device = device(launch.deviceID) else { return }
-        let state = session(device.id)
-        let args = launch.arguments + (continueConversation ? ["--continue"] : [])
-        if let space = state.workspaces.first(where: { $0.label == launch.spaceLabel }) {
-            startNewAgent(
-                device: device, kind: launch.kind, workspaceID: space.workspaceID, args: args,
-                recordedArguments: launch.arguments
-            )
-            return
-        }
-        guard let directory = launch.directory else {
-            actionError = String(localized: "The space \(launch.spaceLabel) is gone and its folder is unknown.")
-            return
-        }
-        Task {
-            do {
-                let created = try await service(for: device).createWorkspace(label: launch.spaceLabel, cwd: directory)
-                await refresh(device.id)
-                // The new space's first pane is a plain shell; the agent gets
-                // its own tab, and that shell is closed once it runs.
-                startNewAgent(
-                    device: device, kind: launch.kind, workspaceID: created.workspaceID, args: args,
-                    recordedArguments: launch.arguments, closingPane: created.rootPaneID
-                )
             } catch {
                 actionError = actionErrorMessage(error, device: device)
             }

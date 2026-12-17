@@ -122,6 +122,15 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   (`sidebar.classicLists`, `sidebar.groupBySpace`, `sidebar.showUsageStats`, `grazr.*`,
   `app.language`, a recent launch's `grazrAccountID`) are ignored, and the app opens with
   them.
+- No New Agent (user's decision, 17/12/2026: "todo esto lo veo super innecesario"), as in
+  Herdr: agents are born in a terminal. ⌘T or the tabs' + opens one, the user types
+  `claude` (or any kind), and herdr's detection turns the pane into an agent. Gone with it:
+  the sheet, ⌘N, the Agents section's +, the menu items, Settings → Agents (launch
+  arguments, YOLO mode, binary paths), the Recent launches, the installed-agents lookup and
+  the low-memory warning before a launch. `agent.launchArgs`, `agent.bypassDefault`,
+  `agent.binaryOverrides` and `newAgent.recent` are no longer read. The agents' manifests
+  are still loaded, for attachments. `HerdrService.startAgent` stays only for the SSH e2e
+  test. Don't bring a launcher back.
 - English only, the user's standing order of 17/12/2026 ("solo quiero idioma inglés, no
   pongas más"): no translations, no `.xcstrings` or other strings catalogs, no `.lproj`
   folders and no language picker or setting. New text is written in English in the code.

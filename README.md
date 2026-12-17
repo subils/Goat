@@ -28,7 +28,8 @@ click. Each one runs in its real terminal.
   it's busy.
 - **One size for everything.** ⌘+ and ⌘− scale the whole window, not only the
   text.
-- **Nothing in the way.** ⌘T opens a terminal at once, and closing never asks.
+- **Agents start in a terminal.** ⌘T opens one at once; type `claude`, `codex` or
+  any agent herdr knows and it joins the list with its icon. Closing never asks.
 - **Your agents outlive the window.** Quit Goat and they keep working. Other
   machines join over SSH.
 
@@ -51,14 +52,13 @@ it. The first build takes a few minutes. To update, quit Goat and run
 `git pull && make install`.
 
 > [!NOTE]
-> Closing a tab ends what runs in it, without asking. Agents you start from Goat
-> skip their permission prompts unless you turn that off in **Settings → Agents**.
+> Closing a tab ends what runs in it, without asking.
 
 ## Shortcuts
 
 | Keys | What they do |
 |---|---|
-| ⌘T · ⌘N · ⇧⌘N | New terminal · agent · space |
+| ⌘T · ⇧⌘N | New terminal · space |
 | ⌘1–⌘9 | Go to a tab |
 | ⌃1–⌃9 | Go to a space |
 | ⌘] · ⌘[ | Next · previous agent |

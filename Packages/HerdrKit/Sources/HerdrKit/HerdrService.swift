@@ -174,69 +174,6 @@ public actor HerdrService {
         ).manifests
     }
 
-    /// The CLI binary a kind installs as (usually the kind itself). Cursor's
-    /// installer also ships `agent`, which collides with too many other tools.
-    public static func binaryName(for kind: String) -> String {
-        kind == "cursor" ? "cursor-agent" : kind
-    }
-
-    /// An advertised kind whose CLI was found on the search PATH (login-shell
-    /// PATH, GUI PATH, well-known prefixes) or via a Settings override.
-    public struct InstalledAgent: Sendable, Equatable {
-        public let kind: String
-        public let path: String
-    }
-
-    /// CLIs installed on this device, preserving manifest order. SSH devices
-    /// query the remote login shell and propagate probe failures. Local lookup
-    /// also walks the GUI PATH and well-known prefixes; `overrides` and the test
-    /// `snapshot` apply only to this Mac.
-    public func installedAgents(
-        from kinds: [String],
-        includingIntegrationKinds integrationKinds: [String] = [],
-        overrides: [String: String] = [:],
-        snapshot: ShellEnvironment? = nil
-    ) async throws -> [InstalledAgent] {
-        // Hook-based agents may be startable without a screen-detection manifest.
-        // Still require a runnable CLI, and preserve advertised ordering.
-        var candidates = kinds
-        for kind in integrationKinds where !candidates.contains(kind) {
-            candidates.append(kind)
-        }
-        guard !candidates.isEmpty else { return [] }
-        switch device.kind {
-        case .ssh(let target):
-            guard let tunnel else { throw HerdrError.tunnelFailed("missing tunnel") }
-            let platform = try await tunnel.probeRemotePlatform()
-            let output = try await SSHTunnel.runSSH(
-                target: target,
-                command: RemoteAgentCatalog.command(kinds: candidates, platform: platform),
-                timeout: 15,
-                credentialID: device.id
-            )
-            return try RemoteAgentCatalog.parse(output, kinds: candidates)
-        case .local:
-            break
-        }
-        let environment: ShellEnvironment
-        if let snapshot {
-            environment = snapshot
-        } else {
-            environment = await ShellEnvironment.ensure()
-        }
-        return candidates.compactMap { kind in
-            let query: String
-            if let override = overrides[kind]?.trimmingCharacters(in: .whitespacesAndNewlines),
-               !override.isEmpty {
-                query = override
-            } else {
-                query = Self.binaryName(for: kind)
-            }
-            guard let path = environment.findExecutable(query) else { return nil }
-            return InstalledAgent(kind: kind, path: path)
-        }
-    }
-
     // MARK: - Writes
 
     public func prompt(target: String, text: String) async throws {

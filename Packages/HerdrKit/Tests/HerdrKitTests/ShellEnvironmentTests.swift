@@ -94,11 +94,6 @@ final class ShellEnvironmentTests: XCTestCase {
         XCTAssertNil(snapshot.findExecutable(""))
     }
 
-    func testCursorKindMapsToCursorAgent() {
-        XCTAssertEqual(HerdrService.binaryName(for: "cursor"), "cursor-agent")
-        XCTAssertEqual(HerdrService.binaryName(for: "codex"), "codex")
-    }
-
     func testLaunchEnvironmentKeepsWrapperVarsAndAppendsBinaryDirectory() {
         let snapshot = ShellEnvironment(variables: [
             "PATH": "/shell/bin",
@@ -121,79 +116,6 @@ final class ShellEnvironmentTests: XCTestCase {
         XCTAssertTrue(parts.contains("/opt/homebrew/bin"))
         XCTAssertEqual(parts.last, "/opt/custom")
     }
-
-    func testInstalledAgentsHonorsOverrideAndCursorAlias() async throws {
-        let cursor = try bin("bin", command: "cursor-agent")
-        _ = try bin("bin", command: "codex")
-        let snapshot = ShellEnvironment(variables: [
-            "PATH": cursor.path,
-            "HOME": directory.path,
-        ])
-        let service = HerdrService(device: .local, localServer: nil)
-
-        let found = try await service.installedAgents(
-            from: ["claude", "cursor", "codex"],
-            snapshot: snapshot
-        )
-        // `claude` is not planted here; a real ~/.local/bin/claude on the
-        // machine must not leak into this assertion.
-        XCTAssertEqual(found.map(\.kind).filter { $0 != "claude" }, ["cursor", "codex"])
-        XCTAssertEqual(
-            found.first { $0.kind == "cursor" }?.path,
-            cursor.appendingPathComponent("cursor-agent").path
-        )
-
-        let overridden = try await service.installedAgents(
-            from: ["codex"],
-            overrides: ["codex": "/no/such/codex"],
-            snapshot: snapshot
-        )
-        XCTAssertTrue(overridden.isEmpty, "a missing override must not fall back to auto-detect")
-
-        let redirected = try await service.installedAgents(
-            from: ["codex"],
-            overrides: ["codex": "~/bin/cursor-agent"],
-            snapshot: snapshot
-        )
-        XCTAssertEqual(redirected.first?.path, cursor.appendingPathComponent("cursor-agent").path)
-    }
-
-    func testHookAgentIsDiscoveredWithoutManifestAlongsidePi() async throws {
-        let binaries = try bin("bin", command: "omp")
-        _ = try bin("bin", command: "pi")
-        let snapshot = ShellEnvironment(variables: [
-            "PATH": binaries.path,
-            "HOME": directory.path,
-        ])
-        let service = HerdrService(device: .local, localServer: nil)
-        let found = try await service.installedAgents(
-            from: ["pi"],
-            includingIntegrationKinds: ["omp", "omp"],
-            snapshot: snapshot
-        )
-        XCTAssertEqual(found.map(\.kind), ["pi", "omp"])
-        XCTAssertEqual(found.map(\.path), [
-            binaries.appendingPathComponent("pi").path,
-            binaries.appendingPathComponent("omp").path,
-        ])
-
-        let advertised = try await service.installedAgents(
-            from: ["omp", "pi"],
-            includingIntegrationKinds: ["omp"],
-            snapshot: snapshot
-        )
-        XCTAssertEqual(advertised.map(\.kind), ["omp", "pi"])
-
-        let missing = try await service.installedAgents(
-            from: ["pi"],
-            includingIntegrationKinds: ["omp"],
-            overrides: ["omp": directory.appendingPathComponent("missing-omp").path],
-            snapshot: snapshot
-        )
-        XCTAssertEqual(missing.map(\.kind), ["pi"])
-    }
-
-    // MARK: - Real zsh
 
     func testCaptureRunsLoginAndInteractiveStartupFilesAndIgnoresStdoutBanners() throws {
         let bin = directory.appendingPathComponent("agent-bin", isDirectory: true)

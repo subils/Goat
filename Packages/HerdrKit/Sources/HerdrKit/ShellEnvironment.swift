@@ -125,8 +125,6 @@ public struct ShellEnvironment: Sendable, Equatable {
     /// - Bare command (`codex`, `cursor-agent`): walk `searchDirectories`.
     /// - `~/…`: expand against `HOME`, must already be a file.
     /// - Absolute or relative path: same, no PATH walk.
-    ///
-    /// Cursor's CLI is `cursor-agent` (not `agent`); callers pass `binaryName(for:)`.
     public func findExecutable(
         _ name: String,
         processPath: String? = nil,

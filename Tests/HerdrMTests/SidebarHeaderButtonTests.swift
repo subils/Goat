@@ -12,7 +12,7 @@ final class SidebarHeaderButtonTests: XCTestCase {
 
     override func setUp() async throws {
         presses = 0
-        root = NSHostingView(rootView: SidebarHeaderButton(systemName: "square.and.pencil", title: "New Agent") { [weak self] in
+        root = NSHostingView(rootView: SidebarHeaderButton(systemName: "square.and.pencil", title: "New Space") { [weak self] in
             self?.presses += 1
         })
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 60, height: 60), styleMask: [.titled], backing: .buffered, defer: false)
@@ -39,7 +39,7 @@ final class SidebarHeaderButtonTests: XCTestCase {
     }
 
     func testVoiceOverReadsItsTitleAndCanPressIt() throws {
-        let buttons = AccessibilityProbe.elements(in: window).filter { $0.role == "AXButton" && $0.name == String(localized: "New Agent") }
+        let buttons = AccessibilityProbe.elements(in: window).filter { $0.role == "AXButton" && $0.name == String(localized: "New Space") }
         XCTAssertEqual(buttons.count, 1, "one button, named by its title rather than its icon")
 
         AccessibilityProbe.press(try XCTUnwrap(buttons.first))

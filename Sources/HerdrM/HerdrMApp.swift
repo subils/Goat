@@ -154,12 +154,9 @@ struct HerdrMApp: App {
         .windowStyle(.hiddenTitleBar)
         .windowToolbarStyle(.unified(showsTitle: false))
         .commands {
-            // herdrm is a single-window console: a second window would duplicate the
-            // whole device tree, so New Window gives up ⌘N to the action that matters.
+            // A single-window console: a second window would duplicate the whole device
+            // tree, so there is no New Window. Agents start in a terminal (type `claude`).
             CommandGroup(replacing: .newItem) {
-                Button("New Agent") { focusedModel?.showNewAgent = true }
-                    .keyboardShortcut("n", modifiers: .command)
-                    .disabled(focusedModel == nil)
                 Button("New Terminal") { focusedModel?.newTerminalInCurrentSpace() }
                     .keyboardShortcut("t", modifiers: .command)
                     .disabled(focusedModel == nil)
@@ -412,8 +409,6 @@ struct SettingsView: View {
                 .tabItem { Label("Appearance", systemImage: "paintbrush") }
             TerminalSettingsView()
                 .tabItem { Label("Terminal", systemImage: "terminal") }
-            AgentsSettingsView(model: model)
-                .tabItem { Label("Agents", systemImage: "sparkles") }
             SoundSettingsView()
                 .tabItem { Label("Sound", systemImage: "speaker.wave.2") }
             AboutSettingsView()
@@ -421,139 +416,6 @@ struct SettingsView: View {
         }
         .frame(width: ui(460))
         .scaledControls()
-    }
-}
-
-struct AgentsSettingsView: View {
-    @ObservedObject var model: AppModel
-    @State private var drafts: [String: String] = AgentBinaryOverrides.load()
-    @State private var argDrafts: [String: String] = [:]
-    @State private var yoloMode = AgentLaunchArgsStore.yoloMode()
-
-    /// Kinds a connected server advertises beyond `AgentKinds.known` are
-    /// appended with their raw name.
-    private var kinds: [(kind: String, label: String)] {
-        var rows = AgentKinds.known
-        for session in model.sessions.values {
-            for kind in session.agentCatalog.kinds where !rows.contains(where: { $0.kind == kind }) {
-                rows.append((kind, kind))
-            }
-        }
-        return rows
-    }
-
-    var body: some View {
-        Form {
-            Section {
-                Toggle(isOn: yoloBinding) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("YOLO mode")
-                        Text("Pre-fills each agent’s permission-bypass flag (for example droid --auto high) into its launch arguments. Turning it off removes those flags and keeps your other arguments.")
-                            .font(.system(size: ui(10.5)))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-
-            Section {
-                ForEach(kinds, id: \.kind) { row in
-                    LabeledContent(row.label) {
-                        HStack(spacing: ui(6)) {
-                            TextField("", text: argBinding(row.kind), prompt: Text("No extra arguments"))
-                                .labelsHidden()
-                                .font(.system(size: ui(11.5)).monospaced())
-                                .help(String(localized: "Arguments appended to \(HerdrService.binaryName(for: row.kind)) when starting this agent."))
-                            if AgentLaunchArgsStore.stored()[row.kind] != nil {
-                                Button {
-                                    AgentLaunchArgsStore.reset(row.kind)
-                                    argDrafts[row.kind] = AgentLaunchArgsStore.resolved(for: row.kind)
-                                } label: {
-                                    Image(systemName: "arrow.uturn.backward")
-                                }
-                                .buttonStyle(.borderless)
-                                .help("Reset to default")
-                            }
-                        }
-                    }
-                }
-            } header: {
-                Text("Launch Arguments")
-            } footer: {
-                Text("Shell-style: quote values with spaces. The New Agent sheet starts from these and lets you edit them for one launch.")
-                    .font(.system(size: ui(11)))
-                    .foregroundStyle(.secondary)
-            }
-
-            Section {
-                ForEach(kinds, id: \.kind) { row in
-                    LabeledContent(row.label) {
-                        TextField("", text: binding(row.kind), prompt: Text("Automatic"))
-                            .labelsHidden()
-                            .font(.system(size: ui(11.5)).monospaced())
-                            .help(String(localized: "Command or path for \(HerdrService.binaryName(for: row.kind)). Leave empty to detect."))
-                    }
-                }
-            } header: {
-                Text("Binaries on This Mac")
-            } footer: {
-                Text("Finder-launched apps don’t inherit your terminal PATH. Goat captures it once from a login + interactive shell, then looks up these names. A path here is an escape hatch when detection picks the wrong binary.")
-                    .font(.system(size: ui(11)))
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .formStyle(.grouped)
-        .frame(height: ui(560))
-        .onAppear {
-            drafts = AgentBinaryOverrides.load()
-            yoloMode = AgentLaunchArgsStore.yoloMode()
-            reloadArgDrafts()
-        }
-        .onChange(of: drafts) { _, _ in commit() }
-        .onDisappear(perform: commit)
-        .onSubmit(commit)
-    }
-
-    private func commit() {
-        AgentBinaryOverrides.save(drafts)
-        model.reloadAgentCatalog(deviceID: Device.local.id)
-    }
-
-    private func reloadArgDrafts() {
-        argDrafts = Dictionary(uniqueKeysWithValues: kinds.map {
-            ($0.kind, AgentLaunchArgsStore.resolved(for: $0.kind))
-        })
-    }
-
-    private var yoloBinding: Binding<Bool> {
-        Binding(
-            get: { yoloMode },
-            set: { enabled in
-                yoloMode = enabled
-                AgentLaunchArgsStore.setYoloMode(enabled)
-                reloadArgDrafts()
-            }
-        )
-    }
-
-    private func binding(_ kind: String) -> Binding<String> {
-        Binding(
-            get: { drafts[kind] ?? "" },
-            set: { drafts[kind] = $0 }
-        )
-    }
-
-    private func argBinding(_ kind: String) -> Binding<String> {
-        Binding(
-            get: { argDrafts[kind] ?? AgentLaunchArgsStore.resolved(for: kind) },
-            set: { value in
-                argDrafts[kind] = value
-                // Typing the untouched default back keeps the kind following YOLO mode.
-                if AgentLaunchArgsStore.stored()[kind] == nil,
-                   value == AgentLaunchArgsStore.resolved(for: kind) { return }
-                AgentLaunchArgsStore.save(value, for: kind)
-            }
-        )
     }
 }
 

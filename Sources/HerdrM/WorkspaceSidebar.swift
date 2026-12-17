@@ -209,7 +209,6 @@ private struct TintedSpaceRow: View {
         .onHover { hovered = $0 }
         .accessibilityAddTraits(selected ? .isSelected : [])
         .contextMenu {
-            Button("New Agent…") { model.showNewAgent(in: entry.ref) }
             Button("New Terminal") { model.openSpace(entry.ref); model.newTerminalInCurrentSpace() }
             Divider()
             Button("Rename…") { model.spaceToRename = entry }
@@ -238,9 +237,7 @@ private struct AgentGroupList: View {
     var body: some View {
         let agents = model.allAgents
         VStack(spacing: 0) {
-            SidebarListHeader(title: "Agents", count: agents.count) {
-                SidebarHeaderButton(systemName: "plus", title: "New Agent") { model.showNewAgent = true }
-            }
+            SidebarListHeader(title: "Agents", count: agents.count) { EmptyView() }
             .padding(.horizontal, ui(8))
             .padding(.top, ui(6))
 

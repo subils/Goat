@@ -97,10 +97,6 @@ private struct TabRow: View {
                 TitlebarIconButton(systemName: "plus", help: "New Terminal (⌘T)") {
                     model.newTerminalInCurrentSpace()
                 }
-                .contextMenu {
-                    Button("New Terminal") { model.newTerminalInCurrentSpace() }
-                    Button("New Agent…") { model.showNewAgent = true }
-                }
                 .frame(width: plusWidth, height: TabStripMetrics.tabHeight)
                 .accessibilityIdentifier("tabstrip.new")
                 Spacer(minLength: 0)

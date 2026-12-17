@@ -3,7 +3,7 @@ import HerdrKit
 import SwiftUI
 
 extension View {
-    /// The New Agent / New Terminal / New Space sheets, opened by the model's
+    /// The New Terminal / New Space sheets, opened by the model's
     /// flags. Separate from `RootView` so tests can attach them to a sidebar
     /// with fake data, without starting a session.
     func newItemSheets(model: AppModel) -> some View {
@@ -16,7 +16,6 @@ private struct NewItemSheets: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: $model.showNewAgent) { NewAgentSheet(model: model) }
             .sheet(isPresented: $model.showNewTerminal) {
                 NewTerminalSheet(model: model).dismissesOnOutsideClick { model.showNewTerminal = false }
             }
@@ -116,21 +115,6 @@ struct RootView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(model.actionError ?? "")
-        }
-        .alert(
-            model.capacityWarning?.title ?? "",
-            isPresented: Binding(
-                get: { model.capacityWarning != nil },
-                set: { if !$0 { model.capacityWarning = nil } }
-            )
-        ) {
-            Button("Start Anyway", role: .destructive) {
-                model.capacityWarning?.proceed()
-                model.capacityWarning = nil
-            }
-            Button("Cancel", role: .cancel) { model.capacityWarning = nil }
-        } message: {
-            Text(model.capacityWarning?.message ?? "")
         }
     }
 }
@@ -627,12 +611,7 @@ struct DetailView: View {
                 Text(placeholderText)
                     .font(.system(size: ui(13)))
                     .foregroundStyle(Theme.textTertiary)
-                if showsStartAgentShortcut {
-                    Button("New Agent…") {
-                        model.showNewAgent = true
-                    }
-                    .controlSize(.small)
-                } else if model.hasReconnectableDevice {
+                if model.hasReconnectableDevice {
                     Button("Reconnect") {
                         model.reconnectFailedDevices()
                     }
@@ -821,11 +800,6 @@ struct DetailView: View {
         .padding(.bottom, ui(18))
     }
 
-    private var showsStartAgentShortcut: Bool {
-        if case .connected = model.connection { return true }
-        return false
-    }
-
     private var placeholderText: String {
         switch model.connection {
         case .connecting: return String(localized: "Connecting…")
@@ -836,7 +810,7 @@ struct DetailView: View {
                 && model.visibleTerminals.isEmpty {
                 return String(localized: "No agents or terminals in this space yet")
             }
-            return String(localized: "Select an agent or terminal, or start a new one")
+            return String(localized: "Select an agent or terminal, or open one with ⌘T")
         }
     }
 
@@ -1545,333 +1519,6 @@ struct NewTerminalSheet: View {
                 spaces.contains { $0.workspaceID == preferred } ? preferred : nil
             } ?? spaces.first?.workspaceID ?? ""
         }
-    }
-}
-
-struct NewAgentSheet: View {
-    @ObservedObject var model: AppModel
-    @Environment(\.dismiss) private var dismiss
-    @State private var deviceID = Device.local.id
-    @State private var kind = ""
-    @State private var workspaceID: String = ""
-    @State private var arguments = ""
-
-    /// Initializing a remote device is not a user request to change spaces.
-    private var deviceSelection: Binding<UUID> {
-        Binding(get: { deviceID }, set: { id in
-            guard id != deviceID else { return }
-            deviceID = id
-            workspaceID = ""
-            if !kinds.contains(kind) { kind = kinds.first ?? "" }
-        })
-    }
-
-    private var chosenDevice: Device {
-        model.device(deviceID) ?? .local
-    }
-
-    private var session: DeviceSessionState {
-        model.session(deviceID)
-    }
-
-    private var kinds: [String] {
-        session.agentCatalog.kinds
-    }
-
-    private var yoloArguments: String? {
-        AgentLaunchArguments.yoloArguments(for: kind)
-    }
-
-    private var parsedArguments: [String]? {
-        try? AgentLaunchArguments.tokenize(arguments)
-    }
-
-    private var yoloBinding: Binding<Bool> {
-        Binding(
-            get: { AgentLaunchArguments.containsYolo(arguments, kind: kind) },
-            set: { arguments = AgentLaunchArguments.setYolo($0, in: arguments, kind: kind) }
-        )
-    }
-
-    private var spaceLabel: String {
-        if workspaceID.isEmpty, session.workspaces.isEmpty, case .connected = session.connection {
-            return chosenDevice.isLocal
-                ? String(localized: "a new space in your home folder")
-                : String(localized: "a new space")
-        }
-        if workspaceID.isEmpty { return String(localized: "the focused space") }
-        return session.workspaces.first { $0.workspaceID == workspaceID }?.label ?? workspaceID
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SheetHeader(
-                systemImage: "sparkles",
-                title: String(localized: "New Agent"),
-                subtitle: String(localized: "Starts in \(spaceLabel), attached to its live terminal")
-            )
-            Rectangle().fill(Theme.hairline).frame(height: 1)
-
-            VStack(alignment: .leading, spacing: ui(8)) {
-                if !recentLaunches.isEmpty {
-                    SheetSectionLabel("RECENT")
-                    ScrollView {
-                        VStack(spacing: ui(2)) {
-                            ForEach(recentLaunches) { launch in
-                                recentRow(launch)
-                            }
-                        }
-                    }
-                    .frame(maxHeight: ui(176))
-                    .fixedSize(horizontal: false, vertical: true)
-
-                    Spacer().frame(height: ui(8))
-                }
-
-                if model.showsDeviceBadges {
-                    SheetSectionLabel("DEVICE")
-                    Picker("DEVICE", selection: deviceSelection) {
-                        ForEach(model.devices) { device in
-                            Text(device.name).tag(device.id)
-                        }
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-
-                    Spacer().frame(height: ui(8))
-                }
-
-                SheetSectionLabel("AGENT")
-                Group {
-                    switch session.agentCatalog {
-                    case .loading:
-                        HStack(spacing: ui(8)) {
-                            ProgressView().controlSize(.small)
-                            Text(String(localized: "Checking agents on \(chosenDevice.name)…"))
-                                .foregroundStyle(Theme.textSecondary)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: ui(58), alignment: .leading)
-                    case .failed(let message):
-                        VStack(alignment: .leading, spacing: ui(8)) {
-                            Text(chosenDevice.isLocal
-                                ? String(localized: "Couldn’t check installed agent CLIs.")
-                                : String(localized: "Couldn’t load this server’s agent catalog."))
-                                .foregroundStyle(Theme.textSecondary)
-                            Text(message)
-                                .font(.system(size: ui(10.5)))
-                                .foregroundStyle(Theme.textTertiary)
-                                .lineLimit(2)
-                            Button("Retry") { model.reloadAgentCatalog(deviceID: deviceID) }
-                                .controlSize(.small)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: ui(58), alignment: .leading)
-                    case .loaded(let loadedKinds, _) where loadedKinds.isEmpty:
-                        Text(chosenDevice.isLocal
-                            ? String(localized: "No supported agent CLI was found on this Mac. Install one, or set a binary path in Settings → Agents.")
-                            : String(localized: "No supported agent CLI was found on this server."))
-                            .foregroundStyle(Theme.textSecondary)
-                            .frame(maxWidth: .infinity, minHeight: ui(58), alignment: .leading)
-                    case .loaded(let loadedKinds, let paths):
-                        ScrollView {
-                            LazyVGrid(
-                                columns: Array(repeating: GridItem(.flexible(), spacing: ui(8)), count: 4),
-                                spacing: ui(8)
-                            ) {
-                                ForEach(loadedKinds, id: \.self) { name in
-                                    kindCell(name, path: paths[name])
-                                }
-                            }
-                            .padding(1)
-                        }
-                        // Four 58-point cards per row, 8-point gaps and 1-point
-                        // padding. A max-height-only lazy grid can collapse.
-                        .frame(height: min(ui(236), ui(CGFloat((loadedKinds.count + 3) / 4) * 66 - 6)))
-                    }
-                }
-
-                Spacer().frame(height: ui(8))
-
-                SheetSectionLabel("SPACE")
-                Picker("SPACE", selection: $workspaceID) {
-                    Text("Focused space").tag("")
-                    ForEach(session.workspaces) { workspace in
-                        Text(workspace.label).tag(workspace.workspaceID)
-                    }
-                }
-                .labelsHidden()
-                .fixedSize()
-
-                if !kind.isEmpty {
-                    Spacer().frame(height: ui(8))
-
-                    SheetSectionLabel("ARGUMENTS")
-                    TextField("", text: $arguments, prompt: Text("No extra arguments"))
-                        .textFieldStyle(.roundedBorder)
-                        .font(.system(size: ui(12)).monospaced())
-                    Text(parsedArguments == nil
-                        ? String(localized: "Unterminated quote in arguments.")
-                        : String(localized: "Appended to \(HerdrService.binaryName(for: kind)). Defaults live in Settings → Agents."))
-                        .font(.system(size: ui(10.5)))
-                        .foregroundStyle(parsedArguments == nil ? Color.red : Theme.textTertiary)
-
-                    // shown only for agents with a verified YOLO flag
-                    if let yolo = yoloArguments {
-                        Toggle(isOn: yoloBinding) {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text("YOLO mode")
-                                    .font(.system(size: ui(12.5)))
-                                    .foregroundStyle(Theme.text)
-                                Text(yolo)
-                                    .font(.system(size: ui(10.5)).monospaced())
-                                    .foregroundStyle(Theme.textTertiary)
-                            }
-                        }
-                        .toggleStyle(.switch)
-                        .controlSize(.small)
-                        .padding(.top, ui(4))
-                    }
-                }
-            }
-            .padding(ui(16))
-
-            Rectangle().fill(Theme.hairline).frame(height: 1)
-
-            HStack {
-                Spacer()
-                Button("Cancel") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Button("Start Agent") {
-                    model.startNewAgent(
-                        device: chosenDevice,
-                        kind: kind,
-                        workspaceID: workspaceID.isEmpty ? nil : workspaceID,
-                        args: parsedArguments ?? []
-                    )
-                    dismiss()
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
-                .keyboardShortcut(.defaultAction)
-                .disabled(!kinds.contains(kind) || parsedArguments == nil)
-            }
-            .padding(.horizontal, ui(16))
-            .padding(.vertical, ui(12))
-        }
-        .frame(width: ui(480))
-        .onAppear {
-            let space = model.takeNewItemSpace()
-            deviceID = space?.deviceID
-                ?? model.deviceFilter
-                ?? model.devices.first?.id
-                ?? Device.local.id
-            workspaceID = space?.deviceID == deviceID
-                ? (space?.workspaceID ?? "")
-                : ""
-            if !kinds.contains(kind) { kind = kinds.first ?? "" }
-            arguments = AgentLaunchArgsStore.resolved(for: kind)
-        }
-        .onChange(of: kinds) { _, newKinds in
-            if !newKinds.contains(kind) { kind = newKinds.first ?? "" }
-        }
-        .onChange(of: kind) { _, newKind in
-            arguments = AgentLaunchArgsStore.resolved(for: newKind)
-        }
-    }
-
-    /// Launches whose device still exists, newest first.
-    private var recentLaunches: [RecentAgentLaunch] {
-        model.recentLaunches.filter { model.device($0.deviceID) != nil }
-    }
-
-    /// One click starts the agent again in that project; Claude rows also
-    /// offer to continue the folder's last conversation.
-    private func recentRow(_ launch: RecentAgentLaunch) -> some View {
-        let deviceName = model.device(launch.deviceID)?.name ?? ""
-        return HStack(spacing: ui(8)) {
-            Button {
-                model.startRecentLaunch(launch)
-                dismiss()
-            } label: {
-                HStack(spacing: ui(8)) {
-                    Group {
-                        if let resource = BrandIconLoader.agentIcon(for: launch.kind) {
-                            BrandIcon(resource: resource, size: ui(14))
-                        } else {
-                            Image(systemName: "terminal").font(.system(size: ui(12)))
-                        }
-                    }
-                    .frame(width: ui(16))
-                    .foregroundStyle(Theme.textSecondary)
-                    Text(launch.spaceLabel)
-                        .font(.system(size: ui(12.5), weight: .medium))
-                        .foregroundStyle(Theme.text)
-                        .lineLimit(1)
-                    Text(model.showsDeviceBadges ? "\(launch.kind) · \(deviceName)" : launch.kind)
-                        .font(.system(size: ui(11)))
-                        .foregroundStyle(Theme.textTertiary)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(String(localized: "Start \(launch.kind) in \(launch.spaceLabel) again"))
-
-            if launch.kind == "claude" {
-                Button {
-                    model.startRecentLaunch(launch, continueConversation: true)
-                    dismiss()
-                } label: {
-                    Image(systemName: "arrow.uturn.forward")
-                        .font(.system(size: ui(11)))
-                        .foregroundStyle(Theme.textSecondary)
-                }
-                .buttonStyle(.borderless)
-                .help("Continue the last conversation in this folder (claude --continue)")
-            }
-        }
-        .padding(.horizontal, ui(8))
-        .frame(height: ui(28))
-        .background(RoundedRectangle(cornerRadius: ui(6)).fill(Theme.itemWash))
-        .contextMenu {
-            Button("Remove from Recent") { model.forgetRecentLaunch(launch) }
-        }
-    }
-
-    private func kindCell(_ name: String, path: String?) -> some View {
-        let selected = kind == name
-        return Button {
-            kind = name
-        } label: {
-            VStack(spacing: ui(6)) {
-                Group {
-                    if let resource = BrandIconLoader.agentIcon(for: name) {
-                        BrandIcon(resource: resource, size: ui(20))
-                    } else {
-                        Image(systemName: "terminal")
-                            .font(.system(size: ui(16)))
-                    }
-                }
-                .foregroundStyle(selected ? Theme.text : Theme.textSecondary)
-                Text(name)
-                    .font(.system(size: ui(11), weight: selected ? .medium : .regular))
-                    .foregroundStyle(selected ? Theme.text : Theme.textSecondary)
-                    .lineLimit(1)
-            }
-            .help(path ?? "")
-            .frame(maxWidth: .infinity)
-            .frame(height: ui(58))
-            .background(
-                RoundedRectangle(cornerRadius: ui(9))
-                    .fill(selected ? AnyShapeStyle(Theme.accentWash) : AnyShapeStyle(Theme.itemWash))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: ui(9))
-                    .strokeBorder(selected ? Theme.accent : .clear, lineWidth: 1.5)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: ui(9)))
-        }
-        .buttonStyle(.plain)
     }
 }
 
