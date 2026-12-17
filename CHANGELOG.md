@@ -11,7 +11,7 @@ All notable changes to Goat are documented in this file. The format is based on
 
 - **Spaces and Agents share the sidebar as you like.** Drag the line between them up or down; a double click puts it back at half. Each keeps at least its title and one row, the rest scrolls, and the split is kept as a proportion, so it holds at any window height and interface size.
 
-- **Goat.** The app has its own name, icon, id (`com.gsubils.goat`) and *About* window, which credits HerdrM and Herdr. It starts from HerdrM's settings, copied once.
+- **Goat.** The app has its own name, icon, id (`com.gsubils.goat`) and *About* window, which credits HerdrM and Herdr.
 
 - **Interface size.** Sidebar, tabs, headers, sheets and terminals grow together, 80–180 %: ⌘+, ⌘−, ⌘0, or Settings → Appearance. The default is Herdr's proportions at the size they were used at, 130 %.
 
@@ -52,6 +52,8 @@ All notable changes to Goat are documented in this file. The format is based on
 - **Less work while nothing changes.** A herdr update that changes nothing no longer redraws the window, and with the history drawer closed Goat reads the conversation when the agent starts or ends a turn instead of every 3 s.
 
 ### Removed
+
+- **Importing HerdrM's settings.** Goat starts from its own defaults; settings it already copied stay.
 
 - **Files.** The two-pane file manager, its folder button at the right of the tab bar and the code behind it are gone. Drop or paste files onto a terminal to hand them to an agent, on this Mac or over SSH, as before.
 

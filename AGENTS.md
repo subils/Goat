@@ -17,9 +17,9 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
 - Only what is seen is called Goat. Code, module, `Packages`, the Application Support
   folder (`HerdrM`) and the Keychain items (`sb.moe.herdrm.*`) keep their names: upstream
   still merges, and devices and passwords need no copying.
-- `LegacyDefaults.migrateToGoat` copies the settings of `sb.moe.herdrm` once and leaves
-  the originals. Font size 15 and sidebar width 268 were not the user's choice, so they
-  are skipped; other values are divided by 1.3, as they are now sizes at 100 %.
+- No settings import (17/12/2026): the one-time copy of HerdrM's settings
+  (`LegacyDefaults`, from `sb.moe.herdrm` and the older `dev.bybee.herdrm`) is gone; it had
+  already run on the user's Mac. Goat reads only its own domain, `com.gsubils.goat`.
 - There is no updater: Sparkle, its feed and menu item are out, since upstream's update
   would install HerdrM over this app. Keep them out when merging.
 - The icon is `Sources/HerdrM/AppIcon.icon`: a solid #007AFF and one white layer,

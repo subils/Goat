@@ -116,12 +116,6 @@ extension FocusedValues {
 
 @main
 struct HerdrMApp: App {
-    /// First, before the delegate (and its AppModel) reads any setting:
-    /// stored properties initialize in declaration order.
-    private let legacyDefaults: Void = {
-        LegacyDefaults.migrateToGoat()
-        LegacyDefaults.migrate()
-    }()
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @AppStorage("app.theme") private var themePreference = "system"
     /// Read here as well as in DetailView and Settings: an @AppStorage on the App
