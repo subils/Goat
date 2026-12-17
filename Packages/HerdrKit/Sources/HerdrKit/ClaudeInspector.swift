@@ -203,7 +203,23 @@ public struct JSONLFollower: Sendable {
     /// Read in pieces this big, so a large transcript never sits in memory whole.
     static let chunk = 4 << 20
 
+    /// The first line read is cut (the follower started inside it): dropped.
+    private var skipsFirstLine = false
+
     public init(url: URL) { self.url = url }
+
+    /// Starts `bytes` before the end of the file, from the first whole line there, for a
+    /// reader that only needs what's recent.
+    public mutating func startNearEnd(_ bytes: UInt64) {
+        var info = stat()
+        guard stat(url.path, &info) == 0 else { return }
+        let size = UInt64(info.st_size)
+        guard size > bytes else { return }
+        offset = size - bytes
+        inode = UInt64(info.st_ino)
+        partial.removeAll()
+        skipsFirstLine = true
+    }
 
     public var exists: Bool { FileManager.default.fileExists(atPath: url.path) }
 
@@ -219,6 +235,7 @@ public struct JSONLFollower: Sendable {
         if size < offset || (inode != nil && inode != node) {
             offset = 0
             partial.removeAll()
+            skipsFirstLine = false
             restarted = true
         }
         inode = node
@@ -244,6 +261,12 @@ public struct JSONLFollower: Sendable {
             var start = 0
             for end in ends {
                 let range = data.startIndex + start ..< data.startIndex + end
+                if skipsFirstLine {
+                    skipsFirstLine = false
+                    partial = Data()
+                    start = end + 1
+                    continue
+                }
                 if partial.isEmpty {
                     line(data[range])
                 } else {
