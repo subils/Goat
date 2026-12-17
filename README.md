@@ -57,11 +57,11 @@ click. Each one runs in its real terminal.
   window. Click one to read its chat in a card of its own. Drag a card by its title
   onto another card's side or into its place; the cards always fill the window, and
   the gaps between them resize them (double-click to even them out). ⌥⌘I leaves
-  the terminal alone. Task lists need `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` in the
-  `env` of `~/.claude/settings.json`.
-- **No agent list twice.** With the [`goat-panel`](Integrations/claude-code-mod)
-  Claude Code mod, Claude hides its own agent rows under the prompt while the
-  panel is on, and its usage meter inside Goat. Install it in Claude Code with
+  the terminal alone. Task lists come from the `goat-panel` mod below.
+- **No list twice.** With the [`goat-panel`](Integrations/claude-code-mod)
+  Claude Code mod, Claude keeps its task list in Goat's Tasks card instead of
+  above the prompt, hides its own agent rows while the panel is on, and leaves
+  its usage meter to Goat. Install it in Claude Code with
   `/plugin install goat-panel --marketplace subils/Goat` and restart Claude.
 - **Pasted pictures at a glance.** The [`image-preview`](Integrations/claude-code-image-preview)
   mod, a fork of midudev's Image Preview, shows a pasted `[Image #N]` in a small

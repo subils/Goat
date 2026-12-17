@@ -10,7 +10,8 @@ import Foundation
 //
 // Where Claude Code 2.1 keeps each thing:
 // - Task list: `tasks/<session>/<n>.json`, one file per task, written by TaskCreate and
-//   TaskUpdate. Those tools are off unless `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`. Older
+//   TaskUpdate: Claude's own (off unless `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`) or, inside
+//   Goat, the goat-panel mod's, which write the same files. Older
 //   versions and other setups used TodoWrite, whose whole list is in the transcript.
 //   When there is no task folder the list is rebuilt from the transcript, either
 //   from the last TodoWrite or by replaying TaskCreate/TaskUpdate.

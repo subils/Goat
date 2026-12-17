@@ -1,5 +1,8 @@
 import type { EngineInterface, Register, RenderViewport, SessionRateLimit } from 'claude-code'
 
+import { runTaskTool, SPECS, TASK_TOOLS } from './tasks'
+import type { TaskTool } from './tasks'
+
 // Goat (a macOS workspace over herdr) shows a Claude session's tasks, agents and the
 // subscription usage in its own window. This mod keeps Claude Code's prompt area from
 // showing the same things twice:
@@ -10,10 +13,14 @@ import type { EngineInterface, Register, RenderViewport, SessionRateLimit } from
 //   draws a usage meter at the right of the footer only outside Goat.
 // - The footer's "(shift+tab to cycle)" and "esc to interrupt" hints are dropped.
 //
-// Claude Code 2.1.351 gives mods no hook for its task list (`3/8 tasks done`) nor for the
-// permission-mode label (`⏵⏵ bypass permissions on`): both are drawn by the engine itself,
-// and ctrl+t, the only switch for the list, is a global setting (`showExpandedTodos` in
-// ~/.claude.json) that a new task list opens again anyway. So this mod leaves them alone.
+// - Inside Goat the task list is the mod's own: TaskCreate, TaskUpdate, TaskList and TaskGet
+//   (tasks.ts) write the files Goat's Tasks card reads, and their calls draw nothing in
+//   the transcript. Claude Code's built-in task tools stay off (no
+//   CLAUDE_CODE_ENABLE_TODO_TOOLS), because their checklist above the prompt can't be
+//   hidden by a mod.
+//
+// Claude Code 2.1.351 gives mods no hook for the permission-mode label (`⏵⏵ bypass
+// permissions on`) either, so it stays.
 //
 // Goat writes `{ "enabled": true|false }` to PANEL_FILE when the panel is turned on or off
 // (⌥⌘I, the bar's button) and `false` when it quits. Sessions inside Goat stat it every
@@ -30,6 +37,8 @@ let panelFile: string | undefined
 let usageFile: string | undefined
 let isPanelOn = false
 let seenMtime = -1
+let tasksRoot: string | undefined
+let taskQueue: Promise<unknown> = Promise.resolve()
 let panelTimer: { cancel: () => void } | undefined
 let tickTimer: { cancel: () => void } | undefined
 
@@ -152,6 +161,22 @@ function roomOf (e: { surface: string; viewport?: RenderViewport }) {
 
 // ---- start and hooks ---------------------------------------------------------------
 
+/** Answers one call of a task tool, after the calls before it. */
+function serve ($: EngineInterface, name: TaskTool, e: object) {
+  const root = tasksRoot
+  if (root === undefined) return { deny: 'Goat task tools work only inside Goat' }
+  const { tool: _tool, tool_use_id: _id, ...input } = e as Record<string, unknown>
+  const run = taskQueue.then(() => runTaskTool($, root, name, input))
+  taskQueue = run.catch(() => {})
+  return run
+    .then(reply => (reply.isError
+      ? { deny: reply.text }
+      : { result: reply.text }))
+    .catch(error => ({ deny: `Task list error: ${String(error)}` }))
+}
+
+const isTaskTool = (tool: string) => TASK_TOOLS.some(name => tool === `mcp__goat-panel__${name}` || (inGoat && tool === name))
+
 async function begin ($: EngineInterface, isInteractive: boolean) {
   panelTimer?.cancel()
   tickTimer?.cancel()
@@ -166,6 +191,15 @@ async function begin ($: EngineInterface, isInteractive: boolean) {
   panelFile = panel ? panel : home ? `${home}/${PANEL_FILE}` : undefined
   usageFile = used ? used : home ? `${home}/${USAGE_FILE}` : undefined
   if (!inGoat) panelFile = undefined
+  const tasksDir = await $.env.get('GOAT_TASKS_DIR')
+  const configDir = await $.env.get('CLAUDE_CONFIG_DIR')
+  tasksRoot = tasksDir ? tasksDir : configDir ? `${configDir}/tasks` : home ? `${home}/.claude/tasks` : undefined
+  if (inGoat && tasksRoot !== undefined) {
+    await $.tool.register({ name: 'TaskCreate', title: 'TaskCreate', isDeferred: false, ...SPECS.TaskCreate })
+    await $.tool.register({ name: 'TaskUpdate', title: 'TaskUpdate', isDeferred: false, ...SPECS.TaskUpdate })
+    await $.tool.register({ name: 'TaskList', title: 'TaskList', isDeferred: false, ...SPECS.TaskList })
+    await $.tool.register({ name: 'TaskGet', title: 'TaskGet', isDeferred: false, ...SPECS.TaskGet })
+  }
 
   await adoptFile($)
   await remember($, usageOf((await $.session.usage()).rateLimits))
@@ -205,6 +239,25 @@ export const register: Register = on => {
   on('session.measure', async ($, e, next) => {
     if (e.changed.includes('rateLimits')) await remember($, usageOf(e.rateLimits))
     return next(e)
+  })
+
+  // Goat's task tools: one call at a time, so two agents never write the same id.
+  on('tool.run', { tool: 'mcp__goat-panel__TaskCreate' }, ($, e) => serve($, 'TaskCreate', e))
+  on('tool.run', { tool: 'mcp__goat-panel__TaskUpdate' }, ($, e) => serve($, 'TaskUpdate', e))
+  on('tool.run', { tool: 'mcp__goat-panel__TaskList' }, ($, e) => serve($, 'TaskList', e))
+  on('tool.run', { tool: 'mcp__goat-panel__TaskGet' }, ($, e) => serve($, 'TaskGet', e))
+
+  // Their rows in the transcript draw nothing: Goat's Tasks card is the list. A failed
+  // call keeps its row, and ctrl+o shows every call.
+  on('ui.render', { component: 'ToolUse' }, ($, e, next) => {
+    if (!isTaskTool(e.props.tool) || e.props.isErrored || e.props.isExpanded) return next(e)
+    const { Box } = $.ui.resolve(e)
+    return <Box />
+  })
+  on('ui.render', { component: 'ToolResult' }, ($, e, next) => {
+    if (!isTaskTool(e.props.tool) || e.props.isErrored || e.props.isExpanded) return next(e)
+    const { Box } = $.ui.resolve(e)
+    return <Box />
   })
 
   // The agent rows under the prompt: hidden, not removed. /tasks still lists and opens

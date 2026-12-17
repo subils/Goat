@@ -275,7 +275,9 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     `.claude-plugin/marketplace.json` at the repo root, "goat"). Test it with
     `claude plugin test Integrations/claude-code-mod`. Installed for the user from the
     local marketplace `~/Developer/herdrm`, with `sub-meter@better-claude` disabled (this
-    mod draws the meter now); Claude sessions load it when restarted.
+    mod draws the meter now) and `CLAUDE_CODE_ENABLE_TODO_TOOLS` removed from the user's
+    settings (the mod's task tools replace the built-ins in Goat); Claude sessions load it
+    when restarted.
     - Panel signal: `ClaudePanelSignal` writes `{ "enabled": <inspector.visible> }` to
       `Application Support/HerdrM/claude-panel.json` on every change and `false` at quit
       (`GOAT_PANEL_FILE` overrides the path, for test copies). In panes with
@@ -294,10 +296,20 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     - Footer: inside Goat no usage meter; outside it, a meter like sub-meter's (both
       windows, else the fuller, else without bars). Everywhere the hints
       "(shift+tab to cycle)" and "esc to interrupt" are dropped.
-    - Claude Code 2.1.351 has no hook or setting for its task list or the permission-mode
-      label (both engine-drawn; a `PromptHint` tree replaces only the hint after the
-      label; ctrl+t is the global `showExpandedTodos` and a new list opens again), so
-      those stay.
+    - Task list: Claude Code draws its built-in task tools' checklist above the prompt and
+      no mod hook reaches it (ctrl+t is the global `showExpandedTodos`, and a new list
+      opens again). So the built-ins stay off (no `CLAUDE_CODE_ENABLE_TODO_TOOLS`, the
+      default) and, only where `HERDR_ENV=1`, the mod registers its own TaskCreate,
+      TaskUpdate, TaskList and TaskGet (`hooks/tasks.ts`; the model sees
+      `mcp__goat-panel__Task*`, schema in the prompt, not deferred). They write the
+      built-ins' format in `~/.claude/tasks/<session>/<id>.json` (`{ id, subject,
+      description, activeForm?, status, owner?, blocks, blockedBy, metadata? }`, temp
+      file + rename, ids from `.highwatermark`, calls one at a time; `GOAT_TASKS_DIR` or
+      `CLAUDE_CONFIG_DIR` move the root), which `ClaudeTaskFolder` reads unchanged. Their
+      transcript rows draw nothing (`ToolUse`/`ToolResult` hooks) unless a call fails or
+      ctrl+o expands it. Outside Goat Claude has no task tools, as stock.
+    - The permission-mode label has no hook or setting either (engine-drawn; a
+      `PromptHint` tree replaces only the hint after it), so it stays.
   - Claude Code mod `image-preview` (`Integrations/claude-code-image-preview`, same "goat"
     marketplace): a vendored fork of midudev's Image Preview 0.2.6 (better-claude, MIT;
     its LICENSE and authorship kept). Only the hover window differs: at most 320 points on
@@ -314,7 +326,8 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     window shown). To take an upstream update, diff its `plugins/image-preview` against
     this folder and keep the window changes. Sessions load it when restarted.
   - Sources, Claude Code 2.1.351: tasks in `~/.claude/tasks/<session>/<n>.json`
-    (TaskCreate/TaskUpdate, off unless `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`); with no folder,
+    (the goat-panel mod's task tools inside Goat; Claude's own TaskCreate/TaskUpdate when
+    `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`); with no folder,
     replayed from the transcript (TaskCreate/TaskUpdate, or the last TodoWrite).
     `CLAUDE_CODE_TASK_LIST_ID` (shared team lists) is not followed. Subagents:
     `subagents/agent-*.meta.json` + `.jsonl`; tokens are the latest reply's `usage` sum,

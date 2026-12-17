@@ -11,8 +11,8 @@
     {
       "name": "goat-panel",
       "source": "./Integrations/claude-code-mod",
-      "description": "Inside Goat, Claude Code leaves its agent rows (while the panel is on) and its usage meter to Goat, and writes the usage for Goat to show.",
-      "version": "0.1.0",
+      "description": "Inside Goat, Claude Code keeps its task list in Goat (its own task tools), leaves its agent rows and usage meter to Goat, and writes the usage for Goat to show.",
+      "version": "0.2.0",
       "category": "productivity"
     },
     {
