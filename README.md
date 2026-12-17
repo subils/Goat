@@ -31,7 +31,7 @@ click. Each one runs in its real terminal.
 - **One size for everything.** ⌘+ and ⌘− scale the whole window, not only the
   text.
 - **Agents start in a terminal.** ⌘T opens one at once; type `claude`, `codex` or
-  any agent herdr knows and it joins the list with its icon. Closing never asks.
+  any agent herdr knows and it joins the list. Closing never asks.
 - **Your agents outlive the window.** Quit Goat and they keep working. Other
   machines join over SSH.
 

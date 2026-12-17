@@ -53,6 +53,8 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ### Removed
 
+- **Most brand icons.** Claude keeps its creature and Codex its icon; other agents show a terminal. Machines show Apple or Linux.
+
 - **Worktrees grouped under their repository.** Spaces list in herdr's order, each on its own row, and move one at a time.
 
 - **The device filter.** The sidebar always lists every machine's spaces and agents. The machines sit at the bottom of the sidebar, each with its connection dot; right-click one to edit or remove it, and + adds one.

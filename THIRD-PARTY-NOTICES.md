@@ -14,8 +14,8 @@ Code character that marks Claude's sessions belong to Anthropic, which has no pa
 |---|---|---|
 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | `Resources/Fonts/JetBrainsMono-*.ttf` | SIL Open Font License 1.1, in [`JetBrainsMono-OFL.txt`](Resources/Fonts/JetBrainsMono-OFL.txt) |
 | [Symbols Nerd Font](https://github.com/ryanoasis/nerd-fonts) | `Resources/Fonts/SymbolsNerdFontMono-Regular.ttf` | MIT, in [`SymbolsNerdFont-LICENSE.txt`](Resources/Fonts/SymbolsNerdFont-LICENSE.txt) |
-| [Lobe Icons](https://github.com/lobehub/lobe-icons) | `Resources/AgentIcons` | MIT, below |
-| [Simple Icons](https://github.com/simple-icons/simple-icons) | `Resources/OSIcons` | CC0 1.0 |
+| [Lobe Icons](https://github.com/lobehub/lobe-icons) | `Resources/AgentIcons` (Codex) | MIT, below |
+| [Simple Icons](https://github.com/simple-icons/simple-icons) | `Resources/OSIcons` (Apple, Linux) | CC0 1.0 |
 
 ## Downloaded when you build
 

@@ -2,8 +2,8 @@ import AppKit
 import HerdrKit
 import SwiftUI
 
-/// Renders a bundled mono SVG brand icon (LobeHub agent icons, Simple Icons OS icons)
-/// as a template image so it tints like SF Symbols.
+/// Renders a bundled SVG brand icon (Codex from LobeHub; Apple and Linux from Simple
+/// Icons). Mono ones render as template images so they tint like SF Symbols.
 struct BrandIcon: View {
     let resource: String
     var size: CGFloat = ui(12)
@@ -42,62 +42,19 @@ enum BrandIconLoader {
         return loaded
     }
 
-    /// Maps a herdr agent kind ("claude", "codex", "grok", …) to a bundled icon resource,
-    /// preferring the brand-color variant when one is bundled.
+    /// The bundled icon for a herdr agent kind: only Codex has one (Claude is drawn
+    /// as its creature, other kinds get a generic terminal).
     static func agentIcon(for kind: String) -> String? {
         let normalized = kind.lowercased().replacingOccurrences(of: "_", with: "-")
-        let map: [String: String] = [
-            "claude": "claude", "claude-code": "claude",
-            "codex": "codex",
-            "grok": "grok",
-            "cursor": "cursor", "cursor-agent": "cursor",
-            "opencode": "opencode",
-            "openai": "openai", "gpt": "openai",
-            "gemini": "gemini",
-            "deepseek": "deepseek",
-            "qwen": "qwen", "qwen-code": "qwen",
-            "copilot": "copilot", "github-copilot": "githubcopilot",
-            "kimi": "kimi",
-            "pi": "pi",
-        ]
-        var base: String?
-        if let exact = map[normalized] {
-            base = exact
-        } else {
-            // Suffixed kinds ("claude-code-next") fall back to their base mark.
-            // Longest key first so "claude-code" outranks "claude" — a plain
-            // dictionary walk picked an arbitrary one — and the "-" boundary
-            // keeps a two-letter kind like "pi" from claiming "pilot".
-            base = map
-                .filter { normalized.hasPrefix("\($0.key)-") }
-                .max { $0.key.count < $1.key.count }?
-                .value
-        }
-        guard let base else { return nil }
-        if Bundle.main.url(forResource: "\(base)-color", withExtension: "svg") != nil {
-            return "\(base)-color"
-        }
-        return base
+        return normalized == "codex" || normalized.hasPrefix("codex-") ? "codex-color" : nil
     }
 
-    /// Maps a sniffed OS id ("macos", "ubuntu", "debian", …) to a bundled icon resource.
+    /// The bundled icon for a sniffed OS id: Apple for macOS, Tux for any Linux
+    /// distribution ("ubuntu", "debian", …), nil for anything else.
     static func osIcon(for osID: String?) -> String? {
         guard let os = osID?.lowercased(), !os.isEmpty else { return nil }
-        let map: [String: String] = [
-            "macos": "apple", "darwin": "apple",
-            "ubuntu": "ubuntu",
-            "debian": "debian",
-            "fedora": "fedora",
-            "arch": "archlinux", "archlinux": "archlinux",
-            "alpine": "alpinelinux",
-            "nixos": "nixos",
-            "rocky": "rockylinux",
-            "centos": "centos",
-            "freebsd": "freebsd",
-        ]
-        if let exact = map[os] { return exact }
-        if os.contains("linux") { return "linux" }
-        return nil
+        if os == "macos" || os == "darwin" { return "apple" }
+        return os.contains("bsd") ? nil : "linux"
     }
 }
 

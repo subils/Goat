@@ -56,18 +56,18 @@ enum SpaceTint {
     }
 }
 
-/// What an agent is: the Claude Code creature, or the kind's brand icon.
+/// What an agent is: the Claude Code creature, Codex's icon, or a generic terminal.
 struct AgentMark: View {
     let kind: String
     var width: CGFloat = ui(15)
 
     var body: some View {
-        if ["claude", "claude-code"].contains(kind.lowercased()) {
+        if kind.lowercased() == "claude" || kind.lowercased().hasPrefix("claude-") {
             ClaudeCreature().frame(width: width, height: width * 8 / 12)
         } else if let icon = BrandIconLoader.agentIcon(for: kind) {
             BrandIcon(resource: icon, size: ui(13)).foregroundStyle(Theme.textSecondary)
         } else {
-            Image(systemName: "sparkle").font(.system(size: ui(11))).foregroundStyle(Theme.textTertiary)
+            Image(systemName: "terminal").font(.system(size: ui(11))).foregroundStyle(Theme.textTertiary)
         }
     }
 }

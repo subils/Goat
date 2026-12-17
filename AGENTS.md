@@ -186,6 +186,10 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   - Grouping a repository's worktrees under its main checkout in Spaces (`WorktreeGroups`,
     the indented rows, block moves). Spaces list in herdr's order and move one at a time
     through `WorkspaceReorder.plan`. `WorkspaceInfo.worktree` is still decoded.
+  - Brand icons beyond the ones Goat shows: `Resources/AgentIcons` keeps only
+    `codex-color.svg` and `Resources/OSIcons` only `apple.svg` and `linux.svg`. Claude is
+    the creature (drawn in code), any other agent kind gets the `terminal` symbol, every
+    Linux distribution gets Tux, and anything else the generic machine symbol.
 - No New Agent (user's decision, 17/12/2026: "todo esto lo veo super innecesario"), as in
   Herdr: agents are born in a terminal. ⌘T or the tabs' + opens one, the user types
   `claude` (or any kind), and herdr's detection turns the pane into an agent. Gone with it:
