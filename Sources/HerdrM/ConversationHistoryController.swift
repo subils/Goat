@@ -407,13 +407,28 @@ public final class ConversationHistoryController: ObservableObject {
         default: failures = min(failures + 1, 5); queue = []; state = .failed(error.localizedDescription)
         }
     }
+    /// With the drawer closed only the rail's turn marks show, and those change
+    /// when the agent does: `agentStatusChanged` fetches then, so the closed poll
+    /// is only a fallback. An open drawer polls every second, as before.
+    static let closedPollInterval: TimeInterval = 10
+
+    /// The agent started or finished a turn: fetch now rather than at the next poll.
+    public func agentStatusChanged() {
+        guard visible, selection != nil, provider != nil, requestTask == nil, !copyInProgress, !isJumping else { return }
+        if case .unavailable(let reason) = state,
+           !["disconnected", "loading", "no_binding", "not_recorded", "source_missing", "access_denied"].contains(reason) { return }
+        refresh()
+    }
+
     private func restartPolling() {
         pollingTask?.cancel(); pollingTask = nil
         guard visible, selection != nil, provider != nil else { return }
+        // Opening the drawer shows the latest at once instead of after the first wait.
+        if isPresented, requestTask == nil, !copyInProgress, !isJumping, case .ready = state { refresh() }
         pollingTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                let delay = (self.isPresented ? 1.0 : 3.0) * pow(2.0, Double(self.failures))
+                let delay = (self.isPresented ? 1.0 : Self.closedPollInterval) * pow(2.0, Double(self.failures))
                 do { try await self.pollingSleep(min(delay, 30)) } catch { return }
                 guard self.visible, !Task.isCancelled else { return }
                 if case .unavailable(let reason) = self.state,

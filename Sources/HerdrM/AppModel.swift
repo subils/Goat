@@ -45,7 +45,8 @@ struct TabRef: Hashable {
 }
 
 /// Live state for one device's herdr session.
-struct DeviceSessionState {
+/// Equatable so a refresh that changes nothing publishes nothing.
+struct DeviceSessionState: Equatable {
     var connection: ConnectionState = .idle
     var agents: [AgentInfo] = []
     var workspaces: [WorkspaceInfo] = []
@@ -179,6 +180,7 @@ final class AppModel: ObservableObject {
     private var conversationNavigationPane: PaneRef?
     private var conversationNavigationSessionID: String?
     private var conversationLastVisible = false
+    private var conversationLastStatus: (pane: PaneRef, status: AgentStatus)?
     private var conversationResumeNeedsLatest = false
     @Published var selectedSpace: SpaceRef?
     @Published var selectedPane: PaneRef? {
@@ -677,10 +679,11 @@ final class AppModel: ObservableObject {
 
     func updateUnreadAgents(previous: [String: AgentStatus], agents: [AgentInfo], deviceID: UUID,
                             completedPaneIDs: Set<String>? = nil) {
-        unreadAgents = AgentUnread.applying(previous: previous, agents: agents,
-                                           unread: unreadAgents, deviceID: deviceID,
-                                           completedPaneIDs: completedPaneIDs,
-                                           sequencedPaneIDs: completionTrackers[deviceID]?.sequencedPaneIDs ?? [])
+        let unread = AgentUnread.applying(previous: previous, agents: agents,
+                                          unread: unreadAgents, deviceID: deviceID,
+                                          completedPaneIDs: completedPaneIDs,
+                                          sequencedPaneIDs: completionTrackers[deviceID]?.sequencedPaneIDs ?? [])
+        if unread != unreadAgents { unreadAgents = unread }
         markVisibleAgentRead()
         saveAttention()
     }
@@ -907,6 +910,12 @@ final class AppModel: ObservableObject {
         if visible && conversationResumeNeedsLatest {
             conversationHistory.showLatest()
         }
+        // A new turn starts or ends with a status change; the rail shows it then.
+        let status = entry.agent.status
+        if conversationLastStatus?.pane == pane, conversationLastStatus?.status != status {
+            conversationHistory.agentStatusChanged()
+        }
+        conversationLastStatus = (pane, status)
     }
 
     /// The tab holding the selected pane.
@@ -1765,13 +1774,15 @@ final class AppModel: ObservableObject {
                 uniqueKeysWithValues: snapshot.agents.map { ($0.paneID, $0.status) }
             )
             noteStatusTimes(snapshot.agents, deviceID: deviceID)
-            sessions[deviceID]?.agents = snapshot.agents
-            sessions[deviceID]?.workspaces = snapshot.workspaces
-            sessions[deviceID]?.tabs = TabReorder.ordered(
-                snapshot.tabs ?? [],
-                workspaces: snapshot.workspaces
-            )
-            sessions[deviceID]?.panes = snapshot.ordinaryTerminalPanes
+            // One assignment, and none when nothing changed: every write to
+            // `sessions` redraws whatever reads it, and most snapshots repeat.
+            if var state = sessions[deviceID] {
+                state.agents = snapshot.agents
+                state.workspaces = snapshot.workspaces
+                state.tabs = TabReorder.ordered(snapshot.tabs ?? [], workspaces: snapshot.workspaces)
+                state.panes = snapshot.ordinaryTerminalPanes
+                if state != sessions[deviceID] { sessions[deviceID] = state }
+            }
             seedRecentLaunches(deviceID: deviceID)
             let paneIDs = Set((snapshot.panes ?? []).map(\.paneID))
                 .union(snapshot.agents.map(\.paneID))
@@ -1780,14 +1791,16 @@ final class AppModel: ObservableObject {
             // needs the kept-alive child to rebuild the attach. An attach whose pane
             // changed kind (a shell that became an agent) goes too: the pane now has a
             // different entry, and two live attaches would share one slot of a tab layout.
-            attachSessions.removeAll {
-                $0.device.id == deviceID
-                    && (!paneIDs.contains($0.ref.paneID) || attachedEntry(for: $0.ref)?.id != $0.id)
+            let keptAttaches = attachSessions.filter {
+                $0.device.id != deviceID
+                    || (paneIDs.contains($0.ref.paneID) && attachedEntry(for: $0.ref)?.id == $0.id)
             }
+            if keptAttaches.count != attachSessions.count { attachSessions = keptAttaches }
             pruneRecentPanes(deviceID: deviceID, keeping: paneIDs)
             if let tabs = snapshot.tabs {
                 let tabIDs = Set(tabs.map(\.tabID))
-                tabLayouts = tabLayouts.filter { $0.key.deviceID != deviceID || tabIDs.contains($0.key.tabID) }
+                let keptLayouts = tabLayouts.filter { $0.key.deviceID != deviceID || tabIDs.contains($0.key.tabID) }
+                if keptLayouts.count != tabLayouts.count { tabLayouts = keptLayouts }
             }
             if let selected = selectedPane, selected.deviceID == deviceID,
                !paneIDs.contains(selected.paneID) {
