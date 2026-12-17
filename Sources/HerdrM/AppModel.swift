@@ -195,6 +195,7 @@ final class AppModel: ObservableObject {
 
     @Published var showAddDevice = false
     @Published var showNewTerminal = false
+    /// The + beside Spaces, opened on its folder picker ("New Space in Folder…").
     @Published var showNewSpace = false
     /// The space a New Terminal sheet opens on when it was started
     /// from that space's menu; the sheet reads it once, then clears it.
@@ -2044,9 +2045,40 @@ final class AppModel: ObservableObject {
         return result
     }
 
+    /// ⇧⌘N and the + beside Spaces, as in Herdr: a space at once, nothing asked. It starts
+    /// in the open space's folder (herdr's `new_cwd = "follow"`), else the home folder, on
+    /// that space's device, is called "Space N", and opens with its name being edited, in
+    /// case one is wanted; Esc or a click elsewhere keeps "Space N".
+    func newSpaceNow(on device: Device? = nil, directory: String? = nil, editingName: Bool = true) {
+        let space = currentSpace
+        guard let device = device
+                ?? space.flatMap({ self.device($0.deviceID) })
+                ?? deviceFilter.flatMap({ self.device($0) })
+                ?? devices.first(where: \.isLocal) ?? devices.first
+        else { return }
+        let folder = directory
+            ?? (space?.deviceID == device.id ? currentFolder(in: space) : nil)
+            ?? "~"
+        let labels = Set(session(device.id).workspaces.map(\.label))
+        var number = session(device.id).workspaces.count + 1
+        while labels.contains("Space \(number)") { number += 1 }
+        createNewSpace(device: device, directory: folder, label: "Space \(number)", editingName: editingName)
+    }
+
+    /// The folder of the pane on screen in that space, or of the space's first pane.
+    private func currentFolder(in space: SpaceRef?) -> String? {
+        guard let space else { return nil }
+        if let pane = selectedPane, pane.deviceID == space.deviceID,
+           attachedEntry(for: pane)?.workspaceID == space.workspaceID,
+           let folder = workingDirectory(for: pane) { return folder }
+        let state = session(space.deviceID)
+        return state.agents.first { $0.workspaceID == space.workspaceID }?.cwd
+            ?? state.panes.first { $0.workspaceID == space.workspaceID }?.cwd
+    }
+
     /// Creates a workspace rooted at the given directory ("~" expands to the device's
-    /// home, local or remote), and selects it.
-    func createNewSpace(device: Device, directory: String, label: String?) {
+    /// home, local or remote) and opens it, with its name in edit when asked.
+    func createNewSpace(device: Device, directory: String, label: String?, editingName: Bool = false) {
         Task {
             do {
                 let service = service(for: device)
@@ -2061,7 +2093,14 @@ final class AppModel: ObservableObject {
                     cwd: path
                 )
                 await refresh(device.id)
-                selectedSpace = SpaceRef(deviceID: device.id, workspaceID: created.workspaceID)
+                let ref = SpaceRef(deviceID: device.id, workspaceID: created.workspaceID)
+                if let pane = created.rootPaneID {
+                    selectedSpace = ref
+                    selectAgent(PaneRef(deviceID: device.id, paneID: pane))
+                } else {
+                    openSpace(ref)
+                }
+                if editingName { renaming = .space(ref) }
             } catch {
                 actionError = actionErrorMessage(error, device: device)
             }

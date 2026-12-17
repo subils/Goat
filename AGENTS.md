@@ -74,6 +74,10 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   Goat only plays Glass (finished) or Funk (needs you), `AgentSound`, with its switch in
   Settings → Sound. It never asks for notification permission; `notifications.enabled` is
   no longer read. Don't bring UserNotifications back.
+- New spaces as in Herdr (`newSpaceNow`): nothing asked; the open space's folder (herdr's
+  `new_cwd = "follow"`) or `~`, on that space's device, "Space N", then the name in edit.
+  "New Space in Folder…" (the +'s context menu) is a popover with `DirectoryPickerField`.
+  Checked live against a throwaway `herdr --session goattest server`, never the user's.
 - Names are edited in place (`InlineRename.swift`, `AppModel.renaming`): a space in its
   row, an agent or terminal in its tab or sidebar row. Return keeps, Esc or any click
   outside the field cancels (a local event monitor; the click still acts), then the

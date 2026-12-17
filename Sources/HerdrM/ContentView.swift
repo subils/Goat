@@ -19,7 +19,6 @@ private struct NewItemSheets: ViewModifier {
             .sheet(isPresented: $model.showNewTerminal) {
                 NewTerminalSheet(model: model).dismissesOnOutsideClick { model.showNewTerminal = false }
             }
-            .sheet(isPresented: $model.showNewSpace) { NewSpaceSheet(model: model) }
     }
 }
 
@@ -1127,83 +1126,46 @@ struct SheetSectionLabel: View {
     }
 }
 
-struct NewSpaceSheet: View {
+/// "New Space in Folder…", from the + beside Spaces: the device and the folder, picked
+/// in a popover anchored to the button. The name is edited in the new row, as for any
+/// new space; herdr names it after the folder until then.
+struct NewSpaceFolderPopover: View {
     @ObservedObject var model: AppModel
-    @Environment(\.dismiss) private var dismiss
     @State private var deviceID = Device.local.id
     // The trailing slash keeps typing in filter position from the first keystroke.
     @State private var directory = "~/"
-    @State private var label = ""
 
     private var chosenDevice: Device {
         model.device(deviceID) ?? .local
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SheetHeader(
-                systemImage: "folder.badge.plus",
-                title: String(localized: "New Space"),
-                subtitle: String(localized: "A herdr workspace rooted at a project directory on \(chosenDevice.name)")
-            )
-            Rectangle().fill(Theme.hairline).frame(height: 1)
-
-            VStack(alignment: .leading, spacing: ui(8)) {
-                if model.showsDeviceBadges {
-                    SheetSectionLabel("DEVICE")
-                    Picker("", selection: $deviceID) {
-                        ForEach(model.devices) { device in
-                            Text(device.name).tag(device.id)
-                        }
+        VStack(alignment: .leading, spacing: ui(10)) {
+            if model.devices.count > 1 {
+                Picker("Device", selection: $deviceID) {
+                    ForEach(model.devices) { device in
+                        Text(device.name).tag(device.id)
                     }
-                    .labelsHidden()
-                    .fixedSize()
-
-                    Spacer().frame(height: ui(8))
                 }
-
-                SheetSectionLabel("DIRECTORY")
-                DirectoryPickerField(model: model, device: chosenDevice, path: $directory)
-                if !chosenDevice.isLocal {
-                    Text(String(localized: "Path on \(chosenDevice.name); ~ expands to its home directory"))
-                        .font(.system(size: ui(10.5)))
-                        .foregroundStyle(Theme.textTertiary)
-                }
-
-                Spacer().frame(height: ui(8))
-
-                SheetSectionLabel("NAME")
-                TextField("Defaults to the folder name", text: $label)
-                    .textFieldStyle(.roundedBorder)
+                .fixedSize()
             }
-            .padding(ui(16))
-
-            Rectangle().fill(Theme.hairline).frame(height: 1)
-
+            DirectoryPickerField(model: model, device: chosenDevice, path: $directory)
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
                 Button("Create Space") {
-                    model.createNewSpace(device: chosenDevice, directory: directory, label: label)
-                    dismiss()
+                    model.showNewSpace = false
+                    model.createNewSpace(device: chosenDevice, directory: directory, label: nil, editingName: true)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
                 .keyboardShortcut(.defaultAction)
-                .disabled(!canCreate)
+                .disabled(directory.trimmingCharacters(in: .whitespaces).isEmpty)
             }
-            .padding(.horizontal, ui(16))
-            .padding(.vertical, ui(12))
         }
-        .frame(width: ui(440))
+        .padding(ui(14))
+        .frame(width: ui(380))
+        .scaledControls()
         .onAppear {
-            deviceID = model.deviceFilter ?? model.devices.first?.id ?? Device.local.id
+            deviceID = model.currentSpace?.deviceID ?? model.deviceFilter ?? model.devices.first?.id ?? Device.local.id
         }
-    }
-
-    private var canCreate: Bool {
-        !directory.trimmingCharacters(in: .whitespaces).isEmpty
     }
 }
 

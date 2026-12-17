@@ -60,7 +60,7 @@ it. The first build takes a few minutes. To update, quit Goat and run
 
 | Keys | What they do |
 |---|---|
-| ⌘T · ⇧⌘N | New terminal · space |
+| ⌘T · ⇧⌘N | New terminal · space, at once |
 | ⌘1–⌘9 | Go to a tab |
 | ⌃1–⌃9 | Go to a space |
 | ⌘] · ⌘[ | Next · previous agent |

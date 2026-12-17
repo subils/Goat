@@ -113,7 +113,20 @@ extension SidebarView {
             SidebarListSplit(topMinimum: ui(60), bottomMinimum: ui(96)) {
                 VStack(spacing: 0) {
                     SidebarListHeader(title: "Spaces") {
-                        SidebarHeaderButton(systemName: "plus", title: "New Space") { model.showNewSpace = true }
+                        SidebarHeaderButton(systemName: "plus", title: "New Space (⇧⌘N)") { model.newSpaceNow() }
+                            .contextMenu {
+                                Button("New Space") { model.newSpaceNow() }
+                                if model.devices.count > 1 {
+                                    ForEach(model.devices) { device in
+                                        Button("New Space on \(device.name)") { model.newSpaceNow(on: device) }
+                                    }
+                                }
+                                Divider()
+                                Button("New Space in Folder…") { model.showNewSpace = true }
+                            }
+                            .popover(isPresented: $model.showNewSpace, arrowEdge: .bottom) {
+                                NewSpaceFolderPopover(model: model)
+                            }
                     }
                     .padding(.horizontal, ui(8))
 
