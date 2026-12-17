@@ -454,16 +454,43 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
       split evenly), has no handle beside it and never counts as holding a column open
       (Tasks can't fold beside Usage alone). Alone in a column beside other cards, or
       docked along the bottom, it fills its region as any card does (along the bottom: a
-      full-width strip). The only card of the panel (Tasks and Agents hidden), it hugs its
-      content at the top of its column instead (`TileGeometry.frames` keeps it `compact`
-      tall at the top of its slot; `slots` keeps the whole region, which the tests check
-      for coverage), so it never stretches into a tall empty card (user, 17/12/2026). It sits under Tasks and Agents (`zIndex` 0.5), so coming in it
+      full-width strip). It sits under Tasks and Agents (`zIndex` 0.5), so coming in it
       shows from under Agents as Agents makes room. Folded, its title bar shows both
       figures ("36% · 73%"), faded in place (`summaryVisible`); open, the pills say it.
+    - **The strip** (user, 17/12/2026: "si solo hay la columna de 5h y week y no hay nada
+      más, que sea como en vertical… súper estrecho… las dos barras que ocupen todo el
+      height del chat… solo la x para quitarlo"). The only card beside the terminal and
+      side by side with it (`TileLayout.strip`; stacked over or under the terminal it
+      stays a compact card), Usage is a strip `UsageMetrics.stripWidth` wide
+      (`Aster.rowHeight` plus `stripInset` each side: 43 pt at 100 %, 56 at 130 %), as tall
+      as the terminal's card (`TileGeometry`'s `strip` width is a fixed length in the row:
+      no handle, the terminal takes the rest). Two upright bars, 5h above Week, each half
+      of the height under a ✕ band (`InspectorMetrics.headerHeight`), the rows' gap
+      (`barGap`) between them: a row's pill turned upright, filled from the foot in the
+      same tints, "5h 34%" at the foot and the short reset at the top, read upwards like a
+      book's spine, in the pills' type; no title, no chevron. The tooltip has what the
+      short labels leave out ("5h limit: 34% used", the exact reset, "Last updated…" when
+      stale); stale dims as the pills do. One view for both shapes
+      (`InspectorUsageCard`), so the change is a morph on the cards' spring: each pill's
+      frame (and its fill's) springs between its row and its half of the strip, so it
+      reshapes with the card instead of being redrawn; each reading direction has its
+      own text laid out at its own length (never truncated mid-change, clipped by the
+      pill), the leaving one fading at once with `quick`, the arriving one after
+      `textDelay` (0.14 s), as does the title; the ✕ is one button
+      (`InspectorCardHeader`'s own is hidden, `closeHidden`) that glides between the
+      title bar's end and the strip's top. A first try turned the pills a quarter with
+      `rotationEffect`: mid-turn they swept diagonally across the card, so it was
+      dropped. While it morphs Usage is drawn over Tasks and Agents (`stripMorph`, until
+      `settle`), which fade in or out under it instead of showing through. ✕ (and the
+      file coming back) slides the strip out (in) through its edge of the window
+      (`slide`), and the panel turned on with Usage alone slides it in from there
+      (`stripIn`, `enter`: the terminal held at its final size first, so it resizes once).
+      Filmed off screen in slow motion (`GOAT_SLOWMO`, below): `usage-strip-in`, `-out`,
+      `-tasks`, `-interrupted`, `-close`, `-reopen`, `-open`, kept with the stills at 80,
+      130 and 180 % in `~/Documents/Goat-publish/films/usage-strip-2026-12-17`.
     - It shows whenever the panel does (a Claude agent on this Mac, ⌥⌘I on) and the file
-      has a window, even with Tasks and Agents hidden; then it is alone in the right column,
-      as tall as its content, at the top; Tasks or Agents coming back grows it into its
-      share again, on the cards' spring. ✕ hides it in that session (`CardPresence`, ids `["usage"]`, back when the
+      has a window, even with Tasks and Agents hidden; then it is the strip (above);
+      Tasks or Agents coming back turn it into the card again, on the cards' spring. ✕ hides it in that session (`CardPresence`, ids `["usage"]`, back when the
       file goes and comes back, or from the bar's reopen button). Layouts saved before it
       existed get it under Agents (`reopening`).
   - **What the lists show** (user's order, 17/12/2026: "a dalt els que no estan acabats…
@@ -641,9 +668,13 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     `done-close`, `done-open-interrupted`, `agents-finish`, `agents-fold`) capture only
     the cards' column, since a whole window takes longer than a frame to capture, and
     write each frame's real time in `<name>.times` (about 50–70 ms apart). Usage has stills
-    (`usage-stacked`, `-high`, `-stale`, `-partial`, `-alone`, `-folded`, `-bottom`, light
-    and dark) and films (`usage-appear`, `usage-fold` and `usage-change`, the column only;
-    `usage-alone-appear`, the window).
+    (`usage-stacked`, `-high`, `-stale`, `-partial`, `-folded`, `-bottom`, and the strip:
+    `usage-strip`, `-strip-high`, `-strip-stale`, `-strip-partial`, light and dark) and
+    films (`usage-appear`, `usage-fold`, `usage-change` and the strip's, light and dark,
+    the column only; `usage-strip-out-window` and `-open-window`, the window).
+    `GOAT_SLOWMO=5` (Debug builds only, `Motion.slowMotion`) plays every animation and
+    `InspectorTiling.settle` five times slower and films frames 16 ms of real time
+    apart, since a frame takes longer to capture than the spring's real speed allows.
     `GOAT_INSPECTOR_SNAPSHOT_ONLY=lists` renders the lists alone (a few seconds), `=usage`
     the Usage card alone, and
     `-interface.scale "<real>1.8</real>"` another interface size without saving it (a

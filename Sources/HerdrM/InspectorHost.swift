@@ -86,14 +86,16 @@ enum InspectorTiling {
         }
     }
 
-    /// Where every card goes: Usage, stacked with other cards, is as tall as its content.
+    /// Where every card goes: Usage, stacked with other cards, is as tall as its content;
+    /// the only card beside the terminal, it is the narrow strip.
     static func geometry(_ layout: TileLayout, in area: CGRect) -> TileGeometry {
-        TileGeometry(layout, in: area, gap: gap, header: InspectorMetrics.headerHeight, compact: UsageMetrics.cardHeight)
+        TileGeometry(layout, in: area, gap: gap, header: InspectorMetrics.headerHeight, compact: UsageMetrics.cardHeight,
+                     strip: UsageMetrics.stripWidth)
     }
     /// Within this of the window's side, a dragged card docks along all of it.
     static var outerZone: CGFloat { ui(14) }
     /// How long a layout change springs, for taking the terminal's size after it.
-    static let settle: Double = 0.42
+    static let settle: Double = 0.42 * Motion.slowMotion
 }
 
 /// The arrangement itself, from plain values, so a picture renders it the same way.
@@ -145,6 +147,13 @@ struct InspectorFloatingLayout<Terminal: View>: View {
     @State private var landed: TileCard?
     /// The terminal's size while cards move; nil follows its card.
     @State private var heldTerminal: CGSize?
+    /// False while the Usage strip is still to slide in, the panel just opened with it
+    /// alone: the terminal keeps the whole width and the strip waits past the edge.
+    @State private var stripIn = true
+    /// While Usage turns into the strip or back: it is drawn over Tasks and Agents, which
+    /// fade in or out under it, instead of showing through them.
+    @State private var stripMorph = false
+    @State private var morphGeneration = 0
     @State private var holdGeneration = 0
     @State private var size: CGSize = .zero
     /// True while a card's or a handle's drag gesture runs. SwiftUI puts these back by
@@ -177,20 +186,24 @@ struct InspectorFloatingLayout<Terminal: View>: View {
             let geometry = floating
                 ? InspectorTiling.geometry(shown, in: area)
                 : nil
-            let frames = geometry?.frames ?? [.terminal: CGRect(origin: .zero, size: proxy.size)]
+            let frames = geometry.map(entering) ?? [.terminal: CGRect(origin: .zero, size: proxy.size)]
+            let strip = geometry?.strip
             let drag = activeDrag
             ZStack(alignment: .topLeading) {
                 ForEach(Self.order(frames.keys), id: \.self) { card in
                     let frame = frames[card] ?? .zero
-                    cardView(card, frame: frame)
+                    cardView(card, frame: frame, strip: strip == card)
                         .frame(width: frame.width, height: frame.height)
                         .overlay { dropMark.opacity(drag?.card == card && drag?.drop != nil || landed == card ? 1 : 0) }
                         .offset(x: frame.minX, y: frame.minY)
-                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                        // The strip comes and goes through its edge of the window; the
+                        // other cards fade in and out where they are.
+                        .transition(strip == card ? slide(frame, terminal: frames[.terminal])
+                                    : .opacity.combined(with: .scale(scale: 0.97)))
                         // A card leaving fades above the terminal growing into its place.
                         // Usage, under the others: coming in, it shows from under Agents as
                         // Agents makes room, instead of fading in over Agents' rows.
-                        .zIndex(card == .terminal ? 0 : card == .usage ? 0.5 : 1)
+                        .zIndex(card == .terminal ? 0 : card == .usage ? (stripMorph ? 1.5 : 0.5) : 1)
                         // The terminal's top is the bar of tabs, which drag themselves (and the window):
                         // it moves when the others move around it, or swap into its place.
                         .simultaneousGesture(cardDrag(card), including: floating && card != .terminal ? .all : .subviews)
@@ -219,7 +232,12 @@ struct InspectorFloatingLayout<Terminal: View>: View {
         .transaction(value: floating) { $0.animation = nil }
         .onChange(of: carrying) { _, active in if !active { DispatchQueue.main.async(execute: dragCancelled) } }
         .onChange(of: resizing) { _, active in if !active { DispatchQueue.main.async(execute: resizeCancelled) } }
-        .onChange(of: floating) { _, _ in letGo() }
+        .onChange(of: floating) { _, on in
+            letGo()
+            enter(on)
+        }
+        // Shown with the panel already on (launch, a rebuilt view): the strip is just there.
+        .onAppear { stripIn = floating }
         .onChange(of: resetKey) { _, _ in letGo() }
         .onDisappear(perform: letGo)
         .onChange(of: layout) { _, _ in pending = nil }
@@ -240,6 +258,45 @@ struct InspectorFloatingLayout<Terminal: View>: View {
         return cards.sorted { rank($0) < rank($1) }
     }
 
+    /// The frames as drawn: as tiled, except while the strip slides in (`stripIn`).
+    private func entering(_ geometry: TileGeometry) -> [TileCard: CGRect] {
+        var frames = geometry.frames
+        guard !stripIn, let card = geometry.strip, let strip = frames[card], let terminal = frames[.terminal] else { return frames }
+        frames[.terminal] = terminal.union(strip)
+        frames[card] = strip.offsetBy(dx: outside(strip, terminal: terminal), dy: 0)
+        return frames
+    }
+
+    /// How far the strip moves to be past its edge of the window, shadow and all.
+    private func outside(_ strip: CGRect, terminal: CGRect?) -> CGFloat {
+        let distance = strip.width + gap + Aster.cardInset + Theme.cardShadowRadius
+        return strip.minX >= (terminal?.minX ?? 0) ? distance : -distance
+    }
+
+    private func slide(_ frame: CGRect, terminal: CGRect?) -> AnyTransition {
+        .offset(x: outside(frame, terminal: terminal), y: 0)
+    }
+
+    /// The panel turned on with the strip alone: it slides in from its edge as the
+    /// terminal's card makes room, the terminal resized once, at the start. Anything else
+    /// shows at once, as the panel always has.
+    private func enter(_ on: Bool) {
+        // Off, it waits past the edge, so the frame that turns the panel on already draws
+        // it there.
+        guard on else { stripIn = false; return }
+        guard InspectorTiling.geometry(shown, in: area(size)).strip != nil else {
+            stripIn = true
+            return
+        }
+        // A turn later, from a frame that drew the strip past the edge.
+        DispatchQueue.main.async {
+            guard floating, !stripIn else { return }
+            hold(toward: shown)
+            withAnimation(Motion.move) { stripIn = true }
+            release(after: InspectorTiling.settle)
+        }
+    }
+
     /// The whole content area: DetailView already keeps `Theme.cardGap` to the window's
     /// edges, as for Aster's one card.
     private func area(_ size: CGSize) -> CGRect {
@@ -248,7 +305,7 @@ struct InspectorFloatingLayout<Terminal: View>: View {
 
     // MARK: Cards
 
-    @ViewBuilder private func cardView(_ card: TileCard, frame: CGRect) -> some View {
+    @ViewBuilder private func cardView(_ card: TileCard, frame: CGRect, strip: Bool) -> some View {
         switch card {
         case .terminal:
             // Held, its size never changes inside an animation, so it never redraws on a
@@ -263,24 +320,27 @@ struct InspectorFloatingLayout<Terminal: View>: View {
                 .frame(width: frame.width, height: frame.height, alignment: .topLeading)
                 // Aster's one card system: the same card as Tasks and Agents.
                 .floatingCard(shown: terminalCard)
-        case .tasks, .agents, .usage:
+        case .usage:
+            // Its own height, nothing to scroll; or the strip, with no title at all.
+            InspectorUsageCard(usage: usage, strip: strip, size: frame.size, header: header(.usage, closeHidden: true),
+                               close: { actions.dismiss(.usage) })
+                .clipped()
+                .frame(width: frame.width, height: frame.height, alignment: .top)
+                .floatingCard()
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("inspector.card.usage")
+        case .tasks, .agents:
             let section = InspectorSection(card) ?? .tasks
             VStack(spacing: 0) {
                 header(section)
-                if section == .usage {
-                    // Its own height, nothing to scroll.
-                    InspectorUsageBody(usage: usage)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    ScrollView {
-                        cardBody(section)
-                            // Another session starts with its done rows folded.
-                            .id(resetKey)
-                            .padding(.horizontal, InspectorMetrics.rowInset)
-                            .padding(.bottom, UsageMetrics.bottom)
-                    }
-                    .scrollIndicators(.automatic)
+                ScrollView {
+                    cardBody(section)
+                        // Another session starts with its done rows folded.
+                        .id(resetKey)
+                        .padding(.horizontal, InspectorMetrics.rowInset)
+                        .padding(.bottom, UsageMetrics.bottom)
                 }
+                .scrollIndicators(.automatic)
             }
             .clipped()
             .frame(width: frame.width, height: frame.height, alignment: .top)
@@ -290,7 +350,7 @@ struct InspectorFloatingLayout<Terminal: View>: View {
         }
     }
 
-    private func header(_ section: InspectorSection) -> some View {
+    private func header(_ section: InspectorSection, closeHidden: Bool = false) -> some View {
         let summary: String?
         let color = Theme.textTertiary
         switch section {
@@ -307,7 +367,8 @@ struct InspectorFloatingLayout<Terminal: View>: View {
             summaryVisible: section != .usage || shown.folded.contains(card),
             folded: shown.folded.contains(card),
             fold: shown.canFold(card) ? { change(to: layout.togglingFold(card)) } : nil,
-            close: { actions.dismiss(card) }
+            close: { actions.dismiss(card) },
+            closeHidden: closeHidden
         )
         .help(layout.cards.count > 1 ? "Drag onto another card's side, or into its place" : "")
     }
@@ -326,7 +387,7 @@ struct InspectorFloatingLayout<Terminal: View>: View {
         case .agents:
             InspectorAgentsBody(work: listed.agents, openAgentIDs: openAgentIDs, toggle: actions.toggleAgent)
         case .usage:
-            InspectorUsageBody(usage: usage)
+            EmptyView()
         }
     }
 
@@ -355,9 +416,20 @@ struct InspectorFloatingLayout<Terminal: View>: View {
         guard next != layout else { return }
         // The terminal's size first and without animation; then the cards spring.
         hold(toward: next)
+        if shown.strip != next.strip { morphing() }
         withAnimation(Motion.move) { pending = next }
         actions.setLayout(next)
         release(after: InspectorTiling.settle)
+    }
+
+    /// Usage over the others until the change has settled.
+    private func morphing() {
+        stripMorph = true
+        morphGeneration += 1
+        let generation = morphGeneration
+        DispatchQueue.main.asyncAfter(deadline: .now() + InspectorTiling.settle) {
+            if generation == morphGeneration { stripMorph = false }
+        }
     }
 
     private func terminalFrame(_ layout: TileLayout) -> CGSize {
@@ -509,7 +581,8 @@ struct InspectorFloatingLayout<Terminal: View>: View {
         let delta = resize.handle.axis == .row ? value.translation.width : value.translation.height
         guard let shares = TileResize.shares(
             for: resize.layout, path: resize.handle.path, index: resize.handle.index, delta: delta, start: resize.start,
-            gap: gap, header: InspectorMetrics.headerHeight, compact: UsageMetrics.cardHeight, card: InspectorTiling.minimum
+            gap: gap, header: InspectorMetrics.headerHeight, compact: UsageMetrics.cardHeight, strip: UsageMetrics.stripWidth,
+            card: InspectorTiling.minimum
         ) else { return }
         let next = resize.layout.resizing(resize.handle.path, shares: shares)
         live = next

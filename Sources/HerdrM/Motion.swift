@@ -16,9 +16,18 @@ enum Motion {
     /// Reduce Motion: nothing slides or grows; what comes and goes does so at once.
     static var reduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-    static let quick: Animation = .easeOut(duration: 0.12)
-    static var move: Animation? { reduced ? nil : .spring(response: 0.28, dampingFraction: 0.86) }
-    static var notice: Animation { reduced ? quick : .spring(response: 0.32, dampingFraction: 0.62) }
+    static let quick: Animation = Animation.easeOut(duration: 0.12).speed(1 / slowMotion)
+    static var move: Animation? { reduced ? nil : Animation.spring(response: 0.28, dampingFraction: 0.86).speed(1 / slowMotion) }
+    static var notice: Animation { reduced ? quick : Animation.spring(response: 0.32, dampingFraction: 0.62).speed(1 / slowMotion) }
+
+    /// Debug builds: `GOAT_SLOWMO=4` plays every animation four times slower, for films
+    /// whose frames can't keep up with the real speed. Release builds: always 1.
+    static let slowMotion: Double = {
+        #if DEBUG
+        if let value = ProcessInfo.processInfo.environment["GOAT_SLOWMO"].flatMap(Double.init), value > 0 { return value }
+        #endif
+        return 1
+    }()
 
     /// Runs `change` with no animation at all, the implicit ones included.
     static func instantly(_ change: () -> Void) {

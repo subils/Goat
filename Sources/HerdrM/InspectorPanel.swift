@@ -56,6 +56,9 @@ struct InspectorCardHeader: View {
     /// Nil when it can't fold: it isn't stacked with an open card.
     let fold: (() -> Void)?
     let close: () -> Void
+    /// Laid out but unseen: the card draws a ✕ of its own in its place (Usage, whose ✕
+    /// glides to the strip's top).
+    var closeHidden = false
     @State private var hovered = false
 
     var body: some View {
@@ -81,7 +84,9 @@ struct InspectorCardHeader: View {
                     .accessibilityIdentifier("inspector.\(section.rawValue).fold")
             }
             InspectorCardButton(systemName: "xmark", help: "Close; the title bar puts it back") { close() }
-                .opacity(hovered ? 1 : 0.55)
+                .opacity(closeHidden ? 0 : hovered ? 1 : 0.55)
+                .allowsHitTesting(!closeHidden)
+                .accessibilityHidden(closeHidden)
                 .accessibilityIdentifier("inspector.\(section.rawValue).close")
         }
         .font(.system(size: ui(11), weight: .semibold))

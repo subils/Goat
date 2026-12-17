@@ -9,6 +9,7 @@ final class CardTilingTests: XCTestCase {
     private func minSize(_ card: TileCard) -> CGSize { card == .terminal ? CGSize(width: 300, height: 160) : CGSize(width: 200, height: 100) }
 
     private let compact: CGFloat = 120
+    private let strip: CGFloat = 56
 
     /// Tasks over Agents beside the terminal, without Usage: the rules every card follows.
     private let pair = TileLayout(root: .split(.row, [
@@ -17,7 +18,7 @@ final class CardTilingTests: XCTestCase {
     ], [0.72, 0.28]))
 
     private func geometry(_ layout: TileLayout) -> TileGeometry {
-        TileGeometry(layout, in: area, gap: gap, header: header, compact: compact)
+        TileGeometry(layout, in: area, gap: gap, header: header, compact: compact, strip: strip)
     }
 
     /// Every card's slot inside the area, none overlapping, and together with the gaps
@@ -207,20 +208,37 @@ final class CardTilingTests: XCTestCase {
         XCTAssertEqual(layout.removing(.usage).root, pair.root, "without Usage the column is as before")
     }
 
-    func testUsageAloneHugsItsContentAtTheTopOfItsColumn() {
+    func testUsageAloneIsANarrowFullHeightStrip() {
         let alone = TileLayout.standard.hiding([.tasks, .agents])
         XCTAssertEqual(alone.cards, [.terminal, .usage])
+        XCTAssertEqual(alone.strip, .usage)
         assertTiles(alone)
         let tiled = geometry(alone)
-        XCTAssertEqual(tiled.frames[.usage]?.height, compact, "only its title and pills")
-        XCTAssertEqual(tiled.frames[.usage]?.minY, 0, "pinned to the top")
-        XCTAssertEqual(tiled.slots[.usage]?.height, 600, "its column is still its own")
-        XCTAssertEqual(tiled.frames[.usage]?.width, tiled.slots[.usage]?.width)
-        XCTAssertEqual(tiled.frames[.terminal]?.height, 600)
-        XCTAssertEqual(tiled.handles.count, 1, "the column's width still drags")
+        XCTAssertEqual(tiled.strip, .usage)
+        XCTAssertEqual(tiled.frames[.usage], CGRect(x: 1000 - strip, y: 0, width: strip, height: 600), "full height, its own width")
+        XCTAssertEqual(tiled.frames[.terminal], CGRect(x: 0, y: 0, width: 1000 - strip - gap, height: 600), "the terminal takes the rest")
+        XCTAssertEqual(tiled.handles.count, 0, "its width is its own: nothing to drag")
+        // Without a strip width it fills its share, as any card beside the terminal.
+        let plain = TileGeometry(alone, in: area, gap: gap, header: header, compact: compact)
+        XCTAssertNil(plain.strip)
+        XCTAssertEqual(plain.frames[.usage]?.height, 600)
+        XCTAssertGreaterThan(plain.frames[.usage]!.width, strip)
+        // Docked on the left, it is a strip there; over or under the terminal it is not.
+        let left = alone.moving(.usage, to: .outer(.left))
+        XCTAssertEqual(left.strip, .usage)
+        XCTAssertEqual(geometry(left).frames[.usage], CGRect(x: 0, y: 0, width: strip, height: 600))
+        assertTiles(left)
+        let bottom = alone.moving(.usage, to: .outer(.bottom))
+        XCTAssertNil(bottom.strip)
+        XCTAssertEqual(geometry(bottom).frames[.usage]?.height, compact)
+        assertTiles(bottom)
         // With Tasks or Agents beside it, it is back under them, as tall as before.
-        XCTAssertEqual(geometry(TileLayout.standard.hiding([.tasks])).frames[.usage]?.maxY, 600)
-        XCTAssertEqual(geometry(TileLayout.standard.hiding([.agents])).frames[.usage]?.maxY, 600)
+        for hidden: Set<TileCard> in [[.tasks], [.agents], []] {
+            let shown = TileLayout.standard.hiding(hidden)
+            XCTAssertNil(shown.strip)
+            XCTAssertEqual(geometry(shown).frames[.usage]?.maxY, 600)
+            XCTAssertEqual(geometry(shown).frames[.usage]?.height, compact)
+        }
         XCTAssertEqual(alone.restoring([.tasks, .agents]).root, TileLayout.standard.root)
         let nothing = TileLayout.standard.hiding(Set(TileLayout.automatic))
         XCTAssertEqual(nothing.cards, [.terminal])

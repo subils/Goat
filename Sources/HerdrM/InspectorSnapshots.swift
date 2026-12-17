@@ -102,22 +102,39 @@ enum InspectorSnapshots {
             shot(scene(data, layout: .standard, usage: high), size, dark, folder, "usage-high-\(suffix)")
             shot(scene(data, layout: .standard, usage: stale), size, dark, folder, "usage-stale-\(suffix)")
             shot(scene(data, layout: .standard, usage: partial), size, dark, folder, "usage-partial-\(suffix)")
-            shot(scene(data, layout: alone, usage: calm), size, dark, folder, "usage-alone-\(suffix)")
+            // Alone beside the terminal: the narrow strip, calm, high and stale.
+            shot(scene(data, layout: alone, usage: calm), size, dark, folder, "usage-strip-\(suffix)")
+            shot(scene(data, layout: alone, usage: high), size, dark, folder, "usage-strip-high-\(suffix)")
+            shot(scene(data, layout: alone, usage: stale), size, dark, folder, "usage-strip-stale-\(suffix)")
+            shot(scene(data, layout: alone, usage: partial), size, dark, folder, "usage-strip-partial-\(suffix)")
             shot(scene(data, layout: TileLayout.standard.togglingFold(.usage), usage: calm), size, dark, folder, "usage-folded-\(suffix)")
             shot(scene(data, layout: TileLayout.standard.moving(.usage, to: .outer(.bottom)), usage: calm), size, dark, folder,
                  "usage-bottom-\(suffix)")
         }
         // The card coming in under Agents, and alone beside the terminal.
         filmed(data, from: TileLayout.standard.hiding([.usage]), to: .standard, size, folder: film, name: "usage-appear", usage: calm, column: true)
-        filmed(data, from: TileLayout.standard.hiding(Set(TileLayout.automatic)), to: alone, size, folder: film,
-               name: "usage-alone-appear", usage: calm)
+        let nothing = TileLayout.standard.hiding(Set(TileLayout.automatic))
         filmed(data, from: .standard, to: TileLayout.standard.togglingFold(.usage), size, folder: film, name: "usage-fold", usage: calm, column: true)
-        // Tasks and Agents leaving Usage alone (it hugs its content at the top) and coming back.
+        // The strip: Tasks and Agents leaving Usage alone (the card turns into the strip) and
+        // coming back (the strip turns back into the card), the same change turned back
+        // halfway, ✕ (it slides out through the window's edge), the file coming back (in
+        // again) and the panel turned on with Usage alone (it slides in).
         for dark in [false, true] {
             let suffix = dark ? "dark" : "light"
-            filmed(data, from: .standard, to: alone, size, folder: film, name: "usage-alone-hug-\(suffix)", usage: calm, column: true, dark: dark)
-            filmed(data, from: alone, to: .standard, size, folder: film, name: "usage-alone-unhug-\(suffix)", usage: calm, column: true, dark: dark)
+            filmed(data, from: .standard, to: alone, size, folder: film, name: "usage-strip-in-\(suffix)", usage: high, column: true, dark: dark)
+            filmed(data, from: alone, to: .standard, size, folder: film, name: "usage-strip-out-\(suffix)", usage: high, column: true, dark: dark)
+            filmed(data, from: alone, to: TileLayout.standard.hiding([.agents]), size, folder: film, name: "usage-strip-tasks-\(suffix)",
+                   usage: calm, column: true, dark: dark)
+            filmed(data, from: alone, to: .standard, size, folder: film, name: "usage-strip-interrupted-\(suffix)", usage: calm,
+                   column: true, dark: dark, back: (3, alone))
+            filmed(data, from: alone, to: nothing, size, folder: film, name: "usage-strip-close-\(suffix)", usage: calm, column: true, dark: dark)
+            filmed(data, from: nothing, to: alone, size, folder: film, name: "usage-strip-reopen-\(suffix)", usage: calm, column: true, dark: dark)
+            filmed(data, from: alone, to: alone, size, folder: film, name: "usage-strip-open-\(suffix)", usage: calm, column: true, dark: dark,
+                   opening: true)
         }
+        // The whole window, the terminal included, for its resize.
+        filmed(data, from: alone, to: .standard, size, folder: film, name: "usage-strip-out-window", usage: calm)
+        filmed(data, from: alone, to: alone, size, folder: film, name: "usage-strip-open-window", usage: calm, opening: true)
         // New figures: the bars spring, the numbers roll, the colour turns past 80 %.
         let stage = Stage(.standard)
         stage.usage = usage(36, 72.5)
@@ -437,6 +454,7 @@ enum InspectorSnapshots {
         @Published var still: InspectorStill?
         @Published var request: InspectorLayoutRequest?
         @Published var usage: ClaudeUsage?
+        @Published var floating = true
         init(_ layout: TileLayout) { self.layout = layout }
     }
 
@@ -448,7 +466,8 @@ enum InspectorSnapshots {
             Window {
                 InspectorFloatingLayout(
                     terminal: FakeClaudeTerminal(),
-                    floating: true, snapshot: data.snapshot, usage: stage.usage ?? data.usage, layout: stage.layout, request: stage.request,
+                    floating: stage.floating, snapshot: data.snapshot, usage: stage.usage ?? data.usage, layout: stage.layout,
+                    request: stage.request,
                     actions: InspectorActions(setLayout: { stage.layout = $0 }), still: stage.still
                 )
             }
@@ -458,20 +477,31 @@ enum InspectorSnapshots {
     /// Changes the layout and captures what's on screen every 40 ms until it settles.
     @MainActor
     private static func filmed(_ data: Sample, from: TileLayout, to: TileLayout, _ size: CGSize, folder: URL, name: String,
-                               usage: ClaudeUsage? = nil, column: Bool = false, dark: Bool = false) {
+                               usage: ClaudeUsage? = nil, column: Bool = false, dark: Bool = false,
+                               back: (frame: Int, layout: TileLayout)? = nil, opening: Bool = false) {
         let stage = Stage(from)
         stage.usage = usage
+        // `opening`: the panel turned on (⌥⌘I) rather than a change of cards.
+        stage.floating = !opening
         let host = NSHostingView(rootView: StageView(stage: stage, data: data).frame(width: size.width, height: size.height))
         let window = offscreenWindow(host, size, dark: dark)
         RunLoop.current.run(until: Date().addingTimeInterval(0.4))
-        stage.request = InspectorLayoutRequest(layout: to)
+        if opening { stage.floating = true } else { stage.request = InspectorLayoutRequest(layout: to) }
         let start = Date()
         // `column`: only the cards' column, so every 40 ms frame is caught (a whole window
         // takes longer than a frame to capture), with each frame's time in `<name>.times`.
         let rect = column ? CGRect(x: size.width - 430, y: 0, width: 430, height: size.height) : nil
         var times: [String] = []
-        for frame in 0..<(column ? 16 : 14) {
-            RunLoop.current.run(until: start.addingTimeInterval(Double(frame) * 0.04))
+        // In slow motion (GOAT_SLOWMO) frames come 16 ms of real time apart, and as many
+        // as it takes to cover the same stretch.
+        let slow = Motion.slowMotion
+        let step = 0.04 * max(1, slow / 2.5)
+        let frames = Int((Double(column ? (back == nil ? 16 : 22) : 14) * slow * 0.04 / step).rounded())
+        let backFrame = back.map { Int((Double($0.frame) * slow * 0.04 / step).rounded()) }
+        for frame in 0..<frames {
+            RunLoop.current.run(until: start.addingTimeInterval(Double(frame) * step))
+            // `back`: the change turned back halfway, as a card that comes and goes at once.
+            if let back, frame == backFrame { stage.request = InspectorLayoutRequest(layout: back.layout) }
             times.append(String(format: "%02d %4.0f", frame, Date().timeIntervalSince(start) * 1000))
             capture(host, folder.appendingPathComponent(String(format: "%@-%02d.png", name, frame)), rect: rect)
         }
