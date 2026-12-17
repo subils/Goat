@@ -152,4 +152,15 @@ final class TabLayoutTests: XCTestCase {
         XCTAssertEqual(TabLayoutGeometry.neighbor(of: "r", in: root, direction: .left), "bl")
         XCTAssertEqual(TabLayoutGeometry.neighbor(of: "tl", in: root, direction: .right), "r")
     }
+
+    func testKeepingPrunesSplitsAsHerdrClosesPanes() {
+        let tree = LayoutNode.split(direction: .right, ratio: 0.5,
+                                    first: .pane(paneID: "a"),
+                                    second: .split(direction: .down, ratio: 0.3, first: .pane(paneID: "b"), second: .pane(paneID: "c")))
+        XCTAssertEqual(tree.keeping { _ in true }, tree)
+        XCTAssertEqual(tree.keeping { $0 != "b" },
+                       .split(direction: .right, ratio: 0.5, first: .pane(paneID: "a"), second: .pane(paneID: "c")))
+        XCTAssertEqual(tree.keeping { $0 == "a" }, .pane(paneID: "a"))
+        XCTAssertNil(tree.keeping { _ in false })
+    }
 }

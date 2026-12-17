@@ -120,14 +120,6 @@ extension View {
     }
 }
 
-extension AppModel {
-    /// Panes share the card area: each is then its own floating card, `Theme.cardGap` apart,
-    /// and the card behind them gives way to the window's material.
-    var showsPaneCards: Bool {
-        selectedShellID == nil && visibleTabLayout != nil
-    }
-}
-
 extension View {
     /// One of Aster's sidebar rows: 31 pt tall, 40 pt from the next, the selected one in a
     /// light pill. A row being dragged is solid and casts a little shadow over the others.

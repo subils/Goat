@@ -538,8 +538,8 @@ extension TileGeometry.Handle {
     var key: [Int] { path + [-1, index] }
 }
 
-/// The gap between two cards: empty, until the pointer is on it.
-private struct InspectorHandle: View {
+/// The gap between two cards: empty, until the pointer is on it. Split panes' gaps too.
+struct InspectorHandle: View {
     let axis: TileAxis
     let active: Bool
 

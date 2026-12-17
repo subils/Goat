@@ -29,6 +29,23 @@ public indirect enum LayoutNode: Codable, Sendable, Equatable {
 
     public var paneCount: Int { paneIDs.count }
 
+    /// The tree with only the panes `keep` says, each split that lost a side replaced by
+    /// the other, as herdr closes a pane. Nil when no pane is left.
+    public func keeping(_ keep: (String) -> Bool) -> LayoutNode? {
+        switch self {
+        case .pane(let paneID):
+            guard let paneID, keep(paneID) else { return nil }
+            return self
+        case .split(let direction, let ratio, let first, let second):
+            switch (first.keeping(keep), second.keeping(keep)) {
+            case let (first?, second?): return .split(direction: direction, ratio: ratio, first: first, second: second)
+            case let (first?, nil): return first
+            case let (nil, second?): return second
+            case (nil, nil): return nil
+            }
+        }
+    }
+
     private enum CodingKeys: String, CodingKey {
         case type
         case paneID = "pane_id"

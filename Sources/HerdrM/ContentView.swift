@@ -293,12 +293,23 @@ struct DetailView: View {
     @AppStorage(TerminalDefaults.tabLayoutKey) private var tabLayoutEnabled = true
     /// Local addition: Tasks and Agents beside a Claude session.
     @StateObject private var inspector = InspectorModel(usage: .shared)
+    /// Local addition: split panes as cards, and their motion (PaneCards.swift).
+    @State private var paneMotion = PaneCardMotion()
+    /// Where the cards are going while they move; the only state that carries the animation.
+    @State private var paneShown = PaneArrangement()
+    @State private var paneAreaSize: CGSize = .zero
+
+    /// What the terminal area draws now: the model's arrangement, or the one the cards
+    /// are moving to.
+    private var shownPanes: PaneArrangement {
+        paneMotion.arrangement(target: model.paneArrangement, shown: paneShown)
+    }
 
     var body: some View {
         // Local addition: the bar and the terminal are one tile among the inspector's
         // cards (InspectorHost); herdr's split panes stay inside that tile, as cards of
-        // their own when the tile's card gives way (`showsPaneCards`).
-        InspectorHost(model: model, inspector: inspector, terminalCard: !model.showsPaneCards) {
+        // their own when the tile's card gives way (a split on screen, PaneCards.swift).
+        InspectorHost(model: model, inspector: inspector, terminalCard: !paneCardsShown) {
             content
         }
         .onAppear { TurnWaitCenter.shared.attach(model) }
@@ -311,15 +322,16 @@ struct DetailView: View {
             titlebar
                 .zIndex(1)
             // The selected tab runs into the terminal below it, so no line there.
+            // Clipped a little outside, so split panes' cards keep their shadow at the edges.
+            // Their gap under the bar is in their frames (PaneArrangement.topInset).
             terminal
-                .clipped()
-                // Under the bar, the same gap a card keeps to the window's edge.
-                .padding(.top, model.showsPaneCards ? Theme.cardGap - (Aster.barZone - Aster.barTop - Aster.barHeight) : 0)
+                .clipShape(Rectangle().inset(by: -ui(4)))
                 .heldWidth(heldWidth)
                 .onAppear { model.showsTabLayout = tabLayoutEnabled }
                 .onAppear { folders.start(model) }
                 .onChange(of: model.visiblePaneRefs) { _, _ in folders.check() }
                 .onChange(of: model.selectedShellID) { _, _ in folders.check() }
+                .onChange(of: model.paneArrangement) { _, next in arrangementChanged(to: next) }
                 .onChange(of: tabLayoutEnabled) { _, enabled in model.showsTabLayout = enabled }
                 .onChange(of: model.selectedAttachedEntry?.id) { _, id in
                     if id == nil {
@@ -412,7 +424,7 @@ struct DetailView: View {
                     .allowsHitTesting(model.selectedShellID == session.id)
             }
         }
-        .background(Theme.terminalBackground.opacity(model.showsPaneCards ? 0 : 1))
+        .background(areaBackground)
         .overlay(alignment: .bottomTrailing) {
             // The attach side shows its own; this covers standalone shells.
             if uploadingAttachment, model.selectedShellID != nil { uploadIndicator }
@@ -432,7 +444,7 @@ struct DetailView: View {
                 // selection at the beginning of a terminal line. Keep padding
                 // structural so the retained terminal views keep their identity.
                 // Split tabs keep it inside the first pane's card instead (attachChild).
-                .padding(.leading, model.isClaudeHistorySelected && model.visibleTabLayout == nil
+                .padding(.leading, model.isClaudeHistorySelected && shownPanes.tree == nil
                     ? ConversationHistoryOverlay.reservedWidth : 0)
                 .overlay {
                     if model.isClaudeHistorySelected {
@@ -445,14 +457,14 @@ struct DetailView: View {
                             canReturnToLive: model.conversationCanReturnToLive,
                             onReturnToLive: { model.returnConversationToLive() }
                         )
-                        // Below the pane's header, when panes share the card and it has one.
-                        .padding(.top, model.visibleTabLayout != nil ? PaneHeader.height : 0)
+                        // Below the pane's header, when panes are cards and it has one.
+                        .padding(.top, shownPanes.tree != nil ? PaneArrangement.topInset + PaneHeader.height : 0)
                         .onAppear { model.setConversationHistoryVisible(true) }
                         .onDisappear { model.setConversationHistoryVisible(false) }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.terminalBackground)
+                .background(areaBackground)
                 .overlay(alignment: .bottomTrailing) {
                     if uploadingAttachment { uploadIndicator }
                 }
@@ -497,64 +509,161 @@ struct DetailView: View {
         }
     }
 
-    /// The gap between the cards of a tab layout's panes; also its drag area.
-    private static var paneGap: CGFloat { Theme.cardGap }
     private static let tabLayoutSpace = "tabLayout"
 
+    /// Behind a pane alone, the terminal's colour, as the card around it; nothing behind
+    /// split panes, whose gaps and corners show the window's glass. It fades with the card
+    /// around (`floatingCard(shown:)`), its bottom corners the card's.
+    private var areaBackground: some View {
+        UnevenRoundedRectangle(bottomLeadingRadius: Theme.cardRadius, bottomTrailingRadius: Theme.cardRadius,
+                               style: .continuous)
+            .fill(Theme.terminalBackground)
+            .opacity(paneCardsShown ? 0 : 1)
+            .animation(Motion.quick, value: paneCardsShown)
+    }
+
+    /// Panes are cards of their own: a split is shown, or its last panes are still
+    /// folding into one. The card around a pane alone (and the colour behind it) comes
+    /// back once the fold has settled, not as it starts, so it never covers the motion.
+    private var paneCardsShown: Bool {
+        shownPanes.tree != nil || (paneMotion.moving && paneMotion.settled.tree == nil)
+    }
+
     /// Every kept-alive attach in one structural position (see the identity note in
-    /// `attachedTerminal`). With a tab layout showing, the selected tab's panes take
-    /// the frames herdr's split tree gives them and the rest hide at full size; without
-    /// one, the selected pane fills the area as before. Only frames change here, never
-    /// identity, so a pane joining or leaving the tab re-sizes its neighbours without
-    /// re-attaching them.
+    /// `attachedTerminal`). With a split showing, the tab's panes are cards in the frames
+    /// herdr's split tree gives them and the rest hide at full size; without one, the
+    /// selected pane fills the area as before. Only frames change here, never identity, so
+    /// a pane joining or leaving the tab re-sizes its neighbours without re-attaching them.
+    /// A pane joining or leaving springs (PaneCards.swift); a pane closed leaves an empty
+    /// card that shrinks away as the others take the room.
     @ViewBuilder
     private func tabLayoutArea(selected entry: AppModel.AttachedEntry) -> some View {
         GeometryReader { proxy in
             let bounds = CGRect(origin: .zero, size: proxy.size)
-            let solved = model.visibleTabLayout.map {
-                TabLayoutGeometry.solve(
-                    $0.root, in: bounds, gap: Self.paneGap, overrides: model.visibleSplitOverrides
-                )
-            }
-            let frames = Dictionary(
-                (solved?.panes ?? []).map { ($0.paneID, $0.rect) },
-                uniquingKeysWith: { first, _ in first }
-            )
-            let visible = model.visiblePaneRefs
+            let shown = shownPanes
+            let overrides = paneMotion.moving ? [:] : model.visibleSplitOverrides
+            let frames = shown.frames(in: proxy.size, overrides: overrides)
+            let device = shown.deviceID ?? entry.device.id
+            let cards = shown.tree != nil
             // By entry id, not pane: a pane whose kind just changed has a new entry, and
             // the old one must not share its slot while the next snapshot prunes it.
-            let visibleIDs = Set(visible.compactMap { model.attachedEntry(for: $0)?.id })
+            let visibleIDs = Set(shown.paneIDs.compactMap {
+                model.attachedEntry(for: PaneRef(deviceID: device, paneID: $0))?.id
+            })
+            let attached = Set(model.attachSessions.filter { $0.device.id == device }.map(\.ref.paneID))
+            let cardIDs = Set((cards ? Array(frames.keys) : []) + Array(paneMotion.edges.keys)).sorted()
+            // Closed: its card empties at once (no last words from the terminal's end).
+            let leaving = Set(paneMotion.edges.keys).subtracting(paneMotion.settled.paneIDs)
             ZStack(alignment: .topLeading) {
+                // Every card of the arrangement, under its terminal and hidden by it while
+                // it has one. Kept by pane id across the motion, so a closed pane's card,
+                // its terminal gone with the pane (herdr drops it a moment after the click),
+                // goes on shrinking into its edge from where it was, instead of vanishing.
+                ForEach(cardIDs, id: \.self) { id in
+                    let rect = frames[id] ?? paneMotion.edges[id] ?? .zero
+                    Theme.terminalBackground
+                        .floatingCard()
+                        .opacity(attached.contains(id) && !leaving.contains(id) ? 0 : 1)
+                        .frame(width: rect.width, height: rect.height)
+                        .offset(x: rect.minX, y: rect.minY)
+                        .opacity(shown.paneIDs.contains(id) ? 1 : 0)
+                        .allowsHitTesting(false)
+                }
                 ForEach(model.attachSessions) { session in
-                    // Pane ids repeat across devices; only the selected device's tab is laid out.
-                    let rect = session.device.id == entry.device.id
-                        ? frames[session.ref.paneID] ?? bounds
-                        : bounds
+                    // Pane ids repeat across devices; only the shown device's tab is laid out.
+                    let onDevice = session.device.id == device
+                    let id = session.ref.paneID
+                    // A pane joining or leaving is at its edge while the arrangement shown
+                    // doesn't have it, so it grows out of it or shrinks into it.
+                    let edge = onDevice ? paneMotion.edges[id] : nil
+                    let rect = onDevice ? frames[id] ?? edge ?? bounds : bounds
+                    let visible = visibleIDs.contains(session.id)
                     attachChild(
                         session,
-                        isVisible: visibleIDs.contains(session.id),
+                        isVisible: visible,
                         isSelected: session.id == entry.id,
-                        inTabLayout: solved != nil,
+                        inTabLayout: cards || edge != nil,
+                        carded: paneCardsShown || edge != nil,
+                        held: onDevice ? paneMotion.held[id] : nil,
                         // The history column beside Claude starts below the header.
-                        headerOutset: model.isClaudeHistorySelected && rect.minX == 0 && rect.minY == 0
+                        headerOutset: model.isClaudeHistorySelected && cards && shown.tree?.paneIDs.first == id
                             ? ConversationHistoryOverlay.reservedWidth : 0
                     )
-                    .frame(width: rect.width, height: rect.height)
+                    .frame(width: rect.width, height: rect.height, alignment: .topLeading)
                     .offset(x: rect.minX, y: rect.minY)
+                    .opacity(visible && !(onDevice && leaving.contains(id)) ? 1 : 0)
+                    .allowsHitTesting(visible && !paneMotion.moving)
                 }
-                ForEach(solved?.dividers ?? [], id: \.path) { divider in
+                ForEach(shown.dividers(in: proxy.size, overrides: overrides), id: \.path) { divider in
                     PaneDivider(
                         divider: divider,
                         coordinateSpace: Self.tabLayoutSpace,
                         onDrag: { model.updateSplitDrag(path: divider.path, ratio: $0) },
                         onEnd: { model.endSplitDrag(path: divider.path, ratio: $0) }
                     )
-                    .frame(width: divider.rect.width, height: divider.rect.height)
-                    .offset(x: divider.rect.minX, y: divider.rect.minY)
+                    .allowsHitTesting(!paneMotion.moving)
+                    .zIndex(2)
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
             .coordinateSpace(name: Self.tabLayoutSpace)
+            .onChange(of: proxy.size, initial: true) { _, size in paneAreaSize = size }
+        }
+    }
+
+    /// The model's arrangement changed. Panes joining or leaving the tab on screen spring
+    /// to their places, each terminal held at the smaller of its two sizes until they have
+    /// settled; anything else (another tab, a divider, the window) shows at once.
+    private func arrangementChanged(to next: PaneArrangement) {
+        let from = paneMotion.moving ? paneShown : paneMotion.settled
+        let size = paneAreaSize
+        let sameTab = from.deviceID == next.deviceID && from.tabID == next.tabID && next.tabID != nil
+        guard from.moves(to: next) || (paneMotion.moving && sameTab && from != next),
+              Motion.move != nil, size.width > 0, size.height > 0
+        else {
+            if paneMotion.moving || paneMotion.settled != next {
+                Motion.instantly {
+                    paneMotion = PaneCardMotion(settled: next, generation: paneMotion.generation + 1)
+                    paneShown = next
+                }
+            }
+            return
+        }
+        let before = from.terminalSizes(in: size)
+        let after = next.terminalSizes(in: size)
+        // First, at once: the terminals held, and the panes joining put at their edge
+        // (still hidden), while the cards show where they start from.
+        Motion.instantly {
+            var motion = paneMotion
+            motion.settled = next
+            motion.held = PaneCardMotion.held(before: before, after: after, current: motion.moving ? motion.held : [:])
+            for id in next.paneIDs.subtracting(from.paneIDs) { motion.edges[id] = next.edge(of: id, in: size) }
+            for id in from.paneIDs.subtracting(next.paneIDs) { motion.edges[id] = from.edge(of: id, in: size) }
+            if !motion.moving { paneShown = from }
+            motion.moving = true
+            motion.generation += 1
+            paneMotion = motion
+        }
+        // Then the cards spring, from a frame that has drawn the joining panes at their
+        // edge: an animation runs between two drawn states.
+        let generation = paneMotion.generation
+        DispatchQueue.main.async {
+            guard paneMotion.generation == generation else { return }
+            withAnimation(Motion.move) { paneShown = next }
+            DispatchQueue.main.asyncAfter(deadline: .now() + InspectorTiling.settle) {
+                guard paneMotion.generation == generation else { return }
+                // Settled: the terminals take their final size, once.
+                Motion.instantly {
+                    var motion = paneMotion
+                    motion.held = [:]
+                    motion.edges = [:]
+                    paneMotion = motion
+                    paneShown = motion.settled
+                }
+                // Then, outside that, so the card around a pane alone fades in with
+                // `quick` (`paneCardsShown`) instead of popping.
+                paneMotion = PaneCardMotion(settled: paneMotion.settled, generation: generation + 1)
+            }
         }
     }
 
@@ -584,6 +693,8 @@ struct DetailView: View {
         isVisible: Bool,
         isSelected: Bool,
         inTabLayout: Bool,
+        carded: Bool? = nil,
+        held: CGSize? = nil,
         headerOutset: CGFloat
     ) -> some View {
         let attachmentCapabilities: AgentAttachmentCapabilities? = {
@@ -622,13 +733,22 @@ struct DetailView: View {
             }
         }
         .padding(.leading, inTabLayout ? headerOutset : 0)
+        // While split panes move, the terminal keeps the size it's held at (never resized
+        // on a frame of the motion); its card moves and resizes around it.
+        // `minWidth: 0` lets a card narrower than its held terminal (one growing out of
+        // its edge) stay that narrow and clip it, instead of growing to fit.
+        .frame(width: held?.width, height: held?.height, alignment: .topLeading)
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
         // Split tabs. The header quiets itself.
         .veiled(isVisible && inTabLayout && !isSelected)
         // A header only where panes share the card; one pane alone is named by the bar's pill.
-        .headed(when: inTabLayout, by: model.paneHeader(
-            for: session,
-            focused: isSelected
-        ).padding(.leading, inTabLayout ? 0 : -headerOutset))
+        // Laid out at least as wide as the terminal is held, so a card growing out of
+        // its edge brings its header in whole (the card clips it) instead of squeezed.
+        .headed(when: inTabLayout, by: Color.clear.frame(height: PaneHeader.height).overlay(alignment: .leading) {
+            model.paneHeader(for: session, focused: isSelected)
+                .padding(.leading, inTabLayout ? 0 : -headerOutset)
+                .frame(minWidth: held?.width, maxWidth: .infinity, alignment: .leading)
+        })
         // Ghostty's Metal layer is non-opaque (clear background), and the
         // `.opacity` below forces SwiftUI to composite this child offscreen —
         // where glyph anti-aliasing falls back to a transparent backdrop and
@@ -637,9 +757,9 @@ struct DetailView: View {
         // against, matching the pre-keep-alive single-view rendering.
         .background(Theme.terminalBackground)
         // Each pane of a split tab is its own card; the one without the keyboard is veiled.
-        .floatingCard(shown: inTabLayout)
-        .opacity(isVisible ? 1 : 0)
-        .allowsHitTesting(isVisible)
+        // Shown or hidden by the caller (tabLayoutArea), which fades panes in and out.
+        // `carded`: still a card while a split folds into this pane alone.
+        .floatingCard(shown: carded ?? inTabLayout)
     }
 
     /// ssh exits 255 for transport failures; everything else is the far end closing
@@ -718,7 +838,7 @@ struct TerminalReconnectOverlay: View {
     }
 }
 
-/// The gap between two panes' cards in a tab layout: no line, the resize cursor on hover,
+/// The gap between two panes' cards in a tab layout: no line, the resize cursor and a grabber on hover,
 /// and a drag sets the real herdr split ratio. Reports ratios, not positions, so the model can
 /// preview locally and commit with `layout.set_split_ratio` on release.
 private struct PaneDivider: View {
@@ -727,15 +847,25 @@ private struct PaneDivider: View {
     let coordinateSpace: String
     let onDrag: (Double) -> Void
     let onEnd: (Double) -> Void
+    @State private var hovered = false
+    @GestureState private var dragging = false
 
     var body: some View {
-        Color.clear
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // The gap between two cards is the handle, a little wider than the gap so it is
+        // easy to catch, with the right panel's grabber on hover (`InspectorHandle`).
+        let rect = divider.rect
+        let thickness = max(Theme.cardGap + ui(4), ui(12))
+        let frame = divider.direction == .right
+            ? rect.insetBy(dx: (rect.width - thickness) / 2, dy: 0)
+            : rect.insetBy(dx: 0, dy: (rect.height - thickness) / 2)
+        InspectorHandle(axis: divider.direction == .right ? .row : .column, active: hovered || dragging)
+            .frame(width: frame.width, height: frame.height)
             .contentShape(Rectangle())
             .gesture(
                 // A small threshold so a plain click on the gap does not begin a
                 // drag and fire a no-op `set_split_ratio` on release.
                 DragGesture(minimumDistance: 2, coordinateSpace: .named(coordinateSpace))
+                    .updating($dragging) { _, active, _ in active = true }
                     .onChanged { value in
                         onDrag(divider.ratio(at: value.location))
                     }
@@ -747,12 +877,15 @@ private struct PaneDivider: View {
             // vanish under the pointer when the tab's layout changes, and an
             // unbalanced push leaves the resize cursor stuck app-wide.
             .onHover { inside in
+                hovered = inside
                 if inside {
                     (divider.direction == .right ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown).set()
-                } else {
+                } else if !dragging {
                     NSCursor.arrow.set()
                 }
             }
+            .offset(x: frame.minX, y: frame.minY)
+            .accessibilityLabel("Resize panes")
     }
 }
 

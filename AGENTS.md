@@ -91,12 +91,53 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   - Floating cards (`floatingCard()`, tokens `Theme.floatingCard`, `cardEdge`,
     `cardShadow`, `cardRadius`, `cardShadowRadius/Y`, `cardGap`): the terminal's card, each
     pane of a split and any panel over the material (the inspector too) use them, so they
-    match. When panes share the card area (`AppModel.showsPaneCards`: a split tab, or a
-    shell beside the agent) the outer card fades and each pane is its own card, `cardGap`
-    apart (the card's margin to the window's edge), the bar then on the material. No line
-    between them: the drag that sets the share is in the gap, with the resize cursor, and
-    the pane without the keyboard is veiled. `floatingCard(shown:)` keeps the structure,
-    so terminals keep their sessions as panes split and join.
+    match. When panes share the card area (a split tab on screen: `PaneArrangement`, in
+    `PaneCards.swift`) the outer card fades and each pane is its own card, `cardGap` apart
+    (the card's margin to the window's edge, and the right panel's gap), the bar then on
+    the material, the same gap under it (`PaneArrangement.topInset`). Nothing is drawn
+    behind the panes: the gaps and the outer corners show the window's material, the
+    "liquid glass" (user, 17/12/2026: "els borders no són rodons i no ha de ser sòlid negre
+    a tot"; until then the area behind them was painted in the terminal's colour, so a
+    split was one dark block with square bottom corners and a thin line between panes).
+    The terminal area's own backgrounds (`DetailView.areaBackground`) are there only for a
+    pane alone, rounded at the bottom like the card and fading with it. No line between
+    panes: the gap is the handle, a little wider than the gap, with the resize cursor and
+    the right panel's grabber on hover (`InspectorHandle`, shared); the pane without the
+    keyboard is veiled. `floatingCard(shown:)` keeps the structure, so terminals keep
+    their sessions as panes split and join.
+  - Splitting and joining spring with `move` (user: "no és smooth"; `PaneCardMotion`,
+    `DetailView.arrangementChanged`). Only a change of panes within the tab on screen moves
+    (⌘D, a subagent opened from the Agents card, a pane closed, herdr's zoom); another
+    tab, a divider drag or the window resizing shows at once. The cards that stay slide and
+    resize to make room; a new card grows out of the edge on the far side of its slot from
+    the pane it was split from (`PaneArrangement.edge`), so its edge and its sibling's move
+    together, a gap apart, and cards never overlap; a closed pane's card shrinks into that
+    edge and fades as the neighbour takes the room, as an empty card. New and closing cards fade with the same spring. Each card
+    is drawn twice: with its terminal, and under it, by pane id, hidden while the
+    terminal is there (`tabLayoutArea`), so a card whose terminal goes mid-motion keeps
+    moving from where it was instead of vanishing. Folding into one pane, the panes
+    stay cards until the motion has settled (`paneCardsShown`); only then does the card
+    around a pane alone, and the colour behind it, fade in with `quick`, so neither
+    covers the fold.
+    Terminals are held at the smaller of their size before and after, taken at once, and
+    get their final size once the cards have settled (`InspectorTiling.settle`), as the
+    right panel's cards: each terminal resizes once per change (at the start when it
+    shrinks, at the end when it grows) and never on a frame of the motion, never spilling
+    out of its card; a new pane's terminal starts at its final size. The header is laid
+    out at least as wide as the held terminal, so a card growing in brings it whole. The
+    model's arrangement is pruned to the panes the last snapshot still has (a closed pane
+    leaves herdr's tree a moment before the new tree arrives: `LayoutNode.keeping`), and
+    a pane Goat closes itself (`AppModel.closePane`: the header's ✕, a subagent's row)
+    folds from the click (`closingPanes`), before herdr answers. A closing card is empty
+    from the start of its fold (its terminal hidden at once), so the line herdr's attach
+    prints as it ends ("terminal attach ended…") never shows. A
+    change the view hasn't taken in yet still draws the arrangement it starts from, so a
+    motion never begins with a frame of where it ends. The motion starts a turn after the
+    hold, from a frame that drew the new pane at its edge. With Reduce Motion everything
+    lands at once. Filmed off screen, frame by frame, against an isolated herdr server:
+    the kit and the films are in `~/Documents/Goat-publish/films/split-cards-2026-12-17`
+    (`kit/README.md` there; slow motion with `GOAT_SLOWMO`, real-speed checks of
+    main-thread gaps and terminal sizes with `GOAT_PROBE`).
   - Hover and press (`AsterRowButtonStyle`, `AsterIconButtonStyle`, `asterRow(pressed:)`,
     tiles): hover shows at once and fades out with `quick`; pressing adds a deeper wash
     (`Theme.rowPress`, `controlHover`, `controlOn`, `controlPress`) at once and lets go with
@@ -250,7 +291,7 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   backdrop of their own and no dividers.
   - The bar and the terminal are one tile, `.terminal` (DetailView's `content` inside
     `InspectorHost`). herdr's split panes stay inside that tile with herdr's own layout:
-    when they share it (`showsPaneCards`) the tile's card gives way (`terminalCard: false`)
+    when they share it (a split, `PaneCards.swift`) the tile's card gives way (`terminalCard: false`)
     and each pane is a card of its own under the bar, the pane header shown as before.
     Merging herdr's split tree into the tiling tree was left for later: herdr owns the
     split ratios and a pane's place, and two trees would have to agree on every move.

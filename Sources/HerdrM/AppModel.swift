@@ -124,6 +124,9 @@ final class AppModel: ObservableObject {
     /// mounted (hidden) so switching back preserves its scrollback and running
     /// state instead of re-attaching. Evicted when its pane closes.
     @Published var attachSessions: [AttachedEntry] = []
+    /// Local addition: panes Goat has asked herdr to close, until it has. A split's card
+    /// starts folding away at the click (PaneCards.swift), not when the snapshot comes.
+    @Published var closingPanes: Set<PaneRef> = []
 
     /// Keeps every visible pane's attach alive so switching back preserves its content.
     /// Runs synchronously inside the `selectedPane` assignment, so the kept-alive entry
@@ -1676,7 +1679,9 @@ final class AppModel: ObservableObject {
 
     func closePane(_ ref: PaneRef, selectAfter: PaneRef? = nil) {
         guard let device = device(ref.deviceID) else { return }
+        closingPanes.insert(ref)
         Task {
+            defer { closingPanes.remove(ref) }
             do {
                 try await service(for: device).closePane(paneID: ref.paneID)
                 if selectedPane == ref { selectedPane = selectAfter }
