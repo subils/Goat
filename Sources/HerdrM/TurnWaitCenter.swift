@@ -4,13 +4,15 @@ import HerdrKit
 import os
 
 // Local addition (not upstream): Return in Claude's own input box waits for the turn to
-// end (HerdrKit `TurnWait`). A plain Return pressed while Claude's turn runs (its own
-// state in `~/.claude/sessions/<pid>.json`, else herdr's) is kept from the terminal, so
-// the text stays in Claude's box as typed; once the turn is over, the user has stopped
-// typing and that has held for a moment, Goat presses Return in the pane (herdr's
-// `pane.send_keys`) and Claude takes it as a new prompt. A question meanwhile gets the
-// text stashed (⌃S) and put back. No UI. Nothing polls: herdr's events, file events on
-// Claude's process file and transcript, a key, or the one wake-up the hold asks for.
+// end (HerdrKit `TurnWait`). A plain Return pressed while Claude is surely in a turn (its
+// own state in `~/.claude/sessions/<pid>.json`, its transcript and herdr all agree) is
+// kept from the terminal, so the text stays in Claude's box as typed; once the turn is
+// over, the user has stopped typing and that has held for a moment, Goat presses Return
+// in the pane (herdr's `pane.send_keys`) and Claude takes it as a new prompt. A question
+// meanwhile gets the text stashed (⌃S) and put back. Any doubt lets Return through at
+// once. Off with Settings → General → "Wait for Claude's turn on Return". No other UI.
+// Nothing polls: herdr's events, file events on Claude's process file and transcript, a
+// key, or the one wake-up the hold asks for.
 
 /// Keys pressed in each agent terminal, for "the user is typing". Keyed as the terminal
 /// views are registered: the attach id without its kind, `<device>-<terminal>`
@@ -79,7 +81,17 @@ final class TurnWaitCenter {
         /// When the agent was last not found (a move between snapshots); dropped after
         /// `lostAfter`.
         var missingSince: Date?
+        /// When the box was last sent for (a read, a key): a hold stuck there longer than
+        /// `stuckAfter` lets the next Return through.
+        var busySince = Date()
     }
+
+    /// The setting (Settings → General), on unless turned off.
+    static let enabledKey = "turnWait.enabled"
+    static var isEnabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
+    /// A press being decided, or a send under way, for this long is stuck (herdr slow or
+    /// gone): the next Return goes straight through.
+    static let stuckAfter: TimeInterval = 3
 
     /// How long a hold whose agent is gone (closed pane, Claude quit) is kept.
     static let lostAfter: TimeInterval = 30
@@ -120,16 +132,28 @@ final class TurnWaitCenter {
     /// A plain Return in the terminal registered as `attachID`. True: Goat keeps it, and
     /// the terminal must not get it.
     func interceptReturn(attachID: String?) -> Bool {
+        guard Self.isEnabled else {
+            for key in Array(holds.keys) { drop(key, "turned off") }
+            return false
+        }
         guard let attachID, attachID.hasPrefix("agent-") else { return false }
         let key = TerminalTyping.stripKind(attachID)
         let entry = entry(forTyping: key)
         if let hold = holds[key] {
+            guard let entry else {
+                drop(key, "agent gone")
+                return false
+            }
             switch hold.wait.phase {
             case .pressed, .checking:
-                return true // being decided, or about to be sent: once is enough
+                // Being decided, or about to be sent: once is enough. Unless it's stuck.
+                guard Date().timeIntervalSince(hold.busySince) < Self.stuckAfter else {
+                    drop(key, "stuck, Return let through")
+                    return false
+                }
+                return true
             case .waiting, .settling:
-                guard let entry else { return false }
-                switch TurnWait.again(signals(key, entry, watch: true), now: Date()) {
+                switch TurnWait.again(signals(key, entry, watch: true)) {
                 case .keep:
                     return true // one Return sends it all
                 case .forwardIfQuestion:
@@ -138,14 +162,12 @@ final class TurnWaitCenter {
                     Task { await forwardIfQuestion(key) }
                     return true
                 case .release:
-                    drop(key, "sent by the user") // the turn is over: Return goes as usual
-                    return false
-                case .pass:
+                    drop(key, "sent by the user") // the turn is over or unsure: Return goes as usual
                     return false
                 }
             }
         }
-        guard let entry, Self.isClaude(entry), TurnWait.holds(signals(key, entry, watch: false), now: Date()) else { return false }
+        guard let entry, Self.isClaude(entry), TurnWait.holds(signals(key, entry, watch: false)) else { return false }
         holds[key] = Hold()
         log.notice("press held \(key, privacy: .public)")
         let draft = TerminalTyping.states[key]?.draft ?? false
@@ -153,10 +175,10 @@ final class TurnWaitCenter {
         return true
     }
 
-    /// What the hold looks at. On this Mac: Claude's own state (its process file, watched
-    /// while a hold has it, else read now), and without it the transcript's turn, for
-    /// herdr's idle between two tool calls. Reads happen only for a Return in a Claude
-    /// pane, or while a Return is held.
+    /// What the hold looks at. On this Mac: Claude's own state (its process file) and the
+    /// transcript's turn, watched while a hold has them, else read now. Another Mac, or no
+    /// session herdr knows of, leaves both unknown: nothing is held there. Reads happen
+    /// only for a Return in a Claude pane, or while a Return is held.
     private func signals(_ key: String, _ entry: AppModel.AgentEntry, watch: Bool) -> TurnWaitSignals {
         var signals = TurnWaitSignals(status: entry.agent.status)
         signals.lastKeystroke = TerminalTyping.states[key]?.last
@@ -170,14 +192,12 @@ final class TurnWaitCenter {
         } else if let url = processURL(session) {
             signals.claude = ClaudeState.read(url)
         }
-        guard signals.claude == nil else { return signals }
+        // Without Claude's word (or with it saying idle) the transcript can't make a turn.
+        guard let claude = signals.claude, claude != .idle else { return signals }
         if watchers[key]?.session == session, let turn = turns[key] {
             signals.turnOpen = turn.open
-            signals.transcriptChanged = turn.changed
-        } else if signals.status == .idle || signals.status == .done, let url = transcriptURL(session) {
-            let turn = ClaudeTurnTracker.peek(url: url)
-            signals.turnOpen = turn.open
-            signals.transcriptChanged = turn.changed
+        } else if let url = transcriptURL(session) {
+            signals.turnOpen = ClaudeTurnTracker.peek(url: url).open
         }
         return signals
     }
@@ -266,6 +286,7 @@ final class TurnWaitCenter {
 
     private func evaluate(_ key: String) {
         guard var hold = holds[key] else { return }
+        guard Self.isEnabled else { drop(key, "turned off"); return }
         let now = Date()
         guard let entry = entry(forTyping: key) else {
             let since = hold.missingSince ?? now
@@ -283,10 +304,13 @@ final class TurnWaitCenter {
         case .wake(let date): wake(key, at: date)
         case .check:
             wakes.removeValue(forKey: key)?.cancel()
+            holds[key]?.busySince = now
             Task { await send(key) }
         case .stash:
+            holds[key]?.busySince = now
             Task { await stash(key) }
         case .restore:
+            holds[key]?.busySince = now
             Task { await restore(key) }
         }
     }
@@ -355,8 +379,11 @@ final class TurnWaitCenter {
         case .disarm:
             drop(key, "box empty at the end of the turn")
         case .wait:
+            if holds[key]?.wait.boxNotReady(now: Date()) == true {
+                drop(key, "no box to send from")
+                return
+            }
             log.notice("not yet \(key, privacy: .public) box \(String(describing: box), privacy: .public)")
-            holds[key]?.wait.checked()
             wake(key, at: Date().addingTimeInterval(TurnWait.recheck))
         }
     }

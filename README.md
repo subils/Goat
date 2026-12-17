@@ -72,8 +72,9 @@ click. Each one runs in its real terminal.
   marketplace in place of `image-preview@better-claude`.
 - **Return waits for Claude to finish.** Press Return in Claude Code while it
   works and your message stays in its box until Claude has answered, then goes in
-  as a new prompt, instead of slipping into the running turn. No buttons: idle or
-  at a question, Return works as always.
+  as a new prompt, instead of slipping into the running turn. No buttons: idle,
+  at a question or whenever Goat isn't sure, Return works as always. Off in
+  Settings → General.
 - **Your agents outlive the window.** Quit Goat and they keep working. Other
   machines join over SSH.
 

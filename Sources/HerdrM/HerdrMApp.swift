@@ -412,6 +412,7 @@ struct TerminalSettingsView: View {
 struct GeneralSettingsView: View {
     @AppStorage("app.theme") private var themePreference = "system"
     @AppStorage(AgentSound.key) private var sound = true
+    @AppStorage(TurnWaitCenter.enabledKey) private var waitForTurn = true
 
     var body: some View {
         Form {
@@ -440,6 +441,10 @@ struct GeneralSettingsView: View {
             }
 
             Toggle("Play a sound when an agent finishes or needs you", isOn: $sound)
+
+            // Return pressed while Claude works is sent when its turn ends (TurnWaitCenter).
+            Toggle("Wait for Claude's turn on Return", isOn: $waitForTurn)
+                .accessibilityIdentifier("settings.waitForTurn")
         }
         .padding(ui(20))
     }

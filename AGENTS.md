@@ -563,18 +563,25 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   `prompt.submit` hook has a 10 s budget (it can't hold a prompt for a turn); dropping the
   prompt and resubmitting it with `$.prompt.submit` loses pasted images and `@` mentions
   and frames it as the plugin's. So Goat keeps the key:
-  - What "the turn runs" means: Claude's own state in `~/.claude/sessions/<pid>.json`
-    (`status`: `busy` for the whole turn, `waiting` at a question or permission prompt,
-    `idle`; `ClaudeState`), which changes before herdr's and never shows idle between two
-    tool calls. herdr's state does (200 ms often, once 22 s while Claude prepared a
-    permission prompt), and herdr says idle at a question drawn over a draft. Without
-    Claude's file (another machine, no session reported): herdr's state, with the
-    transcript's open turn (`ClaudeTurnTracker`: a prompt opens it, `turn_duration` or
-    "[Request interrupted by user" closes it; trusted for `staleTranscript` 20 s) for its
-    idle between tools. The file is read at a press, and watched (vnode, written in place)
-    while a Return is held.
+  - Fail-safe first (after build 672 broke Enter, below): a Return is held only when every
+    source agrees Claude is in a turn; anything unknown, unreadable or idle lets it through
+    at once, as before Goat touched Return. Settings → General → "Wait for Claude's turn on
+    Return" (`turnWait.enabled`, default on) turns it all off; turning it off drops any
+    hold (the text stays in the box).
+  - What "in a turn" means (`TurnWait.inTurn`): Claude's own state in
+    `~/.claude/sessions/<pid>.json` (`ClaudeState`) says `busy` or `waiting` (question,
+    permission prompt) AND the transcript has a turn open (`ClaudeTurnTracker`: a prompt
+    opens it, `turn_duration` or "[Request interrupted by user" closes it). Neither alone:
+    `busy` stays on while a background agent runs after the turn ("Waiting for 1
+    background agent to finish"), when Claude takes a new prompt at once; with a background
+    command the file says `shell` (unknown, so no); an open transcript alone can be a turn
+    that ended without its mark. No process file (another machine, a session herdr doesn't
+    report, a file gone) means no. At the press herdr must also say working or blocked
+    (`TurnWait.holds`): its idle, done or unknown lets the Return through, even for its
+    200 ms idle between two tool calls (then it goes to Claude as it always did). The file
+    and transcript are read at a press, and watched (vnode) while a Return is held.
   - A plain Return (or keypad Enter; no ⇧ ⌥ ⌃ ⌘, no IME composition) in a Claude agent's
-    terminal while the turn runs (busy or waiting) is not given to the terminal (its key-up
+    terminal while it is in a turn (`holds`) is not given to the terminal (its key-up
     neither): the text stays in Claude's box as typed. herdr's `pane.read` (`recent`, 80
     rows, `strip_ansi: false`) is read at once and `ClaudePromptBox.read` finds the box:
     the `❯` line with a no-break space after it (transcript prompts have a plain space)
@@ -582,13 +589,13 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     text. Typed text arms the hold; an empty box (a draft just typed may be late to draw:
     two retries 80 ms apart), a `/` command (Claude's own, some run at once), a list open
     for `/` or `@` (rows touching the box: under it inline, over it fullscreen) or no box
-    (a question drawn) get the Return at once with `pane.send_keys enter`, as before.
-    Idle, done or unknown: never held.
-  - Armed (`TurnWait.step`): waits for the turn to end, no key for `typingQuiet` (1.5 s),
-    all held for `settle` (1.5 s); then reads the box again: text there gets
-    `pane.send_keys enter` (one Return sends everything typed meanwhile), an empty box (or
-    only a suggestion) drops the hold, an open list or no box waits (`recheck` 2 s, or the
-    next change).
+    (a question drawn, or a read that failed) get the Return at once with `pane.send_keys
+    enter`, as before.
+  - Armed (`TurnWait.step`): waits while `inTurn` (herdr's flicker doesn't end it), then
+    for no key for `typingQuiet` (1.5 s), all held for `settle` (1.5 s); then reads the box
+    again: text there gets `pane.send_keys enter` (one Return sends everything typed
+    meanwhile), an empty box (or only a suggestion) drops the hold, an open list or no box
+    waits (`recheck` 2 s, or the next change) and gives up after `boxPatience` (10 s).
   - A question while held: Claude 2.1.351 draws it over a non-empty box and won't take an
     answer ("Send or clear your message to answer · ctrl+s to stash"; a plain Return there
     would queue the text into the turn). So Goat stashes the text (`pane.send_keys
@@ -598,8 +605,10 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     at a question is held for the few milliseconds the box takes to read, then forwarded
     when no held text is there (Claude says `waiting` seconds before the question is drawn:
     a Return let through then went into the box and the turn).
-  - Return again while armed: nothing more while the turn runs; once it is over it goes
-    through as usual and is the send. There is no "send now anyway" double press (simpler,
+  - Return again while armed (`TurnWait.again`): nothing more while `holds` says so; as
+    soon as it doesn't (turn over, or any doubt) it goes through as usual and drops the
+    hold. A press still being decided or sent for more than `stuckAfter` (3 s: herdr slow
+    or gone) lets the next Return through too. There is no "send now anyway" double press (simpler,
     and a habitual double Return would steer by accident): Esc interrupts the turn, and
     the held text goes as soon as it has ended.
   - Any key in a held terminal reads the box `clearCheckDelay` (0.4 s) later: emptied
@@ -622,9 +631,27 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     at once; an empty Return mid-turn passed; ⌃U dropped a hold; typing after the turn
     ended delayed the send and went with it. `pane.read` keeps SGR only with
     `strip_ansi: false` (the CLI's `--format ansi` strips it; `--ansi` keeps it).
-  - Left as is: on another machine (no process file) a question drawn over a held draft
-    isn't seen (herdr says idle), so the hold may send into it after the transcript goes
-    stale; bash mode (`!`) and memory (`#`) lines are held like any text.
+  - Build 672 (ceb5791) broke Enter in the user's main session ("no puede enviar con
+    Enter, se quedan bugeadas"), found 17/12/2026: that session runs background agents most
+    of the day, so after each turn its process file said `busy` and herdr `working`, and
+    Goat held every Return there until all agents had finished. The real log (pid of
+    `/Applications/Goat.app`) shows holds on that one pane only; the other entries quoted
+    from the log came from the test probe (`turnwaitprobe`), and the user's other sessions,
+    idle, passed (a session started under 672 took its first prompt). Reproduced in the kit
+    with 672 (held, prompt left in the box) and fixed (passes, Claude answers at once).
+  - Checked again 17/12/2026 with the fail-safe rules, Claude Code 2.1.351 with the user's
+    plugins (goat-panel, image-preview…) and prompt suggestions on, fullscreen view, three
+    sessions: Return during "Waiting for 1 background agent" passes; a Return mid-turn is
+    held and sent after `turn_duration`, also in a session reopened with `--resume` (same
+    session id, new process file) and with Goat restarted mid-turn; idle panes pass; with
+    the process file gone a Return passes (Claude absorbs it into the turn, as natively);
+    the setting off passes, and turned off mid-hold drops the hold; a permission prompt
+    over a held draft (goat-panel TaskCreate) still stashes, answers and restores. The faint
+    "Try …" suggestion reads as an empty box and the grey `❯` mid-turn doesn't hide typed
+    text (`testTheUsersScreens`).
+  - Left as is: herdr's idle at the press (between tool calls, or its 22 s once before a
+    permission prompt) lets a Return go natively into the turn; on another machine nothing
+    is held; bash mode (`!`) and memory (`#`) lines are held like any text.
 - `Sources/HerdrM/WorkspaceSidebar.swift`: the pinned tiles, spaces with a colour, agents
   of every space in one flat list, most urgent first (needs input, done, working), idle
   ones folded into an "Idle 3" row at the end (`sidebar.idleCollapsed`); no status headers
@@ -752,7 +779,8 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     (Codex's `48;2;30;30;30` box, dark diff backgrounds) so it stays readable on white.
     Ghostty's catalog themes don't cover that: they fix the palette, not 24-bit colours.
 - The polish of 17/12/2026 ("acaba de perfilar toda la app… cosas que no son
-  necesarias"): Settings is two panes, General (theme, interface size, sound) and
+  necesarias"): Settings is two panes, General (theme, interface size, sound, and since
+  the turn-wait fix "Wait for Claude's turn on Return") and
   Terminal (theme, size, Option as Meta). Gone: the About pane (the app menu's About Goat
   is the same panel), the tab-panes switch (it was the View menu's Terminal › Show Tab
   Panes, ⇧⌘L, twice), *Use herdr status symbols* (with the calmer agent list only ⌘K

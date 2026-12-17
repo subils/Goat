@@ -203,10 +203,12 @@ private extension String {
 // MARK: - The held Return
 
 /// Claude Code's own word on its main loop, in `~/.claude/sessions/<pid>.json`
-/// (`status`): busy for the whole turn, tool calls and waits for the model included,
-/// waiting at a question or a permission prompt, idle once the turn is over. It changes
-/// before herdr's state does, and never shows idle between two tool calls, as herdr's can
-/// (seen for 22 s while Claude prepared a permission prompt).
+/// (`status`): busy while it works, waiting at a question or a permission prompt, idle
+/// otherwise. Busy is not "in a turn": it stays busy while a background agent runs after
+/// the turn has ended ("Waiting for 1 background agent to finish"), when Claude takes a
+/// new prompt at once (seen 17/12/2026, Claude Code 2.1.351). With a background command
+/// it says "shell", which is none of these (nil). So it only counts together with the
+/// transcript (`TurnWait.inTurn`).
 public enum ClaudeState: String, Equatable, Sendable {
     case busy, waiting, idle
 
@@ -245,48 +247,41 @@ public enum ClaudeState: String, Equatable, Sendable {
 public struct TurnWaitSignals: Equatable, Sendable {
     /// herdr's state for the pane.
     public var status: AgentStatus
-    /// Claude Code's own state, when its process file is on this Mac. It wins over
-    /// herdr's state and the transcript.
+    /// Claude Code's own state, when its process file is on this Mac and says one of the
+    /// three known words.
     public var claude: ClaudeState?
     /// From the transcript: a prompt with no end of turn after it. Nil when there is no
-    /// transcript to read (another machine, no session yet).
+    /// transcript to read (another machine, no session yet, a session herdr hasn't heard of).
     public var turnOpen: Bool?
-    /// When the transcript last grew.
-    public var transcriptChanged: Date?
     /// The last key pressed in the agent's terminal.
     public var lastKeystroke: Date?
 
     public init(status: AgentStatus, claude: ClaudeState? = nil, turnOpen: Bool? = nil,
-                transcriptChanged: Date? = nil, lastKeystroke: Date? = nil) {
+                lastKeystroke: Date? = nil) {
         self.status = status
         self.claude = claude
         self.turnOpen = turnOpen
-        self.transcriptChanged = transcriptChanged
         self.lastKeystroke = lastKeystroke
-    }
-
-    /// The agent's state: Claude's own when known, else herdr's.
-    public var state: AgentStatus {
-        switch claude {
-        case .busy: return .working
-        case .waiting: return .blocked
-        case .idle: return .idle
-        case nil: return status
-        }
     }
 }
 
 /// One Return held for one agent terminal, from the press to the moment Goat presses it.
 ///
-/// - At the press (`holds`): only a plain Return in a Claude pane whose turn runs is taken
-///   (Claude's own state when known, else herdr's and the transcript's); every other key,
-///   and Return at any other moment, goes straight through.
-/// - Then the box is read (`verdict`): typed text arms the hold; an empty box, a picker,
-///   a slash command or no box at all (a question) gets the Return at once, as before.
-/// - Armed (`step`): it waits for the turn to end (Claude idle; without its word, herdr
-///   idle or done and the transcript's turn closed), for the user to stop typing (`typingQuiet`) and for all of that to hold
-///   for `settle`; then the box is read again (`atSend`): text there is sent, an empty box
-///   disarms (the user cleared it), anything else waits on.
+/// Fail-safe first: a Return is only ever held when every source agrees that Claude is in
+/// a turn (`holds`). Anything unknown, unreadable or idle lets it through at once, as
+/// before Goat touched Return.
+///
+/// - At the press (`holds`): Claude's process file says busy (or waiting at a question),
+///   its transcript has a turn open, and herdr says working (or blocked). Then the box is
+///   read (`verdict`): typed text arms the hold; an empty box, a picker, a slash command,
+///   no box (a question) or a failed read gets the Return at once.
+/// - Armed (`step`): it waits while Claude and the transcript both say the turn runs
+///   (`inTurn`); once either says otherwise, and the user has stopped typing
+///   (`typingQuiet`), and that has held for `settle`, the box is read again (`atSend`):
+///   text there is sent, an empty box disarms (the user cleared it); no box (a question,
+///   a picker) is looked at again, and given up after `boxPatience`.
+/// - A Return pressed again (`again`): kept while the turn runs, given to a question,
+///   and let through (dropping the hold) as soon as the turn isn't sure.
 public struct TurnWait: Equatable, Sendable {
     /// After the turn ends, how long it must stay ended before Return goes. Claude Code can
     /// go idle for a moment between a turn and a background agent's report; this rides
@@ -294,13 +289,12 @@ public struct TurnWait: Equatable, Sendable {
     public static let settle: TimeInterval = 1.5
     /// Keys pressed this recently hold the send: whatever is being typed goes with it.
     public static let typingQuiet: TimeInterval = 1.5
-    /// A transcript that says "turn open" but hasn't grown for this long is not trusted
-    /// over herdr's idle: a turn that ended without its end mark (an API error, a local
-    /// command) mustn't hold the Return for good.
-    public static let staleTranscript: TimeInterval = 20
     /// A box that can't take the Return yet (a question on screen, a picker open) is read
     /// again after this, or at the next change.
     public static let recheck: TimeInterval = 2
+    /// The turn is over but no box can be read for this long: the hold gives up (the text
+    /// stays in Claude's box, and the next Return goes straight through).
+    public static let boxPatience: TimeInterval = 10
 
     public enum Phase: Equatable, Sendable {
         /// Just pressed: the box is being read to see whether to hold at all.
@@ -348,46 +342,50 @@ public struct TurnWait: Equatable, Sendable {
     public private(set) var phase: Phase = .pressed
     /// The held text is in Claude's stash while a question is answered.
     public private(set) var stashed = false
+    /// Since when the turn has been over with no box to read (`boxNotReady`).
+    public private(set) var boxMissingSince: Date?
 
     public init() {}
+
+    // MARK: Is Claude in a turn?
+
+    /// Claude's own state and its transcript agree that a turn runs: busy or waiting at a
+    /// question, and a prompt with no end of turn after it. Either one unknown or saying
+    /// otherwise is "no": busy alone is also a background agent after the turn, and an open
+    /// transcript alone can be a turn that ended without its mark.
+    public static func inTurn(_ signals: TurnWaitSignals) -> Bool {
+        guard let claude = signals.claude, claude != .idle else { return false }
+        return signals.turnOpen == true
+    }
 
     // MARK: The press
 
     /// Whether a plain Return in a Claude pane is held at all, until the box is read: only
-    /// while the turn runs. Working, or at a question (blocked): Claude says it waits a few
-    /// seconds before the question is drawn, and a Return then would go to the box. Read,
-    /// the box decides (`verdict`): a question on screen has no box, so its Return goes on.
-    /// herdr's idle with the transcript's turn open and fresh holds too (herdr shows idle
-    /// for a moment between two tool calls); with nothing known it goes through.
-    public static func holds(_ signals: TurnWaitSignals, now: Date) -> Bool {
-        switch signals.state {
+    /// when `inTurn` and herdr agree (working, or blocked at a question, where Claude says
+    /// waiting a few seconds before the question is drawn and a Return would go to the
+    /// box). herdr idle, done or unknown lets it through, even for a moment between two
+    /// tool calls: then it goes to Claude as it always did.
+    public static func holds(_ signals: TurnWaitSignals) -> Bool {
+        guard inTurn(signals) else { return false }
+        switch signals.status {
         case .working, .blocked: return true
-        case .unknown: return false
-        case .idle, .done: return busy(signals, now: now)
+        case .idle, .done, .unknown: return false
         }
     }
 
-    /// A Return pressed again while held: kept while the turn runs, except that a
-    /// question gets it once the box is read (`forwards`: no held text in the box, which
-    /// `stash` moved aside, so Return answers the question).
+    /// A Return pressed again while held.
     public enum Again: Equatable, Sendable {
         /// Nothing more: the held one sends it all.
         case keep
         /// Read the box: a question drawn there takes the Return, else keep it.
         case forwardIfQuestion
-        /// The turn is over: the Return goes as usual, and the hold with it.
+        /// The turn is over, or not sure: the Return goes as usual, and the hold with it.
         case release
-        /// Not known: the Return goes, the hold stays.
-        case pass
     }
 
-    public static func again(_ signals: TurnWaitSignals, now: Date) -> Again {
-        switch signals.state {
-        case .working: return .keep
-        case .blocked: return .forwardIfQuestion
-        case .unknown: return .pass
-        case .idle, .done: return busy(signals, now: now) ? .keep : .release
-        }
+    public static func again(_ signals: TurnWaitSignals) -> Again {
+        guard holds(signals) else { return .release }
+        return signals.claude == .waiting || signals.status == .blocked ? .forwardIfQuestion : .keep
     }
 
     /// After `forwardIfQuestion`: whether the box read lets the Return through.
@@ -399,7 +397,8 @@ public struct TurnWait: Equatable, Sendable {
     }
 
     /// What the box shows at the press decides between holding and letting it through.
-    /// Slash commands are Claude's own (some run at once mid-turn), so they pass.
+    /// Slash commands are Claude's own (some run at once mid-turn), so they pass; so does
+    /// anything that isn't plainly typed text (`absent` is also a read that failed).
     public static func verdict(_ box: ClaudePromptBox) -> Verdict {
         guard case .typed(let text) = box, !text.hasPrefix("/") else { return .pass }
         return .arm
@@ -409,22 +408,13 @@ public struct TurnWait: Equatable, Sendable {
 
     // MARK: Waiting for the turn
 
-    /// Whether the agent is in a turn.
-    public static func busy(_ signals: TurnWaitSignals, now: Date) -> Bool {
-        if let claude = signals.claude { return claude == .busy }
-        if signals.status == .working { return true }
-        if signals.turnOpen == true, let changed = signals.transcriptChanged,
-           now.timeIntervalSince(changed) < staleTranscript { return true }
-        return false
-    }
-
     /// One look at the agent. Call it whenever a signal changes and when a `wake` is due.
     public mutating func step(_ signals: TurnWaitSignals, now: Date) -> Action {
         switch phase {
         case .pressed, .checking: return .none
         case .waiting, .settling: break
         }
-        if signals.state == .blocked {
+        if signals.claude == .waiting {
             // A question: its Return goes through. The held text mustn't block it.
             if stashed { phase = .waiting; return .none }
             phase = .checking
@@ -434,12 +424,7 @@ public struct TurnWait: Equatable, Sendable {
             phase = .checking
             return .restore
         }
-        if Self.busy(signals, now: now) {
-            phase = .waiting
-            return staleWake(signals)
-        }
-        if signals.state == .unknown {
-            // Nothing known: wait for the next change.
+        if Self.inTurn(signals) {
             phase = .waiting
             return .none
         }
@@ -466,8 +451,17 @@ public struct TurnWait: Equatable, Sendable {
         }
     }
 
-    /// The box was read (`atSend` said `wait`), or the send failed: back to waiting.
+    /// The send failed: back to waiting.
     public mutating func checked() { phase = .waiting }
+
+    /// `atSend` said `wait`: back to waiting. True once no box has been readable for
+    /// `boxPatience`: give up.
+    public mutating func boxNotReady(now: Date) -> Bool {
+        phase = .waiting
+        let since = boxMissingSince ?? now
+        boxMissingSince = since
+        return now.timeIntervalSince(since) >= Self.boxPatience
+    }
 
     /// After `stash`: whether the text went to Claude's stash (no text, nothing to stash).
     public mutating func stashDone(_ didStash: Bool) {
@@ -505,14 +499,6 @@ public struct TurnWait: Equatable, Sendable {
         case .typed: return .keepTyped
         case .absent, .picker: return .later
         }
-    }
-
-    /// Busy only because the transcript says a turn is open: look again once that can no
-    /// longer be trusted, as a turn that ended without its mark never says so.
-    private func staleWake(_ signals: TurnWaitSignals) -> Action {
-        guard signals.claude == nil, signals.status != .working, signals.turnOpen == true,
-              let changed = signals.transcriptChanged else { return .none }
-        return .wake(changed.addingTimeInterval(Self.staleTranscript))
     }
 }
 

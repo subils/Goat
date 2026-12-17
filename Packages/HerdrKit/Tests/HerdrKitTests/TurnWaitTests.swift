@@ -4,9 +4,13 @@ import XCTest
 final class TurnWaitTests: XCTestCase {
     private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
     private func at(_ seconds: TimeInterval) -> Date { t0.addingTimeInterval(seconds) }
-    private func signals(_ status: AgentStatus, claude: ClaudeState? = nil, open: Bool? = nil, changed: TimeInterval? = nil,
+    private func signals(_ status: AgentStatus, claude: ClaudeState? = nil, open: Bool? = nil,
                          key: TimeInterval? = nil) -> TurnWaitSignals {
-        TurnWaitSignals(status: status, claude: claude, turnOpen: open, transcriptChanged: changed.map(at), lastKeystroke: key.map(at))
+        TurnWaitSignals(status: status, claude: claude, turnOpen: open, lastKeystroke: key.map(at))
+    }
+    /// All three sources agree that a turn runs.
+    private func turn(_ status: AgentStatus = .working, claude: ClaudeState = .busy, key: TimeInterval? = nil) -> TurnWaitSignals {
+        signals(status, claude: claude, open: true, key: key)
     }
 
     // MARK: Screens, as herdr's pane.read gives them with colours kept (shortened rules)
@@ -48,6 +52,19 @@ final class TurnWaitTests: XCTestCase {
         XCTAssertEqual(ClaudePromptBox.read(Self.box(["\(Self.esc)[38;2;253;93;177m! ls\(Self.esc)[0m"])), .typed("! ls"))
     }
 
+    // Screens taken from Claude Code 2.1.351 with the user's plugins and prompt suggestions
+    // on (17/12/2026): the suggestion is faint (SGR 2) after the prompt; mid-turn the
+    // prompt mark itself is grey and the typed text plain.
+    func testTheUsersScreens() {
+        let rows = { (line: String) in
+            ["⏺ Done.", "", Self.labelled, line, Self.rule, Self.footer].map { $0 + "\r" }.joined(separator: "\n")
+        }
+        XCTAssertEqual(ClaudePromptBox.read(rows("❯\u{00A0}\(Self.esc)[0m\(Self.esc)[2mTry \"fix typecheck errors\"\(Self.esc)[0m")), .empty)
+        XCTAssertEqual(ClaudePromptBox.read(rows("\(Self.esc)[0m\(Self.esc)[38;2;168;168;168m❯\u{00A0}\(Self.esc)[0mmid draft words")),
+                       .typed("mid draft words"))
+        XCTAssertEqual(ClaudePromptBox.read(rows("❯\u{00A0}hello draft")), .typed("hello draft"))
+    }
+
     func testPickersOverOrUnderTheBox() {
         // Inline view: the list replaces the footer under the box.
         let slashBelow = ["    /update-config                Change settings", "    /add-dir                      Add a working directory"]
@@ -74,36 +91,33 @@ final class TurnWaitTests: XCTestCase {
 
     // MARK: The press
 
-    func testOnlyAWorkingClaudeHoldsReturn() {
-        XCTAssertTrue(TurnWait.holds(signals(.working), now: t0))
-        XCTAssertTrue(TurnWait.holds(signals(.blocked), now: t0), "held until the box shows the question is drawn")
-        for status in [AgentStatus.idle, .done, .unknown] {
-            XCTAssertFalse(TurnWait.holds(signals(status), now: t0), "\(status)")
-        }
-        // herdr shows idle for a moment between two tool calls: the open turn still holds.
-        XCTAssertTrue(TurnWait.holds(signals(.idle, open: true, changed: -2), now: t0))
-        XCTAssertFalse(TurnWait.holds(signals(.idle, open: true, changed: -30), now: t0), "stale: herdr's idle wins")
-        XCTAssertFalse(TurnWait.holds(signals(.idle, open: false, changed: -1), now: t0))
+    func testOnlyASureTurnHoldsReturn() {
+        XCTAssertTrue(TurnWait.holds(turn()))
+        XCTAssertTrue(TurnWait.holds(turn(.blocked, claude: .waiting)), "held until the box shows the question is drawn")
+        XCTAssertTrue(TurnWait.holds(turn(.working, claude: .waiting)), "Claude says waiting before herdr does")
         XCTAssertEqual(TurnWait.verdict(.typed("also check the docs")), .arm)
         XCTAssertEqual(TurnWait.verdict(.typed("/compact")), .pass, "slash commands are Claude's own")
         XCTAssertEqual(TurnWait.verdict(.empty), .pass)
         XCTAssertEqual(TurnWait.verdict(.picker), .pass, "Return picks from the list")
-        XCTAssertEqual(TurnWait.verdict(.absent), .pass, "a question is answered with Return")
+        XCTAssertEqual(TurnWait.verdict(.absent), .pass, "a question is answered with Return; a failed read too")
     }
 
-    // Regression: herdr showed idle for 22 s mid-turn while Claude prepared a permission
-    // prompt, the transcript went stale, and the held Return went into the running turn.
-    func testClaudesOwnStateWinsOverHerdrAndTheTranscript() {
-        XCTAssertTrue(TurnWait.holds(signals(.idle, claude: .busy), now: t0))
-        XCTAssertFalse(TurnWait.holds(signals(.working, claude: .idle), now: t0), "herdr lags behind Claude")
-        XCTAssertTrue(TurnWait.holds(signals(.working, claude: .waiting), now: t0), "until the question is drawn")
-        var wait = armed()
-        XCTAssertEqual(wait.step(signals(.idle, claude: .busy, open: true, changed: -30), now: at(10)), .none, "busy: no stale wake")
-        XCTAssertEqual(wait.step(signals(.idle, claude: .busy), now: at(40)), .none)
-        XCTAssertEqual(wait.step(signals(.blocked, claude: .waiting), now: at(41)), .stash)
-        wait.stashDone(false)
-        XCTAssertEqual(wait.step(signals(.working, claude: .idle, open: true, changed: 42), now: at(43)), .wake(at(44.5)))
-        XCTAssertEqual(wait.step(signals(.idle, claude: .idle), now: at(44.5)), .check)
+    // Regression (build 672, 17/12/2026): the user's main session runs background agents
+    // for most of the day. After each turn Claude shows "Waiting for 1 background agent to
+    // finish", its process file stays busy and herdr says working, yet Claude takes a new
+    // prompt at once. Goat held Return there until every agent finished: "no puede enviar
+    // con Enter". Only Claude's state, the transcript and herdr together hold it now.
+    func testAnyDoubtLetsReturnThrough() {
+        XCTAssertFalse(TurnWait.holds(signals(.working, claude: .busy, open: false)), "background agent after the turn")
+        XCTAssertFalse(TurnWait.holds(signals(.working, claude: .busy)), "no transcript")
+        XCTAssertFalse(TurnWait.holds(signals(.working, open: true)), "no process file, or a state like \"shell\"")
+        XCTAssertFalse(TurnWait.holds(signals(.working)), "nothing known")
+        XCTAssertFalse(TurnWait.holds(signals(.working, claude: .idle, open: true)), "Claude idle")
+        for status in [AgentStatus.idle, .done, .unknown] {
+            XCTAssertFalse(TurnWait.holds(turn(status)), "herdr \(status)")
+        }
+        XCTAssertFalse(TurnWait.inTurn(signals(.working, claude: .busy, open: false)))
+        XCTAssertTrue(TurnWait.inTurn(signals(.idle, claude: .busy, open: true)), "herdr's flicker doesn't end a held turn")
     }
 
     func testFindsTheLiveProcessFileOfASession() throws {
@@ -118,25 +132,27 @@ final class TurnWaitTests: XCTestCase {
         try write(11, "s1", 2, "busy")
         try write(12, "s2", 3, "waiting")
         try write(13, "s1", 4, "busy") // dead
+        try write(14, "s4", 5, "shell") // a background command running
         let alive: (Int32) -> Bool = { $0 != 13 }
         let file = try XCTUnwrap(ClaudeState.file(of: "s1", in: folder, isAlive: alive))
         XCTAssertEqual(file.lastPathComponent, "11.json", "the newest live one")
         XCTAssertEqual(ClaudeState.read(file), .busy)
         XCTAssertEqual(ClaudeState.file(of: "s2", in: folder, isAlive: alive).flatMap(ClaudeState.read), .waiting)
         XCTAssertNil(ClaudeState.file(of: "s3", in: folder, isAlive: alive))
+        XCTAssertNil(ClaudeState.file(of: "s4", in: folder, isAlive: alive).flatMap(ClaudeState.read), "unknown word: unknown")
     }
 
     // Regression: Claude says "waiting" seconds before its permission prompt is drawn; a
     // Return let through then went to the box and into the running turn.
-    func testAReturnAgainIsKeptUnlessAQuestionIsOnScreen() {
-        XCTAssertEqual(TurnWait.again(signals(.working), now: t0), .keep)
-        XCTAssertEqual(TurnWait.again(signals(.idle, claude: .busy), now: t0), .keep)
-        XCTAssertEqual(TurnWait.again(signals(.idle, open: true, changed: -1), now: t0), .keep, "herdr's idle between tools")
-        XCTAssertEqual(TurnWait.again(signals(.working, claude: .waiting), now: t0), .forwardIfQuestion)
-        XCTAssertEqual(TurnWait.again(signals(.blocked), now: t0), .forwardIfQuestion)
-        XCTAssertEqual(TurnWait.again(signals(.done), now: t0), .release)
-        XCTAssertEqual(TurnWait.again(signals(.working, claude: .idle), now: t0), .release)
-        XCTAssertEqual(TurnWait.again(signals(.unknown), now: t0), .pass)
+    func testAReturnAgainIsKeptWhileSureElseLetThrough() {
+        XCTAssertEqual(TurnWait.again(turn()), .keep)
+        XCTAssertEqual(TurnWait.again(turn(.working, claude: .waiting)), .forwardIfQuestion)
+        XCTAssertEqual(TurnWait.again(turn(.blocked, claude: .waiting)), .forwardIfQuestion)
+        XCTAssertEqual(TurnWait.again(signals(.working, claude: .busy, open: false)), .release, "turn over")
+        XCTAssertEqual(TurnWait.again(turn(.done)), .release)
+        XCTAssertEqual(TurnWait.again(turn(.idle)), .release, "either source idle")
+        XCTAssertEqual(TurnWait.again(signals(.working, claude: .idle, open: true)), .release)
+        XCTAssertEqual(TurnWait.again(signals(.unknown)), .release, "unknown")
         XCTAssertTrue(TurnWait.forwards(.absent), "the question replaced the box")
         XCTAssertTrue(TurnWait.forwards(.picker))
         XCTAssertFalse(TurnWait.forwards(.typed("draft")), "the draft blocks the question: Return would send it")
@@ -147,17 +163,17 @@ final class TurnWaitTests: XCTestCase {
 
     private func armed() -> TurnWait {
         var wait = TurnWait()
-        XCTAssertEqual(wait.step(signals(.working), now: t0), .none, "nothing before the box is read")
+        XCTAssertEqual(wait.step(turn(), now: t0), .none, "nothing before the box is read")
         wait.armed()
         return wait
     }
 
     func testWaitsForTheTurnThenSettlesThenChecks() {
         var wait = armed()
-        XCTAssertEqual(wait.step(signals(.working), now: at(1)), .none)
-        XCTAssertEqual(wait.step(signals(.idle), now: at(10)), .wake(at(11.5)))
-        XCTAssertEqual(wait.step(signals(.idle), now: at(11)), .wake(at(11.5)))
-        XCTAssertEqual(wait.step(signals(.done), now: at(11.5)), .check)
+        XCTAssertEqual(wait.step(turn(), now: at(1)), .none)
+        XCTAssertEqual(wait.step(signals(.done, claude: .idle, open: false), now: at(10)), .wake(at(11.5)))
+        XCTAssertEqual(wait.step(signals(.done, claude: .idle, open: false), now: at(11)), .wake(at(11.5)))
+        XCTAssertEqual(wait.step(signals(.done, claude: .idle, open: false), now: at(11.5)), .check)
         XCTAssertEqual(wait.phase, .checking)
         XCTAssertEqual(wait.step(signals(.idle), now: at(12)), .none, "one check at a time")
         XCTAssertEqual(TurnWait.atSend(.typed("go")), .send)
@@ -168,12 +184,33 @@ final class TurnWaitTests: XCTestCase {
         XCTAssertEqual(wait.phase, .waiting)
     }
 
+    // The background-agent case once held: the turn closed in the transcript is the end,
+    // whatever the process file and herdr say.
+    func testAClosedTurnSendsEvenWithBackgroundAgentsBusy() {
+        var wait = armed()
+        XCTAssertEqual(wait.step(signals(.working, claude: .busy, open: false), now: at(5)), .wake(at(6.5)))
+        XCTAssertEqual(wait.step(signals(.working, claude: .busy, open: false), now: at(6.5)), .check)
+        // Signals lost (process file gone, transcript unreadable): no reason left to hold.
+        var lost = armed()
+        XCTAssertEqual(lost.step(signals(.unknown), now: at(5)), .wake(at(6.5)))
+    }
+
     func testAShortIdleBetweenStepsSendsNothing() {
         var wait = armed()
-        XCTAssertEqual(wait.step(signals(.idle), now: at(5)), .wake(at(6.5)))
-        XCTAssertEqual(wait.step(signals(.working), now: at(6)), .none)
+        // herdr flickers idle between tool calls; Claude and the transcript still say turn.
+        XCTAssertEqual(wait.step(turn(.idle), now: at(5)), .none)
+        XCTAssertEqual(wait.step(signals(.working, claude: .idle, open: true), now: at(6)), .wake(at(7.5)))
+        XCTAssertEqual(wait.step(turn(), now: at(7)), .none)
         XCTAssertEqual(wait.phase, .waiting)
-        XCTAssertEqual(wait.step(signals(.idle), now: at(9)), .wake(at(10.5)), "the settle starts over")
+        XCTAssertEqual(wait.step(signals(.idle, claude: .idle, open: false), now: at(9)), .wake(at(10.5)), "the settle starts over")
+    }
+
+    func testNoBoxAfterTheTurnGivesUp() {
+        var wait = armed()
+        XCTAssertFalse(wait.boxNotReady(now: at(20)))
+        XCTAssertEqual(wait.phase, .waiting)
+        XCTAssertFalse(wait.boxNotReady(now: at(29)))
+        XCTAssertTrue(wait.boxNotReady(now: at(30)), "after boxPatience the hold goes; the text stays in the box")
     }
 
     // Claude 2.1.351 draws a question over a non-empty box and won't take an answer
@@ -181,52 +218,41 @@ final class TurnWaitTests: XCTestCase {
     // stashed for the question and put back once it is answered.
     func testAQuestionStashesTheTextAndPutsItBack() {
         var wait = armed()
-        XCTAssertEqual(wait.step(signals(.working, claude: .waiting), now: at(3)), .stash)
+        XCTAssertEqual(wait.step(turn(.working, claude: .waiting), now: at(3)), .stash)
         XCTAssertEqual(wait.phase, .checking)
-        XCTAssertEqual(wait.step(signals(.working, claude: .waiting), now: at(3.1)), .none, "one at a time")
+        XCTAssertEqual(wait.step(turn(.working, claude: .waiting), now: at(3.1)), .none, "one at a time")
         XCTAssertTrue(TurnWait.stashes(.typed("draft")))
         XCTAssertFalse(TurnWait.stashes(.empty))
         XCTAssertFalse(TurnWait.stashes(.absent))
         wait.stashDone(true)
         XCTAssertTrue(wait.stashed)
-        XCTAssertEqual(wait.step(signals(.blocked, claude: .waiting), now: at(4)), .none, "stashed: wait for the answer")
-        XCTAssertEqual(wait.step(signals(.working, claude: .busy), now: at(9)), .restore)
+        XCTAssertEqual(wait.step(turn(.blocked, claude: .waiting), now: at(4)), .none, "stashed: wait for the answer")
+        XCTAssertEqual(wait.step(turn(), now: at(9)), .restore)
         XCTAssertEqual(TurnWait.restore(.empty), .press)
         XCTAssertEqual(TurnWait.restore(.typed("new")), .keepTyped)
         XCTAssertEqual(TurnWait.restore(.absent), .later)
         wait.restoreDone(false)
-        XCTAssertEqual(wait.step(signals(.working, claude: .busy), now: at(10)), .restore, "again until it's back")
+        XCTAssertEqual(wait.step(turn(), now: at(10)), .restore, "again until it's back")
         wait.restoreDone(true)
         XCTAssertFalse(wait.stashed)
-        XCTAssertEqual(wait.step(signals(.working, claude: .busy), now: at(11)), .none)
-        XCTAssertEqual(wait.step(signals(.idle, claude: .idle), now: at(20)), .wake(at(21.5)))
+        XCTAssertEqual(wait.step(turn(), now: at(11)), .none)
+        XCTAssertEqual(wait.step(signals(.idle, claude: .idle, open: false), now: at(20)), .wake(at(21.5)))
         // Nothing to stash (the box was already empty): the hold waits for the answer.
         var empty = armed()
-        XCTAssertEqual(empty.step(signals(.blocked), now: at(3)), .stash)
+        XCTAssertEqual(empty.step(turn(.blocked, claude: .waiting), now: at(3)), .stash)
         empty.stashDone(false)
-        XCTAssertEqual(empty.step(signals(.blocked), now: at(4)), .stash, "looked at again at each change")
-        XCTAssertEqual(empty.step(signals(.unknown), now: at(5)), .none)
+        XCTAssertEqual(empty.step(turn(.blocked, claude: .waiting), now: at(4)), .stash, "looked at again at each change")
     }
 
     func testTypingDelaysTheSend() {
+        let over = { (key: TimeInterval) in self.signals(.idle, claude: .idle, open: false, key: key) }
         var wait = armed()
-        XCTAssertEqual(wait.step(signals(.idle, key: 9.5), now: at(10)), .wake(at(11)))
+        XCTAssertEqual(wait.step(over(9.5), now: at(10)), .wake(at(11)))
         XCTAssertEqual(wait.phase, .waiting)
-        XCTAssertEqual(wait.step(signals(.idle, key: 9.5), now: at(11)), .wake(at(12.5)))
-        XCTAssertEqual(wait.step(signals(.idle, key: 12), now: at(12.5)), .wake(at(13.5)), "typing again holds again")
-        XCTAssertEqual(wait.step(signals(.idle, key: 12), now: at(13.5)), .wake(at(15)))
-        XCTAssertEqual(wait.step(signals(.idle, key: 12), now: at(15)), .check)
-    }
-
-    func testTheTranscriptKeepsAQuickIdleFromCountingUntilItGoesStale() {
-        var wait = armed()
-        XCTAssertEqual(wait.step(signals(.idle, open: true, changed: 9), now: at(10)), .wake(at(29)))
-        XCTAssertEqual(wait.step(signals(.idle, open: true, changed: 9), now: at(29)), .wake(at(30.5)), "stale: herdr's idle wins")
-        XCTAssertEqual(wait.step(signals(.idle, open: true, changed: 9), now: at(30.5)), .check)
-        // An end mark seen in time closes the turn without waiting for staleness.
-        var fresh = armed()
-        XCTAssertEqual(fresh.step(signals(.idle, open: true, changed: 9), now: at(10)), .wake(at(29)))
-        XCTAssertEqual(fresh.step(signals(.idle, open: false, changed: 11), now: at(11)), .wake(at(12.5)))
+        XCTAssertEqual(wait.step(over(9.5), now: at(11)), .wake(at(12.5)))
+        XCTAssertEqual(wait.step(over(12), now: at(12.5)), .wake(at(13.5)), "typing again holds again")
+        XCTAssertEqual(wait.step(over(12), now: at(13.5)), .wake(at(15)))
+        XCTAssertEqual(wait.step(over(12), now: at(15)), .check)
     }
 
     private func transcript(_ lines: [String]) throws -> URL {
