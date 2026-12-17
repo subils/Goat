@@ -109,27 +109,27 @@ extension SidebarView {
                 .padding(.horizontal, ui(8))
                 .padding(.bottom, ui(1))
 
-            SidebarListHeader(title: "Spaces") {
-                SidebarHeaderButton(systemName: "plus", title: "New Space") { model.showNewSpace = true }
-            }
-            .padding(.horizontal, ui(8))
-
-            ScrollView {
+            // Title and one row each at least: spaces' 30 + 30, agents' 36 + a group's 30 + 30.
+            SidebarListSplit(topMinimum: ui(60), bottomMinimum: ui(96)) {
                 VStack(spacing: 0) {
-                    ForEach(model.visibleSpaces) { entry in
-                        TintedSpaceRow(entry: entry, model: model)
+                    SidebarListHeader(title: "Spaces") {
+                        SidebarHeaderButton(systemName: "plus", title: "New Space") { model.showNewSpace = true }
                     }
+                    .padding(.horizontal, ui(8))
+
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            ForEach(model.visibleSpaces) { entry in
+                                TintedSpaceRow(entry: entry, model: model)
+                            }
+                        }
+                        .padding(.horizontal, ui(8))
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
                 }
-                .padding(.horizontal, ui(8))
+            } bottom: {
+                AgentGroupList(model: model)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(maxHeight: .infinity)
-
-            Rectangle().fill(Theme.hairline).frame(height: 1)
-
-            // Half each, as in Herdr: agents stay in the same place however many spaces there are.
-            AgentGroupList(model: model)
-                .frame(maxHeight: .infinity)
         }
     }
 }

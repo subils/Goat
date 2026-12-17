@@ -8,6 +8,8 @@ HerdrM up to 0.7.4, the version it comes from. The format is based on
 
 ### Added
 
+- **Spaces and Agents share the sidebar as you like.** Drag the line between them up or down; a double click puts it back at half. Each keeps at least its title and one row, the rest scrolls, and the split is kept as a proportion, so it holds at any window height and interface size.
+
 - **Goat.** The app has its own name, icon, id (`com.gsubils.goat`) and *About* window, which credits HerdrM and Herdr. It starts from HerdrM's settings, copied once.
 
 - **Interface size.** Sidebar, tabs, headers, sheets and terminals grow together, 80–180 %: ⌘+, ⌘−, ⌘0, or Settings → Appearance. The default is Herdr's proportions at the size they were used at, 130 %.

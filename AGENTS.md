@@ -82,6 +82,10 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   space grouped as Needs input / Done / Working / Idle with the time in that state. Times
   are only known from when the app opened. Upstream's lists, and grouping them by space,
   are gone.
+  Spaces and Agents split the height by `sidebar.spacesShare` (a proportion, half by
+  default), with an AppKit handle on the line between them (`SidebarListSplit.swift`):
+  drag to move, double click to reset. Heights come from the share alone, never from the
+  lists' content, so collapsing Idle or a new subagent moves nothing.
 - The terminal font is JetBrains Mono Medium, as in Herdr. Its TTFs and OFL are in
   `Resources/Fonts`; `registerBundledFonts` registers every bundled TTF. A named family
   takes the chosen weight by style name (`TerminalDefaults.face`) when it has it.
