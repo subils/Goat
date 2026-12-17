@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 public struct DeviceFileBatchProgress: Sendable {
@@ -138,4 +137,3 @@ public struct DeviceFileTransferBatch: Sendable {
         return result
     }
 }
-#endif

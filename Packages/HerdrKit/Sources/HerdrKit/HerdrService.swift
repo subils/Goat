@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 /// Per-device facade over herdr's socket API. For SSH devices it owns the tunnel.
@@ -353,19 +352,6 @@ public actor HerdrService {
             method: "tab.move",
             params: .object([
                 "tab_id": .string(tabID),
-                "insert_index": .number(Double(insertIndex)),
-            ])
-        )
-    }
-
-    /// Places one workspace at `insertIndex` in the device's workspace list
-    /// (`0...count`). Prefer `moveWorkspaceBlock` for sidebar drag: it is how
-    /// the herdr TUI reorders spaces, and it moves a worktree group atomically.
-    public func moveWorkspace(workspaceID: String, insertIndex: UInt) async throws {
-        _ = try await client().request(
-            method: "workspace.move",
-            params: .object([
-                "workspace_id": .string(workspaceID),
                 "insert_index": .number(Double(insertIndex)),
             ])
         )
@@ -903,6 +889,3 @@ public struct TerminalCommand: Sendable {
     /// Single-use askpass grant; the caller must discard it once the process exits.
     public let authorizationID: UUID?
 }
-
-public typealias AttachCommand = TerminalCommand
-#endif  // os(macOS)

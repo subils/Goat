@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 /// Serves herdr's NDJSON socket API on a local Unix socket by proxying each
@@ -290,4 +289,3 @@ final class SSHRemoteAPIBridge: @unchecked Sendable {
         return dir.appendingPathComponent("\(abs(target.hashValue) % 100_000).sock").path
     }
 }
-#endif

@@ -46,7 +46,6 @@ public struct ClaudeTranscriptIndex: Sendable {
         ConversationBinding(provider: "claude", sessionID: sessionID, generation: generation)
     }
     public var revision: String { "\(generation):\(seq)" }
-    public var messageCount: Int { messages.count }
 
     public var completeness: String {
         if malformedLines > 0 || chainBroken { return "partial_unsupported_records" }

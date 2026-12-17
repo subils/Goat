@@ -1,4 +1,3 @@
-#if os(macOS)
 import XCTest
 @testable import HerdrKit
 
@@ -110,4 +109,3 @@ final class SSHNamedSessionTests: XCTestCase {
         )
     }
 }
-#endif

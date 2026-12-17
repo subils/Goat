@@ -1,4 +1,3 @@
-#if os(macOS)
 import Darwin
 import Foundation
 
@@ -124,4 +123,3 @@ public struct ClaudeSubagentReader: Sendable {
         return line.type == "user" && line.message.content.first?.text?.hasPrefix("[Request interrupted by user") == true
     }
 }
-#endif

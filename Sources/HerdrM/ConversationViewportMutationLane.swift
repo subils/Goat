@@ -13,7 +13,6 @@ final class ConversationViewportMutationLane {
     private var pending: [Operation] = []
     private var runner: Task<Void, Never>?
     var isRunning: Bool { runner != nil }
-    var pendingCount: Int { pending.count }
 
     func submit(kind: Kind, key: String, operation: @escaping @MainActor () async -> Void) {
         let next = Operation(kind: kind, key: key, run: operation)

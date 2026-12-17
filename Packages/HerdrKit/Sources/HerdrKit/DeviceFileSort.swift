@@ -1,6 +1,5 @@
 import Foundation
 
-#if os(macOS)
 public struct DeviceFileSort: Equatable, Sendable {
     public enum Column: String, Sendable {
         case name
@@ -51,4 +50,3 @@ public struct DeviceFileSort: Equatable, Sendable {
         }
     }
 }
-#endif

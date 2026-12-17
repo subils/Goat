@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 /// Keeps one reader per open Claude conversation and answers history reads from its
@@ -302,4 +301,3 @@ final class ClaudeTranscriptReader: @unchecked Sendable {
         auth?.discardAuthorization()
     }
 }
-#endif

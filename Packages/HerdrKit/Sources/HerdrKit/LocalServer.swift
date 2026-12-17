@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 /// Starts the local herdr server on demand, so a cold boot connects instead of telling the
@@ -209,4 +208,3 @@ public struct LocalHerdrServer: Sendable {
         return true
     }
 }
-#endif  // os(macOS)

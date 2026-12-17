@@ -355,22 +355,6 @@ final class AppModel: ObservableObject {
     /// Transient action failures: shown as an alert, never by tearing down sessions.
     @Published var actionError: String?
 
-    /// A pending destructive close, confirmed via alert before running.
-    struct CloseRequest {
-        let title: String
-        let message: String
-        let perform: () -> Void
-    }
-    /// Local change: closing never asks, so a request runs as soon as it is made.
-    /// Nothing reads this any more except the (now never shown) alert in ContentView.
-    @Published var closeRequest: CloseRequest? {
-        didSet {
-            guard let request = closeRequest else { return }
-            closeRequest = nil
-            request.perform()
-        }
-    }
-
     /// New Agent on a host with no room left (`HostCapacity.Level.critical`): the
     /// alert names the reasons and starts the agent only if asked to.
     struct CapacityWarning {
@@ -1112,9 +1096,9 @@ final class AppModel: ObservableObject {
         markSelectedAgentRead()
     }
 
-    /// The sidebar's confirmed close, for the selected pane. In a tab layout the
+    /// Closes the selected pane. In a tab layout the
     /// selection moves to the next pane of the tab instead of leaving the tab.
-    func requestCloseSelectedPane() {
+    func closeSelectedPane() {
         guard let entry = selectedAttachedEntry else { return }
         var fallback: PaneRef?
         if let layout = visibleTabLayout {
@@ -1123,12 +1107,7 @@ final class AppModel: ObservableObject {
                 fallback = PaneRef(deviceID: entry.ref.deviceID, paneID: order[(index + 1) % order.count])
             }
         }
-        let name: String
-        switch entry {
-        case .agent(let agent): name = agent.title
-        case .terminal(let terminal): name = terminal.title
-        }
-        requestClosePane(entry.ref, name: name, selectAfter: fallback)
+        closePane(entry.ref, selectAfter: fallback)
     }
 
     /// The keyboard landed in a visible pane: update selection and unread marks
@@ -2074,61 +2053,30 @@ final class AppModel: ObservableObject {
 
     // MARK: - Closing
 
-    func requestCloseSpace(_ entry: SpaceEntry) {
-        closeRequest = CloseRequest(
-            title: String(localized: "Close space \"\(entry.workspace.label)\" on \(entry.device.name)?"),
-            message: String(localized: "All terminals and agents in this space will be closed.")
-        ) { [weak self] in
-            guard let self else { return }
-            Task {
-                do {
-                    try await self.service(for: entry.device)
-                        .closeWorkspace(workspaceID: entry.workspace.workspaceID)
-                    if self.selectedSpace == entry.ref { self.selectedSpace = nil }
-                    await self.refresh(entry.device.id)
-                } catch {
-                    self.actionError = self.actionErrorMessage(error, device: entry.device)
-                }
+    /// Closing never asks, whatever is running inside.
+    func closeSpace(_ entry: SpaceEntry) {
+        Task {
+            do {
+                try await service(for: entry.device).closeWorkspace(workspaceID: entry.workspace.workspaceID)
+                if selectedSpace == entry.ref { selectedSpace = nil }
+                await refresh(entry.device.id)
+            } catch {
+                actionError = actionErrorMessage(error, device: entry.device)
             }
         }
     }
 
-    func requestClosePane(_ ref: PaneRef, name: String, selectAfter: PaneRef? = nil) {
+    func closePane(_ ref: PaneRef, selectAfter: PaneRef? = nil) {
         guard let device = device(ref.deviceID) else { return }
-        let message: String
-        if let space = spaceClosedWithPane(ref) {
-            message = String(localized: "It is the last pane in the space \"\(space)\", so herdr closes the space too. Whatever is running inside it will be terminated.")
-        } else {
-            message = String(localized: "The pane and whatever is running inside it will be terminated.")
-        }
-        closeRequest = CloseRequest(
-            title: String(localized: "Close \"\(name)\"?"),
-            message: message
-        ) { [weak self] in
-            guard let self else { return }
-            Task {
-                do {
-                    try await self.service(for: device).closePane(paneID: ref.paneID)
-                    if self.selectedPane == ref { self.selectedPane = selectAfter }
-                    await self.refresh(device.id)
-                } catch {
-                    self.actionError = self.actionErrorMessage(error, device: device)
-                }
+        Task {
+            do {
+                try await service(for: device).closePane(paneID: ref.paneID)
+                if selectedPane == ref { selectedPane = selectAfter }
+                await refresh(device.id)
+            } catch {
+                actionError = actionErrorMessage(error, device: device)
             }
         }
-    }
-
-    /// The label of the space that closing `ref` would empty, or nil when the
-    /// space keeps other panes. herdr removes a space together with its last pane.
-    private func spaceClosedWithPane(_ ref: PaneRef) -> String? {
-        let state = session(ref.deviceID)
-        let workspaceID = state.agents.first { $0.paneID == ref.paneID }?.workspaceID
-            ?? state.panes.first { $0.paneID == ref.paneID }?.workspaceID
-        guard let workspaceID else { return nil }
-        let paneCount = state.agents.filter { $0.workspaceID == workspaceID }.count
-            + state.panes.filter { $0.workspaceID == workspaceID }.count
-        guard paneCount <= 1 else { return nil }
-        return state.workspaces.first { $0.workspaceID == workspaceID }?.label
     }
 
     // MARK: - Actions

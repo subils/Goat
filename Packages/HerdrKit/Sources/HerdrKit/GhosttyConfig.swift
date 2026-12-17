@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 /// The slice of a Ghostty configuration herdrm can adopt: the terminal font.
@@ -202,4 +201,3 @@ public enum GhosttyConfigImporter {
         return value
     }
 }
-#endif

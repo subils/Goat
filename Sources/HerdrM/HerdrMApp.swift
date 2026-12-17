@@ -267,7 +267,7 @@ struct HerdrMApp: App {
                     .keyboardShortcut(.leftArrow, modifiers: [.control, .shift])
                     .disabled(!tabLayoutActive)
                 // The sidebar's confirmed close, for the pane that has the keyboard.
-                Button("Close Pane…") { focusedModel?.requestCloseSelectedPane() }
+                Button("Close Pane…") { focusedModel?.closeSelectedPane() }
                     .keyboardShortcut("w", modifiers: [.command, .shift])
                     .disabled(focusedModel?.selectedAttachedEntry == nil)
 

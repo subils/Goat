@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 /// One SSH probe for the whole catalog. Login banners are outside the framed
@@ -61,4 +60,3 @@ enum RemoteAgentCatalog {
         }
     }
 }
-#endif

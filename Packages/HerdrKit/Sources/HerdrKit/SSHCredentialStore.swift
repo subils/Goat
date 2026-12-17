@@ -1,11 +1,9 @@
-#if os(macOS)
 import Foundation
 import Security
 
 public enum SSHCredentialStore {
     public static let askPassModeEnvironmentKey = "HERDRM_SSH_ASKPASS"
     public static let authorizationIDEnvironmentKey = "HERDRM_SSH_AUTHORIZATION_ID"
-    public static let persistenceDescription = "Saved in your macOS login Keychain"
 
     static let passwordService = "sb.moe.herdrm.ssh-password"
     static let authorizationService = "sb.moe.herdrm.ssh-authorization"
@@ -186,4 +184,4 @@ public struct SSHCredentialStoreError: LocalizedError, Sendable {
         let detail = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
         return "could not access SSH password in Keychain: \(detail)"
     }
-}#endif  // os(macOS)
+}

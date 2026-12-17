@@ -51,7 +51,6 @@ enum Theme {
     static let historyPreviewBackground = dynamic(hex(0xE9E9E9), hex(0x2A2A2A))
     static let statusBarBackground = dynamic(hex(0xF1F1F2), hex(0x141416))
     static let sidebarBorder = dynamic(hex(0xD9D9D9), hex(0x292929))
-    static let cardBackground = dynamic(hex(0xFFFFFF), hex(0x1F1F1F))
     static let hairline = dynamic(hex(0x000000, alpha: 0.08), hex(0xFFFFFF, alpha: 0.06))
 
     /// Distinct tints for device chips (deliberately avoids the status colors).
@@ -68,15 +67,6 @@ enum Theme {
         if device.isLocal { return textSecondary }
         let sum = device.id.uuidString.utf8.reduce(0) { $0 &+ Int($1) }
         return devicePalette[sum % devicePalette.count]
-    }
-
-    static func statusColor(_ status: AgentStatus) -> Color {
-        switch status {
-        case .working: return working
-        case .blocked: return warning
-        case .done: return success
-        case .idle, .unknown: return textGhost
-        }
     }
 }
 

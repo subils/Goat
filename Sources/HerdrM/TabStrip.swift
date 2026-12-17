@@ -407,7 +407,6 @@ extension AppModel {
         }
     }
 
-    /// Closes at once: see `AppModel.closeRequest`.
     func closeStripTab(_ tab: StripTab) {
         switch tab.kind {
         case .shell(let id): closeShellSession(id)
@@ -415,10 +414,9 @@ extension AppModel {
             // In a split tab, one pane at a time: the active one when the tab is showing.
             let target = selectedPane.flatMap { panes.contains($0) ? $0 : nil } ?? main
             if target == selectedPane, selectedShellID == nil, panes.count > 1 {
-                requestCloseSelectedPane()
+                closeSelectedPane()
             } else {
-                let name = attachedEntry(for: target).map(Self.title(of:)) ?? tab.title
-                requestClosePane(target, name: name, selectAfter: target == selectedPane ? neighbour(of: tab) : nil)
+                closePane(target, selectAfter: target == selectedPane ? neighbour(of: tab) : nil)
             }
         }
     }

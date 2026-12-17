@@ -1,4 +1,3 @@
-#if os(macOS)
 @testable import HerdrKit
 import XCTest
 
@@ -61,4 +60,3 @@ final class ClaudeSubagentsTests: XCTestCase {
         XCTAssertEqual(ClaudeSubagentReader(claude: claude).active(sessionID: "../../etc"), [])
     }
 }
-#endif

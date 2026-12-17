@@ -1,4 +1,3 @@
-#if os(macOS)
 import XCTest
 
 @testable import HerdrKit
@@ -54,4 +53,3 @@ final class HerdrSessionDiscoveryTests: XCTestCase {
         XCTAssertNotEqual(device.id, Device.local.id)
     }
 }
-#endif

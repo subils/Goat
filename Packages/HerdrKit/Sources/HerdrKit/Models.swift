@@ -242,7 +242,6 @@ public struct PaneInfo: Codable, Sendable, Identifiable, Equatable {
     public var agentSession: AgentSessionRef? = nil
 
     public var id: String { paneID }
-    public var hasAgent: Bool { agentKindRaw != nil }
 
     enum CodingKeys: String, CodingKey {
         case paneID = "pane_id"
@@ -312,24 +311,6 @@ public struct SessionSnapshot: Codable, Sendable, Equatable {
         return (panes ?? []).filter {
             $0.terminalID != nil && !agentPaneIDs.contains($0.paneID)
         }
-    }
-
-    public func updatingAgentStatus(paneID: String, status: AgentStatus) -> SessionSnapshot? {
-        var agents = agents
-        guard let index = agents.firstIndex(where: { $0.paneID == paneID }) else {
-            return nil
-        }
-        agents[index] = agents[index].updatingStatus(status)
-        return SessionSnapshot(
-            agents: agents,
-            workspaces: workspaces,
-            tabs: tabs,
-            panes: panes,
-            focusedPaneID: focusedPaneID,
-            focusedWorkspaceID: focusedWorkspaceID,
-            version: version,
-            protocolVersion: protocolVersion
-        )
     }
 
     enum CodingKeys: String, CodingKey {

@@ -97,7 +97,6 @@ public struct HostCapacity: Sendable, Equatable {
 
     /// Reads `device` once. Nil when it is not a Linux host, has no shell to ask, or
     /// takes longer than `timeout`. This Mac is never asked: the levels are Linux only.
-    #if os(macOS)
     public static func read(device: Device, timeout: TimeInterval = 4) async -> HostCapacity? {
         guard !device.isLocal, device.allowsShellCommands else { return nil }
         let command = "exec /bin/sh -c \(ShellQuoting.quoted(HostSample.script))"
@@ -107,5 +106,4 @@ public struct HostCapacity: Sendable, Equatable {
         else { return nil }
         return HostCapacity(sample: sample)
     }
-    #endif
 }

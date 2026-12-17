@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 import Darwin
 
@@ -1112,4 +1111,3 @@ private final class LockedData: @unchecked Sendable {
         lock.withLock { data.append(chunk) }
     }
 }
-#endif  // os(macOS)

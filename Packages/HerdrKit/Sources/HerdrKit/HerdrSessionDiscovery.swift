@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 /// Discovers herdr *named* sessions (`herdr --session <name>` / `HERDR_SESSION`).
@@ -86,4 +85,3 @@ public enum HerdrSessionDiscovery {
         return UUID(uuidString: uuidString) ?? UUID()
     }
 }
-#endif  // os(macOS)

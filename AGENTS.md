@@ -52,7 +52,7 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   headers and pane switcher. It is Anthropic's character: the owner of this repository knows
   it and chose to keep it, in the public version too (17/12/2026). Don't swap it for the
   Claude logo, and keep its credit in the README and `THIRD-PARTY-NOTICES.md`.
-- Closing tabs, agents and spaces never asks (`AppModel.closeRequest` runs at once).
+- Closing tabs, agents and spaces never asks (`AppModel.closePane`, `closeSpace`).
 - `Sources/HerdrM/WorkspaceSidebar.swift`: search, spaces with a colour, agents of every
   space grouped as Needs input / Done / Working / Idle with the time in that state. Times
   are only known from when the app opened. Upstream's lists, and grouping them by space,

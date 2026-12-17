@@ -1,4 +1,3 @@
-#if os(macOS)
 import XCTest
 
 @testable import HerdrKit
@@ -103,4 +102,3 @@ final class GhosttyConfigTests: XCTestCase {
         XCTAssertNil(GhosttyConfigImporter.load(environment: ["HOME": "/nonexistent-\(UUID().uuidString)"]))
     }
 }
-#endif

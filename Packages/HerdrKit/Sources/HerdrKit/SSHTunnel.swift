@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 struct SSHAuthenticationConfiguration {
@@ -208,12 +207,6 @@ public actor SSHTunnel {
             try? FileManager.default.removeItem(atPath: orphan.localSocketPath)
         }
         return orphans.count
-    }
-
-    /// True when this tunnel serves Windows via `remote-api-bridge` rather than `-L`.
-    public var usesRemoteAPIBridge: Bool {
-        if case .windows = remotePlatform { return true }
-        return false
     }
 
     // MARK: - Tunnel lifecycle
@@ -1044,4 +1037,3 @@ public actor SSHTunnel {
         return String(detail.suffix(2_000))
     }
 }
-#endif  // os(macOS)

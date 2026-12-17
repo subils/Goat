@@ -1,4 +1,3 @@
-#if os(macOS)
 import XCTest
 
 @testable import HerdrKit
@@ -72,4 +71,3 @@ final class GhosttyThemeFileTests: XCTestCase {
         XCTAssertNil(GhosttyConfigImporter.parse("font-size = 12").themeName(dark: true))
     }
 }
-#endif

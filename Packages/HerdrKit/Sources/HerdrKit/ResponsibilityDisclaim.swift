@@ -1,4 +1,3 @@
-#if os(macOS)
 import Darwin
 import Foundation
 
@@ -104,4 +103,3 @@ enum DetachedSpawn {
         }
     }
 }
-#endif  // os(macOS)

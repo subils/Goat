@@ -20,7 +20,6 @@ public struct AppTerminal: Sendable {
     }
 }
 
-#if os(macOS)
 /// Claude history read by HerdrM itself, for Local and SSH devices alike: the transcript
 /// comes from `ClaudeTranscriptStore`, and a jump moves the pane's herdr viewport with
 /// the official `pane.copy_search` and `pane.scroll` methods. Needs nothing from herdr
@@ -225,4 +224,3 @@ public struct ClaudeHistoryProvider: ConversationHistoryProviding {
         return min(metrics.maxOffsetFromBottom, max(0, metrics.maxOffsetFromBottom - top))
     }
 }
-#endif

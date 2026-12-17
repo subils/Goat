@@ -1,4 +1,3 @@
-#if os(macOS)
 import Darwin
 import Foundation
 import Testing
@@ -54,4 +53,3 @@ struct ProcessSignalTargetTests {
         process.waitUntilExit()
     }
 }
-#endif

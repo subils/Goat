@@ -222,7 +222,7 @@ private struct TintedSpaceRow: View {
                 }
             }
             Divider()
-            Button("Close Space…", role: .destructive) { model.requestCloseSpace(entry) }
+            Button("Close Space…", role: .destructive) { model.closeSpace(entry) }
         }
     }
 
@@ -361,7 +361,7 @@ private struct GroupedAgentRow: View {
                 }
             }
             Divider()
-            Button("Close…", role: .destructive) { model.requestClosePane(entry.ref, name: entry.title) }
+            Button("Close…", role: .destructive) { model.closePane(entry.ref) }
         }
     }
 
