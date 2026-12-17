@@ -36,6 +36,8 @@ HerdrM up to 0.7.4, the version it comes from. The format is based on
 
 ### Changed
 
+- **Loaders turn together.** Every loader of an agent (sidebar, tab, header) is at the same angle, and they draw at 30 frames a second, which looks the same and costs half.
+
 - **No more modal windows.** Errors show in a small banner at the foot of the window that blocks nothing and goes away on its own. The terminal theme picker, the full message and the folder for a new space open in popovers. ⌘T with no space makes one; standalone terminals (outside herdr) are in the + menu of the tabs. Add Device, Edit Device and the SSH password are plain native forms without the icon header. The New Terminal sheet is gone.
 
 - **New spaces as in Herdr.** ⇧⌘N or the + beside Spaces creates one at once, in the open space's folder (or your home folder), named "Space 2" and so on, and opens it with the name ready to edit; Esc or a click elsewhere keeps the name. Right-click the + for another device or "New Space in Folder…", a small popover with the folder browser. The New Space sheet is gone.

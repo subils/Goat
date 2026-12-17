@@ -150,6 +150,12 @@ struct WorkingSpinner: NSViewRepresentable {
             turn.repeatCount = .infinity
             // Survives the app being hidden and shown again.
             turn.isRemovedOnCompletion = false
+            // Every loader at the same angle, wherever and whenever it appeared: in the
+            // sidebar, the tab and the header of one agent they turn as one.
+            let now = CACurrentMediaTime()
+            turn.beginTime = arc.convertTime(now, from: nil) - fmod(now, turn.duration)
+            // A small arc reads the same at 30 frames a second and costs half of 60.
+            turn.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
             arc.add(turn, forKey: "turn")
         }
 
