@@ -241,8 +241,11 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     (only non-standard ones, newest 200); chats are remembered per session for the run only.
   - **Tasks and Agents show only with something to show** (user's order, 17/12/2026: "que
     esto solo salga si hay tasks o hay agentes… si no, oculto automático… que sea cómodo").
-    Tasks needs a task list, Agents at least one subagent (main alone doesn't count); with
-    neither, the terminal takes the whole width. No empty states. `CardPresence` (HerdrKit)
+    A card counts only what is under way or finished in the last five minutes (below):
+    Tasks an open or recent task, Agents a working or recently ended subagent (main alone
+    doesn't count). A session whose work all finished earlier shows neither, and a card
+    whose last recent item crosses five minutes springs out; with neither, the terminal
+    takes the whole width. No empty states. `CardPresence` (HerdrKit)
     decides per session and run: content must have been there `CardPresence.delay` (0.3 s)
     before a card appears, so a list made and cleared at once never flashes; what a
     session's first read finds shows at once. ✕ on either hides it in that session only,
@@ -256,6 +259,43 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     cards as they are until its first read (milliseconds), so going from one session with
     cards to another never folds them away and back. A leaving card fades above the
     terminal (`zIndex`), not under it.
+  - **What the lists show** (user's order, 17/12/2026: "a dalt els que no estan acabats…
+    a mi només m'interessen els que s'estan fent i els que s'han acabat en els últims 5
+    minuts"; Agents the same, and no blue "Show all" link: "no són dignes del disseny de
+    la referència"). HerdrKit `RecentWork.swift`, tested in `RecentWorkTests`:
+    - Order: open first (tasks in progress, then pending, each in the list's order;
+      agents working, in start order), then finished in the last 5 minutes, newest first,
+      with their check and a softer grey (no strike-through), then one "N done" row.
+      Agents that ended count as finished whether done, interrupted or stopped.
+    - Finish time: neither a task file nor a subagent says when it finished, so
+      `FinishTimes` takes it once, the first time an item is seen finished, and keeps it
+      for the app's run (per session, in `InspectorModel.clocks`): the item's own date
+      when it has one (a task file's modification date, `ClaudeTask.modified`, read by
+      `ClaudeTaskFolder`, which is when TaskUpdate wrote "completed"; a subagent's last
+      record, `lastActivity`), else the moment seen if the session had been read before,
+      else (first read, transcript-replayed lists) long ago, so work already done when
+      the app opened isn't shown as recent. A later edit of the file doesn't move it; a
+      task reopened loses it.
+    - One timer: `InspectorModel.refreshWork` publishes `work` (`RecentSessionWork`) and
+      schedules a single `DispatchWorkItem` for `nextChange`, when the next finished item
+      crosses 5 minutes; no polling, nothing per second. It also feeds `CardPresence`
+      (open + recent ids), so the same wake hides a card that has nothing left.
+    - "N done" (`InspectorDisclosureRow`, shared by both cards, as Finder's sidebar
+      sections or Reminders' Show Completed): a light chevron in the marks' column that
+      turns, the count and "done" in `textSecondary` in the titles' column, the rows'
+      hover wash, never blue. Shut by default and not remembered (`@State`; the card body
+      is keyed by session, so another session starts shut). The card keeps its tile's
+      size: opening it grows the list inside the card's scroll.
+    - Motion (`InspectorFoldingList`, one `ForEach` keyed by item with the "N done" row
+      in it, `.animation(Motion.move, value:)` on the list's own ids, the toggle in
+      `withAnimation(Motion.move)` on local state, never on `AppModel`): a row that
+      becomes finished, reopens or folds slides there lifted (`InspectorTravel`: solid
+      in the card's colour, above the rows it crosses, settling with `quick`); a change
+      between pending and in progress doesn't lift, so the row that rises passes under
+      the lifted one. Titles swap without a cross-fade ("Writing…" to "Write…"). The
+      "N done" row has the card's colour behind it and sits above the rows, so a row
+      crossing 5 minutes slides under it as only the number rolls; older rows fade in
+      from under it. With Reduce Motion nothing slides.
   - Card and handle drags track their gesture with `@GestureState`: a drag SwiftUI cancels
     without `onEnded` lets go of its state, as do another session (`resetKey`), the panel
     turned off and the cards disappearing.
@@ -346,7 +386,14 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     pictures put a soft wash under `WindowMaterial`'s veil in its place; the app itself
     draws nothing there. Never point it at real conversations. `film/` holds layout
     changes and a whole carry frame by frame (every 40 ms, real SwiftUI animation
-    offscreen): look at them after touching the cards' motion.
+    offscreen): look at them after touching the cards' motion. The lists' films
+    (`tasks-complete`, `tasks-fold`, `tasks-fold-open`, `tasks-fold-first`, `done-open`,
+    `done-close`, `done-open-interrupted`, `agents-finish`, `agents-fold`) capture only
+    the cards' column, since a whole window takes longer than a frame to capture, and
+    write each frame's real time in `<name>.times` (about 50–70 ms apart).
+    `GOAT_INSPECTOR_SNAPSHOT_ONLY=lists` renders the lists alone (a few seconds), and
+    `-interface.scale "<real>1.8</real>"` another interface size without saving it (a
+    plain number arrives as a string and is ignored).
 - **Prompt queue** (HerdrKit `PromptQueue.swift`; app `PromptQueueCenter.swift`,
   `PromptQueueView.swift`). Claude Code's own queue steers the running turn; Goat holds
   prompts and sends one per finished turn with herdr's `agent.prompt` (pane id as

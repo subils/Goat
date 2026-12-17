@@ -35,13 +35,18 @@ public struct ClaudeTask: Equatable, Identifiable, Sendable {
     public var status: Status
     /// Ids of the tasks this one waits for.
     public var blockedBy: [String]
+    /// When its file was last written (task folder only). The files carry no completion
+    /// time, so this stands in for one when a task is first seen already done
+    /// (`FinishTimes`).
+    public var modified: Date?
 
-    public init(id: String, subject: String, activeForm: String? = nil, status: Status, blockedBy: [String] = []) {
+    public init(id: String, subject: String, activeForm: String? = nil, status: Status, blockedBy: [String] = [], modified: Date? = nil) {
         self.id = id
         self.subject = subject
         self.activeForm = activeForm
         self.status = status
         self.blockedBy = blockedBy
+        self.modified = modified
     }
 }
 
@@ -412,7 +417,8 @@ public struct ClaudeTaskFolder: Sendable {
         let tasks = names
             .filter { $0.hasSuffix(".json") && !$0.hasPrefix(".") }
             .compactMap { name -> ClaudeTask? in
-                guard let data = FileManager.default.contents(atPath: url.appendingPathComponent(name).path),
+                let path = url.appendingPathComponent(name).path
+                guard let data = FileManager.default.contents(atPath: path),
                       let file = try? JSONDecoder().decode(File.self, from: data),
                       let status = ClaudeTask.Status(rawValue: file.status ?? "pending")
                 else { return nil }
@@ -421,7 +427,8 @@ public struct ClaudeTaskFolder: Sendable {
                     subject: file.subject ?? file.description ?? "Task \(file.id)",
                     activeForm: file.activeForm,
                     status: status,
-                    blockedBy: file.blockedBy ?? []
+                    blockedBy: file.blockedBy ?? [],
+                    modified: (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
                 )
             }
             .sorted(by: ClaudeTaskReplay.order)

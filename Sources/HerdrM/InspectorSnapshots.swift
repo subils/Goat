@@ -10,6 +10,8 @@ import SwiftUI
 // Metal, which a window capture doesn't see.
 //
 //   GOAT_INSPECTOR_SNAPSHOT=/some/folder build.noindex/Build/Products/Debug/Goat.app/Contents/MacOS/Goat
+//   (GOAT_INSPECTOR_SNAPSHOT_ONLY=lists for Tasks' and Agents' lists alone; add
+//   `-interface.scale "<real>1.8</real>"` to see another interface size without saving it)
 enum InspectorSnapshots {
     static func runIfRequested() {
         guard let folder = ProcessInfo.processInfo.environment["GOAT_INSPECTOR_SNAPSHOT"], !folder.isEmpty else { return }
@@ -23,6 +25,13 @@ enum InspectorSnapshots {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let data = Sample(now: Date())
         let wide = CGSize(width: 1440, height: 860)
+        // GOAT_INSPECTOR_SNAPSHOT_ONLY=lists: only Tasks' and Agents' lists and their films.
+        if ProcessInfo.processInfo.environment["GOAT_INSPECTOR_SNAPSHOT_ONLY"] == "lists" {
+            let film = folder.appendingPathComponent("film", isDirectory: true)
+            try? FileManager.default.createDirectory(at: film, withIntermediateDirectories: true)
+            lists(to: folder, film: film, wide)
+            return
+        }
         let side = TileLayout.standard.moving(.tasks, to: .edge(.agents, .left))
         let chat = TileLayout.standard.reopening(.chat(data.chat.id))
         let twoChats = chat.reopening(.chat(data.secondChat.id)).removing(.tasks)
@@ -78,6 +87,197 @@ enum InspectorSnapshots {
         // back under Tasks, let go there.
         let terminalLeft = point(in: side.removing(.agents), wide, card: .terminal) { CGPoint(x: $0.minX + 60, y: $0.midY) }
         carried(data, side, card: .agents, path: [under, terminalLeft, under], wide, folder: film)
+        lists(to: folder, film: film, wide)
+    }
+
+    // MARK: Lists that fold
+
+    /// A session's lists over time, as InspectorModel keeps them: each read observed at
+    /// its own moment, the lists worked out at that moment.
+    private struct ListScript {
+        var clock = RecentSessionClock()
+        var snapshot: ClaudeSessionSnapshot
+        var now: Date
+
+        init(_ snapshot: ClaudeSessionSnapshot, now: Date) {
+            self.snapshot = snapshot
+            self.now = now
+            clock.observe(snapshot, now: now)
+        }
+
+        var work: RecentSessionWork { clock.work(snapshot, now: now) }
+
+        /// `seconds` later, with `change` read from disk.
+        mutating func later(_ seconds: TimeInterval, _ change: (inout ClaudeSessionSnapshot) -> Void = { _ in }) {
+            now = now.addingTimeInterval(seconds)
+            change(&snapshot)
+            clock.observe(snapshot, now: now)
+        }
+
+        mutating func task(_ id: String, _ status: ClaudeTask.Status) {
+            guard let index = snapshot.tasks.tasks.firstIndex(where: { $0.id == id }) else { return }
+            snapshot.tasks.tasks[index].status = status
+            snapshot.tasks.tasks[index].modified = now
+        }
+
+        mutating func agent(_ id: String, _ status: ClaudeAgentSummary.Status) {
+            guard let index = snapshot.agents.firstIndex(where: { $0.id == id }) else { return }
+            snapshot.agents[index].status = status
+            snapshot.agents[index].lastActivity = now
+        }
+    }
+
+    @MainActor
+    private final class ListStage: ObservableObject {
+        @Published var snapshot: ClaudeSessionSnapshot
+        @Published var work: RecentSessionWork
+        @Published var expanded = false
+        init(_ script: ListScript, expanded: Bool) {
+            snapshot = script.snapshot
+            work = script.work
+            self.expanded = expanded
+        }
+        /// As the model publishes a read: no animation of its own.
+        func show(_ script: ListScript) {
+            snapshot = script.snapshot
+            work = script.work
+        }
+        /// As the "N done" button does it.
+        func toggle() { withAnimation(Motion.move) { expanded.toggle() } }
+    }
+
+    private struct ListStageView: View {
+        @ObservedObject var stage: ListStage
+
+        var body: some View {
+            Window {
+                InspectorFloatingLayout(
+                    terminal: FakeClaudeTerminal(), floating: true, snapshot: stage.snapshot, work: stage.work,
+                    layout: .standard, chats: [:], actions: InspectorActions()
+                )
+            }
+            .environment(\.inspectorDoneExpanded, stage.expanded)
+        }
+    }
+
+    /// A long session: four tasks done long ago, one a minute ago, one under way, two to
+    /// do; two agents working, one just done, three long done.
+    private static func longSession(now: Date) -> ClaudeSessionSnapshot {
+        let old = now.addingTimeInterval(-3_600)
+        let tasks = ClaudeTaskList(tasks: [
+            ClaudeTask(id: "1", subject: "Read how Settings is built", status: .completed, modified: old),
+            ClaudeTask(id: "2", subject: "Sketch the Appearance section", status: .completed, modified: old.addingTimeInterval(300)),
+            ClaudeTask(id: "3", subject: "Add an Appearance section", status: .completed, modified: old.addingTimeInterval(900)),
+            ClaudeTask(id: "4", subject: "Store the choice in ThemeStore", status: .completed, modified: old.addingTimeInterval(1_500)),
+            ClaudeTask(id: "5", subject: "Wire the dark mode toggle", status: .completed, modified: now.addingTimeInterval(-60)),
+            ClaudeTask(id: "6", subject: "Write tests for the theme switch", activeForm: "Writing tests for the theme switch", status: .inProgress),
+            ClaudeTask(id: "7", subject: "Check contrast in both modes", activeForm: "Checking contrast in both modes", status: .pending, blockedBy: ["6"]),
+            ClaudeTask(id: "8", subject: "Update the README", activeForm: "Updating the README", status: .pending),
+        ], source: .taskFolder)
+        func agent(_ id: String, _ name: String, _ kind: String, _ status: ClaudeAgentSummary.Status, started: TimeInterval, last: TimeInterval,
+                   tokens: Int, tools: Int, activity: String? = nil) -> ClaudeAgentSummary {
+            ClaudeAgentSummary(id: id, name: name, kind: kind, status: status, started: now.addingTimeInterval(started),
+                               lastActivity: now.addingTimeInterval(last), tokens: tokens, toolUses: tools, activity: activity)
+        }
+        let agents = [
+            agent("agent-explore", "Explore the settings code", "Explore", .done, started: -3_500, last: -3_430, tokens: 38_400, tools: 12),
+            agent("agent-store", "Find where the theme is saved", "Explore", .done, started: -3_000, last: -2_950, tokens: 21_000, tools: 7),
+            agent("agent-icons", "Try other toggle icons", "fork", .interrupted, started: -2_400, last: -2_300, tokens: 9_300, tools: 2),
+            agent("agent-review", "Review the toggle's wiring", "general-purpose", .done, started: -200, last: -45, tokens: 30_200, tools: 8),
+            agent("agent-tests", "Write the theme tests", "general-purpose", .working, started: -130, last: 0, tokens: 41_800, tools: 9,
+                  activity: "Bash · Run the test suite"),
+            agent("agent-contrast", "Measure text contrast", "fork", .working, started: -48, last: 0, tokens: 12_100, tools: 3,
+                  activity: "Read · Theme/Colors.swift"),
+        ]
+        return ClaudeSessionSnapshot(
+            tasks: tasks, main: ClaudeMainAgent(status: .working, tokens: 84_200, started: now.addingTimeInterval(-3_700)),
+            agents: agents, found: true
+        )
+    }
+
+    @MainActor
+    private static func lists(to folder: URL, film: URL, _ size: CGSize) {
+        let now = Date()
+        let base = ListScript(longSession(now: now), now: now)
+        // Stills: folded and open, light and dark.
+        for dark in [false, true] {
+            let suffix = dark ? "dark" : "light"
+            for expanded in [false, true] {
+                let stage = ListStage(base, expanded: expanded)
+                shot(ListStageView(stage: stage), size, dark, folder, "lists-\(expanded ? "open" : "folded")-\(suffix)")
+            }
+        }
+        // A task finishes: it slides under the one to do, the next starts.
+        var done = base
+        done.later(2) { _ in }
+        done.task("6", .completed)
+        done.task("7", .inProgress)
+        done.clock.observe(done.snapshot, now: done.now)
+        filmedList("tasks-complete", base, film, size) { stage, frame in if frame == 0 { stage.show(done) } }
+        // The task done a minute ago crosses five minutes: it folds into "N done".
+        var crossed = base
+        crossed.later(241)
+        var before = base
+        before.later(239)
+        filmedList("tasks-fold", before, film, size) { stage, frame in if frame == 0 { stage.show(crossed) } }
+        // The same while open: it moves to the top of the older ones.
+        filmedList("tasks-fold-open", before, film, size, expanded: true) { stage, frame in if frame == 0 { stage.show(crossed) } }
+        // The first to cross: "1 done" comes in.
+        var fresh = ListScript(longSession(now: now), now: now)
+        fresh.snapshot.tasks.tasks = fresh.snapshot.tasks.tasks.filter { Int($0.id)! >= 5 }
+        fresh.snapshot.agents = fresh.snapshot.agents.filter { $0.status == .working }
+        fresh.clock = RecentSessionClock()
+        fresh.clock.observe(fresh.snapshot, now: fresh.now)
+        var freshBefore = fresh
+        freshBefore.later(239)
+        var freshCrossed = fresh
+        freshCrossed.later(241)
+        filmedList("tasks-fold-first", freshBefore, film, size) { stage, frame in if frame == 0 { stage.show(freshCrossed) } }
+        // Open and shut, and shut halfway through opening.
+        filmedList("done-open", base, film, size) { stage, frame in if frame == 0 { stage.toggle() } }
+        filmedList("done-close", base, film, size, expanded: true) { stage, frame in if frame == 0 { stage.toggle() } }
+        filmedList("done-open-interrupted", base, film, size, frames: 20) { stage, frame in
+            if frame == 0 || frame == 2 { stage.toggle() }
+        }
+        // An agent finishes: it slides under the working one, above the one done earlier.
+        var agentDone = base
+        agentDone.later(2) { _ in }
+        agentDone.agent("agent-tests", .done)
+        agentDone.clock.observe(agentDone.snapshot, now: agentDone.now)
+        filmedList("agents-finish", base, film, size) { stage, frame in if frame == 0 { stage.show(agentDone) } }
+        // The agent done 45 s ago crosses five minutes.
+        var agentBefore = base
+        agentBefore.later(254)
+        var agentCrossed = base
+        agentCrossed.later(256)
+        filmedList("agents-fold", agentBefore, film, size) { stage, frame in if frame == 0 { stage.show(agentCrossed) } }
+    }
+
+    /// Captures every 40 ms from the moment `change` runs at frame 0 (and any later frame
+    /// it acts on).
+    @MainActor
+    private static func filmedList(_ name: String, _ script: ListScript, _ folder: URL, _ size: CGSize, expanded: Bool = false,
+                                   frames: Int = 16, change: (ListStage, Int) -> Void) {
+        let stage = ListStage(script, expanded: expanded)
+        let host = NSHostingView(rootView: ListStageView(stage: stage).frame(width: size.width, height: size.height))
+        let window = offscreenWindow(host, size, dark: false)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        // Only the cards' column: a whole window takes longer than a frame to capture,
+        // and the film would skip most of the motion. The real time of each frame goes
+        // in `<name>.times` (milliseconds from the change), to check the spacing.
+        let column = CGRect(x: size.width - 430, y: 0, width: 430, height: size.height)
+        let start = Date()
+        var times: [String] = []
+        for frame in 0..<frames {
+            RunLoop.current.run(until: start.addingTimeInterval(Double(frame) * 0.04))
+            change(stage, frame)
+            if frame == 0 { RunLoop.current.run(until: Date().addingTimeInterval(0.001)) }
+            times.append(String(format: "%02d %4.0f", frame, Date().timeIntervalSince(start) * 1000))
+            capture(host, folder.appendingPathComponent(String(format: "%@-%02d.png", name, frame)), rect: column)
+        }
+        try? (times.joined(separator: "\n") + "\n").write(to: folder.appendingPathComponent(name + ".times"), atomically: true, encoding: .utf8)
+        window.orderOut(nil)
+        window.close()
     }
 
     @MainActor
@@ -259,11 +459,12 @@ enum InspectorSnapshots {
     }
 
     @MainActor
-    private static func capture(_ host: NSView, _ url: URL) {
+    private static func capture(_ host: NSView, _ url: URL, rect: CGRect? = nil) {
         host.layoutSubtreeIfNeeded()
-        host.display()
-        if let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
-            host.cacheDisplay(in: host.bounds, to: bitmap)
+        let rect = rect ?? host.bounds
+        if rect == host.bounds { host.display() }
+        if let bitmap = host.bitmapImageRepForCachingDisplay(in: rect) {
+            host.cacheDisplay(in: rect, to: bitmap)
             try? bitmap.representation(using: .png, properties: [:])?.write(to: url)
         }
     }
@@ -287,7 +488,7 @@ enum InspectorSnapshots {
         init(now: Date) {
             let tasks = ClaudeTaskList(tasks: [
                 ClaudeTask(id: "1", subject: "Read how Settings is built", status: .completed),
-                ClaudeTask(id: "2", subject: "Add an Appearance section", status: .completed),
+                ClaudeTask(id: "2", subject: "Add an Appearance section", status: .completed, modified: now.addingTimeInterval(-90)),
                 ClaudeTask(id: "3", subject: "Wire the dark mode toggle", activeForm: "Wiring the dark mode toggle", status: .inProgress),
                 ClaudeTask(id: "4", subject: "Write tests for the theme switch", status: .pending),
                 ClaudeTask(id: "5", subject: "Check contrast in both modes", status: .pending, blockedBy: ["3"]),

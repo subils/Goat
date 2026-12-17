@@ -16,6 +16,8 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ### Changed
 
+- **Tasks and Agents show what is going on now.** What is under way comes first (tasks in progress, then to do; agents working), then what finished in the last five minutes, newest first, with its check. Everything that finished earlier folds into one quiet "12 done" row at the foot, with a chevron that opens and shuts it; it starts shut. A finished row slides to its place, and five minutes later slides into "N done" as the count rolls. A card with nothing under way or recent hides by itself. The tasks' progress bar and the agents' blue "Show all finished" link are gone.
+
 - **A small picture preview in Claude Code**: hovering a pasted `[Image #N]` opens the picture just above it, centred on it, at most 320 points and 40 % of the screen high, fading in, instead of a window up to 800 points beside the pointer that covered the screen. It is Goat's fork of midudev's Image Preview (`image-preview@goat`, in `Integrations/claude-code-image-preview`), installed in place of `image-preview@better-claude`; restart Claude sessions to load it.
 
 - **Fewer context menus**: the tab bar's + opens a terminal on a plain click, and New Standalone Terminal is in the File menu. Agent rows close with a ✕ on hover (double-click renames, drag pins), pinned tiles unpin by dragging out, and an imported terminal theme is removed with its ✕ on hover.

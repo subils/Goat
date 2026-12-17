@@ -31,6 +31,7 @@ struct InspectorHost<Content: View>: View {
             terminalCard: terminalCard,
             resetKey: inspector.sessionID,
             snapshot: inspector.snapshot,
+            work: inspector.work,
             layout: inspector.layout,
             request: inspector.layoutRequest,
             chats: Dictionary(uniqueKeysWithValues: inspector.layout.chats.map {
@@ -108,6 +109,8 @@ struct InspectorFloatingLayout<Terminal: View>: View {
     /// Changes when the cards are for another session: any drag in progress ends.
     var resetKey: String? = nil
     let snapshot: ClaudeSessionSnapshot
+    /// What Tasks and Agents list now; nil works it out from `snapshot` alone (pictures).
+    var work: RecentSessionWork? = nil
     let layout: TileLayout
     var request: InspectorLayoutRequest? = nil
     let chats: [String: InspectorChatCard]
@@ -263,6 +266,8 @@ struct InspectorFloatingLayout<Terminal: View>: View {
                 header(section)
                 ScrollView {
                     cardBody(section)
+                        // Another session starts with its done rows folded.
+                        .id(resetKey)
                         .padding(.horizontal, ui(6))
                         .padding(.bottom, ui(8))
                 }
@@ -305,13 +310,20 @@ struct InspectorFloatingLayout<Terminal: View>: View {
         .help(layout.cards.count > 1 ? "Drag onto another card's side, or into its place" : "")
     }
 
+    private var listed: RecentSessionWork {
+        if let work { return work }
+        var clock = RecentSessionClock()
+        clock.observe(snapshot, now: Date())
+        return clock.work(snapshot, now: Date())
+    }
+
     @ViewBuilder private func cardBody(_ section: InspectorSection) -> some View {
         switch section {
         case .tasks:
-            InspectorTasksBody(list: snapshot.tasks)
+            InspectorTasksBody(list: snapshot.tasks, work: listed.tasks)
         case .agents:
             InspectorAgentsBody(
-                main: snapshot.main, agents: snapshot.agents, openAgentIDs: layout.chats,
+                main: snapshot.main, work: listed.agents, openAgentIDs: layout.chats,
                 openMain: actions.openMain,
                 toggle: { id in if let next = actions.togglingChat(id) { change(to: next) } }
             )

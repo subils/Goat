@@ -14,8 +14,6 @@ enum InspectorMetrics {
     static var title: CGFloat { ui(13) }
     static var detail: CGFloat { ui(11.5) }
     static var caption: CGFloat { ui(10.5) }
-    /// Finished agents shown before "Show all".
-    static let finishedShown = 5
 }
 
 /// A card's title bar: what it is, a short state, fold and close. It's also what you
@@ -131,6 +129,167 @@ struct InspectorEmptyState: View {
     }
 }
 
+// MARK: - Lists that fold
+
+/// Tasks' and Agents' lists: open work, then what finished in the last five minutes
+/// (newest first), then one quiet "N done" row that folds away everything older (HerdrKit
+/// `RecentWork`). One `ForEach` keyed by item, the disclosure row among them, so a row
+/// that changes place slides there as itself, and one that crosses five minutes while
+/// folded shrinks into the "N done" row below it as the count rolls.
+struct InspectorFoldingList<Element: Identifiable & Equatable & Sendable, Row: View>: View where Element.ID == String {
+    let work: RecentWork<Element>
+    let name: String
+    /// A row; `older` for one behind the disclosure row.
+    @ViewBuilder let row: (Element, _ older: Bool) -> Row
+    /// Folded by default, and again for another session (the card's body is keyed by it).
+    /// Not remembered: what finished long ago is rarely what you came for.
+    @State private var expandedHere = false
+    /// Pictures only: films open and close it as the button does.
+    @Environment(\.inspectorDoneExpanded) private var forced
+    private var expanded: Bool { forced ?? expandedHere }
+
+    private enum Entry: Identifiable {
+        case item(Element, older: Bool)
+        case disclosure(Int)
+
+        var id: String {
+            switch self {
+            case .item(let element, _): "item." + element.id
+            case .disclosure: "disclosure"
+            }
+        }
+    }
+
+    private var entries: [Entry] {
+        var entries = work.shown.map { Entry.item($0, older: false) }
+        guard !work.older.isEmpty else { return entries }
+        entries.append(.disclosure(work.older.count))
+        if expanded { entries += work.older.map { Entry.item($0, older: true) } }
+        return entries
+    }
+
+    var body: some View {
+        let entries = entries
+        VStack(alignment: .leading, spacing: ui(1)) {
+            ForEach(entries) { entry in
+                switch entry {
+                case .item(let element, let older):
+                    row(element, older)
+                        // Above the "N done" row it folds down into it; below it, it comes
+                        // out from under it.
+                        .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: older ? .top : .bottom)))
+                case .disclosure(let count):
+                    InspectorDisclosureRow(count: count, expanded: expanded) {
+                        withAnimation(Motion.move) { expandedHere.toggle() }
+                    }
+                    .transition(.opacity)
+                    // Above the rows: one that folds slides under it, older ones come out
+                    // from under it.
+                    .zIndex(3)
+                    .accessibilityIdentifier("inspector.\(name).done")
+                }
+            }
+        }
+        // The list's own value: the cards around it and AppModel are untouched.
+        .animation(Motion.move, value: entries.map(\.id))
+        .onChange(of: work.older.isEmpty) { _, empty in if empty { expandedHere = false } }
+    }
+}
+
+private struct InspectorDoneExpandedKey: EnvironmentKey {
+    static let defaultValue: Bool? = nil
+}
+
+extension EnvironmentValues {
+    /// Pictures only: holds the "N done" rows open or shut instead of their own state.
+    var inspectorDoneExpanded: Bool? {
+        get { self[InspectorDoneExpandedKey.self] }
+        set { self[InspectorDoneExpandedKey.self] = newValue }
+    }
+}
+
+/// The quiet row that holds what finished earlier, as Finder's sidebar sections or
+/// Reminders' Show Completed: a light chevron in the marks' column that turns as it opens,
+/// "12 done" in the titles' column in a secondary grey, a wash on hover like the rows'.
+struct InspectorDisclosureRow: View {
+    let count: Int
+    let expanded: Bool
+    let toggle: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: toggle) {
+            HStack(spacing: ui(8)) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: ui(9), weight: .semibold))
+                    .foregroundStyle(Theme.textTertiary)
+                    .rotationEffect(.degrees(expanded ? 90 : 0))
+                    .frame(width: InspectorMetrics.glyph, height: InspectorMetrics.glyph)
+                // Only the number rolls.
+                HStack(spacing: ui(3.5)) {
+                    Text(verbatim: "\(count)")
+                        .contentTransition(.numericText(value: Double(count)))
+                    Text("done")
+                }
+                .font(.system(size: InspectorMetrics.detail, weight: .medium))
+                .foregroundStyle(Theme.textSecondary)
+                .monospacedDigit()
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, ui(6))
+            .frame(height: ui(28))
+            .background(
+                RoundedRectangle(cornerRadius: InspectorMetrics.rowRadius, style: .continuous)
+                    .fill(Theme.itemWash)
+                    .opacity(hovered ? 1 : 0)
+                    .hoverFade(hovered)
+            )
+            // The card's own colour, unseen at rest: a row folding into it goes under it.
+            .background(Rectangle().fill(Theme.floatingCard))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .onHover { hovered = $0 }
+        .help(expanded ? "Hide what finished more than 5 minutes ago" : "Show what finished more than 5 minutes ago")
+        .accessibilityLabel(Text("\(count) done"))
+        .accessibilityValue(expanded ? Text("Expanded") : Text("Collapsed"))
+    }
+}
+
+/// A row on its way to another place passes over the rows between: solid in the card's
+/// colour and a touch lifted from the first frame, settling with `quick`, as the
+/// sidebar's agent rows do.
+struct InspectorTravel: ViewModifier {
+    /// What sends the row across others: finished or not, folded or not. A change among
+    /// open states (to do, in progress) moves a row at most past the ones that rise
+    /// with it, under the lifted one, so it doesn't lift.
+    let trigger: String
+    @State private var travelling = false
+    @State private var trip = 0
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                RoundedRectangle(cornerRadius: InspectorMetrics.rowRadius, style: .continuous)
+                    .fill(Theme.floatingCard)
+                    .shadow(color: .black.opacity(0.12), radius: ui(4), y: ui(1))
+                    .opacity(travelling ? 1 : 0)
+                    .animation(travelling ? nil : Motion.quick, value: travelling)
+            }
+            .zIndex(travelling ? 2 : 1)
+            .onChange(of: trigger) { _, _ in travel() }
+    }
+
+    private func travel() {
+        guard Motion.move != nil else { return }
+        trip += 1
+        let this = trip
+        travelling = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { if trip == this { travelling = false } }
+    }
+}
+
 // MARK: - Tasks
 
 enum InspectorTasks {
@@ -139,44 +298,19 @@ enum InspectorTasks {
     }
 }
 
+/// In progress, then to do, then done in the last five minutes; older ones behind "N done".
+/// The header's count says how far along it is, so there is no progress bar.
 struct InspectorTasksBody: View {
     let list: ClaudeTaskList
+    let work: RecentWork<ClaudeTask>
 
     var body: some View {
-        VStack(alignment: .leading, spacing: ui(8)) {
-            // The card shows only with a task list (InspectorModel), so no empty state.
-            if !list.tasks.isEmpty {
-                InspectorProgress(done: list.completed, total: list.tasks.count)
-                    .padding(.horizontal, ui(6))
-                    .padding(.bottom, ui(2))
-                VStack(alignment: .leading, spacing: ui(1)) {
-                    ForEach(list.tasks) { task in
-                        InspectorTaskRow(task: task, blocked: list.isBlocked(task), current: task.id == list.current?.id)
-                    }
-                }
-            }
+        InspectorFoldingList(work: work, name: "tasks") { task, older in
+            InspectorTaskRow(task: task, blocked: list.isBlocked(task), current: task.id == list.current?.id)
+                .modifier(InspectorTravel(trigger: "\(task.status == .completed)|\(older)"))
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Tasks")
-    }
-}
-
-struct InspectorProgress: View {
-    let done: Int
-    let total: Int
-
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Theme.itemWash)
-                Capsule()
-                    .fill(done == total ? Theme.success : Theme.accent)
-                    .frame(width: total == 0 ? 0 : geometry.size.width * CGFloat(done) / CGFloat(total))
-            }
-        }
-        .frame(height: ui(3))
-        .animation(Motion.move, value: done)
-        .accessibilityHidden(true)
     }
 }
 
@@ -189,12 +323,15 @@ struct InspectorTaskRow: View {
         HStack(alignment: .firstTextBaseline, spacing: ui(8)) {
             glyph
                 .frame(width: InspectorMetrics.glyph, height: InspectorMetrics.glyph)
+                .animation(Motion.quick, value: task.status)
                 .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + ui(4.5) }
             VStack(alignment: .leading, spacing: ui(2)) {
                 Text(verbatim: current ? (task.activeForm ?? task.subject) : task.subject)
                     .font(.system(size: InspectorMetrics.title, weight: current ? .medium : .regular))
                     .foregroundStyle(color)
-                    .strikethrough(task.status == .completed, color: Theme.textGhost)
+                    // "Writing tests" becomes "Write tests" at once: two lines fading
+                    // across each other read as a blur.
+                    .contentTransition(.identity)
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
                 if blocked {
@@ -213,14 +350,16 @@ struct InspectorTaskRow: View {
         .padding(.vertical, ui(5))
         .background(
             RoundedRectangle(cornerRadius: InspectorMetrics.rowRadius, style: .continuous)
-                .fill(current ? AnyShapeStyle(Theme.accentWash) : AnyShapeStyle(.clear))
+                .fill(Theme.accentWash)
+                .opacity(current ? 1 : 0)
+                .animation(Motion.quick, value: current)
         )
-        .animation(Motion.quick, value: task.status)
         .accessibilityElement(children: .combine)
         .accessibilityValue(statusText)
         .accessibilityIdentifier("inspector.task.\(task.id)")
     }
 
+    /// Done is softer than to do: the check says it, no strike-through.
     private var color: Color {
         switch task.status {
         case .completed: return Theme.textTertiary
@@ -243,12 +382,15 @@ struct InspectorTaskRow: View {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: InspectorMetrics.glyph))
                 .foregroundStyle(Theme.success)
+                .transition(.opacity)
         case .inProgress:
             WorkingSpinner(color: Theme.working)
+                .transition(.opacity)
         case .pending:
             Circle()
                 .strokeBorder(Theme.textGhost, lineWidth: 1.5)
                 .padding(ui(1))
+                .transition(.opacity)
         }
     }
 }
@@ -263,42 +405,21 @@ enum InspectorAgents {
     }
 }
 
+/// main, then working agents, then the ones that ended in the last five minutes; older
+/// ones behind "N done", as Tasks.
 struct InspectorAgentsBody: View {
     let main: ClaudeMainAgent
-    let agents: [ClaudeAgentSummary]
+    let work: RecentWork<ClaudeAgentSummary>
     let openAgentIDs: [String]
     let openMain: () -> Void
     let toggle: (String) -> Void
-    @State private var showAllFinished = false
-
-    private var active: [ClaudeAgentSummary] { agents.filter { $0.status != .done } }
-    /// Newest first: the one that just ended is the one you look for.
-    private var finished: [ClaudeAgentSummary] { agents.filter { $0.status == .done }.reversed() }
 
     var body: some View {
         VStack(alignment: .leading, spacing: ui(1)) {
             InspectorMainRow(main: main, action: openMain)
-            ForEach(active) { agent in
+            InspectorFoldingList(work: work, name: "agents") { agent, older in
                 InspectorAgentRow(agent: agent, selected: openAgentIDs.contains(agent.id)) { toggle(agent.id) }
-            }
-            let shown = showAllFinished ? finished : Array(finished.prefix(InspectorMetrics.finishedShown))
-            ForEach(shown) { agent in
-                InspectorAgentRow(agent: agent, selected: openAgentIDs.contains(agent.id)) { toggle(agent.id) }
-            }
-            if finished.count > InspectorMetrics.finishedShown {
-                Button {
-                    showAllFinished.toggle()
-                } label: {
-                    Text(showAllFinished ? "Show fewer" : "Show all \(finished.count) finished")
-                        .font(.system(size: InspectorMetrics.detail, weight: .medium))
-                        .foregroundStyle(Theme.accent)
-                        .padding(.horizontal, ui(6))
-                        .frame(height: ui(26))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .focusEffectDisabled()
-                .accessibilityIdentifier("inspector.agents.showAll")
+                    .modifier(InspectorTravel(trigger: "\(agent.status != .working)|\(older)"))
             }
         }
         .accessibilityElement(children: .contain)
@@ -419,6 +540,9 @@ struct InspectorAgentRow: View {
                             .foregroundStyle(Theme.textGhost)
                             .lineLimit(1)
                             .truncationMode(.middle)
+                            // Gone with the row's state: fading, it would trail outside
+                            // the row as it slides.
+                            .transition(.identity)
                     }
                 } else {
                     detailLine(InspectorFormat.details(agent, includeStatus: agent.status != .done))

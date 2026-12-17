@@ -97,6 +97,9 @@ final class InspectorModel: ObservableObject {
 
     @Published private(set) var sessionID: String?
     @Published private(set) var snapshot = ClaudeSessionSnapshot()
+    /// What Tasks and Agents list: open work, what finished in the last five minutes and
+    /// the rest folded (HerdrKit `RecentWork`).
+    @Published private(set) var work = RecentSessionWork()
     @Published private(set) var chats: [String: [ClaudeChatItem]] = [:]
     /// How the cards tile the window, as shown: without Tasks or Agents while they have
     /// nothing to show. The open chats are the chat cards in it.
@@ -121,6 +124,10 @@ final class InspectorModel: ObservableObject {
     /// The session's first read is still to come: what it finds shows at once.
     private var awaitingFirstRead = false
     private var presenceWake: DispatchWorkItem?
+    /// Per session, this run: when each task and subagent was first seen finished.
+    private var clocks: [String: RecentSessionClock] = [:]
+    /// The one timer for the lists: when the next finished item crosses five minutes.
+    private var foldWake: DispatchWorkItem?
 
     /// Subagents whose chat is open, in the order they were opened.
     var chatAgentIDs: [String] { layout.chats }
@@ -148,8 +155,10 @@ final class InspectorModel: ObservableObject {
         if !chats.isEmpty { chats = [:] }
         if layoutRequest != nil { layoutRequest = nil }
         presenceWake?.cancel()
+        foldWake?.cancel()
         guard let sessionID else {
             if snapshot != ClaudeSessionSnapshot() { snapshot = ClaudeSessionSnapshot() }
+            if work != RecentSessionWork() { work = RecentSessionWork() }
             worker.follow(nil, chats: [])
             return
         }
@@ -159,12 +168,17 @@ final class InspectorModel: ObservableObject {
         if let known = snapshots[sessionID] {
             if snapshot != known { snapshot = known }
             awaitingFirstRead = false
+            // Time went on while it was away: what finished since then may have folded.
+            refreshWork(sessionID, now: Date(), immediate: true)
             let state = visibleNow(sessionID, now: Date())
             hidden = state.hidden
             if dismissed != state.dismissed { dismissed = state.dismissed }
         } else {
             awaitingFirstRead = true
-            if hidden.count == TileLayout.automatic.count, snapshot != ClaudeSessionSnapshot() { snapshot = ClaudeSessionSnapshot() }
+            if hidden.count == TileLayout.automatic.count {
+                if snapshot != ClaudeSessionSnapshot() { snapshot = ClaudeSessionSnapshot() }
+                if work != RecentSessionWork() { work = RecentSessionWork() }
+            }
         }
         let next = arranged.hiding(hidden)
         if layout != next { layout = next }
@@ -217,12 +231,9 @@ final class InspectorModel: ObservableObject {
             snapshots[update.session] = snapshot
             let first = awaitingFirstRead
             awaitingFirstRead = false
-            var cards = presence[update.session] ?? [:]
             let now = Date()
-            cards[.tasks, default: CardPresence()].update(
-                Set(snapshot.tasks.tasks.map { "\($0.id)|\($0.subject)" }), now: now, immediate: first)
-            cards[.agents, default: CardPresence()].update(Set(snapshot.agents.map(\.id)), now: now, immediate: first)
-            presence[update.session] = cards
+            clocks[update.session, default: RecentSessionClock()].observe(snapshot, now: now)
+            refreshWork(update.session, now: now, immediate: first)
             refreshVisibility()
         }
         for (agent, items) in update.chats where layout.chats.contains(agent) && chats[agent] != items {
@@ -231,6 +242,34 @@ final class InspectorModel: ObservableObject {
     }
 
     // MARK: Cards that come and go
+
+    /// The lists as they are at `now`, and whether each card has something to show: open
+    /// work or something finished in the last five minutes (the user's order: only what
+    /// is under way and what just ended). A card whose work all finished earlier hides.
+    /// One timer wakes this again when the next finished item crosses five minutes.
+    private func refreshWork(_ session: String, now: Date, immediate: Bool) {
+        let snapshot = snapshots[session] ?? ClaudeSessionSnapshot()
+        let next = (clocks[session] ?? RecentSessionClock()).work(snapshot, now: now)
+        if session == sessionID, next != work { work = next }
+        var cards = presence[session] ?? [:]
+        cards[.tasks, default: CardPresence()].update(
+            Set(next.tasks.shown.map { "\($0.id)|\($0.subject)" }), now: now, immediate: immediate)
+        cards[.agents, default: CardPresence()].update(Set(next.agents.shown.map(\.id)), now: now, immediate: immediate)
+        presence[session] = cards
+        guard session == sessionID else { return }
+        foldWake?.cancel()
+        foldWake = nil
+        if let due = next.nextChange {
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, self.sessionID == session else { return }
+                self.refreshWork(session, now: Date(), immediate: false)
+                self.refreshVisibility()
+            }
+            foldWake = work
+            // A hair past the mark, so the item is past it when the timer fires.
+            DispatchQueue.main.asyncAfter(deadline: .now() + max(0.02, due.timeIntervalSince(now) + 0.01), execute: work)
+        }
+    }
 
     private func visibleNow(_ session: String, now: Date) -> (hidden: Set<TileCard>, dismissed: Set<TileCard>, due: Date?) {
         let cards = presence[session] ?? [:]
