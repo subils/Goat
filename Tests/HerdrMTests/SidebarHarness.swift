@@ -27,7 +27,7 @@ final class SidebarHarness {
         model = try Self.fakeModel(spaces: spaces, agents: agents, terminals: terminals, agentKinds: agentKinds, device: device, attentionDefaults: defaults)
         try configureModel?(model)
         let sidebar = SidebarView(model: model, collapsed: .constant(false), width: width).frame(width: width, height: height)
-        root = NSHostingView(rootView: sheets ? AnyView(sidebar.newItemSheets(model: model)) : AnyView(sidebar))
+        root = NSHostingView(rootView: AnyView(sidebar))
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: appearance)

@@ -170,16 +170,11 @@ struct DeviceFilesView: View {
         } message: { batch in
             Text("\(batch.conflictingNames.count) selected files already exist in the destination. Apply this choice to every conflicting file in this batch.")
         }
-        .alert(
-            "Transfer Failed",
-            isPresented: Binding(
-                get: { transfer.error != nil },
-                set: { if !$0 { transfer.error = nil } }
-            )
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(transfer.error ?? "")
+        // In the window's error banner, not an alert.
+        .onChange(of: transfer.error) { _, error in
+            guard let error else { return }
+            model.actionError = String(localized: "Transfer failed: \(error)")
+            transfer.error = nil
         }
     }
 

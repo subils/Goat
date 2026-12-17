@@ -84,9 +84,16 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   visible terminal gets the keyboard back. The field takes focus a turn late, because the
   click that opened it may be focusing a terminal.
 - Closing tabs, agents and spaces never asks (`AppModel.closePane`, `closeSpace`).
-- Sheets with nothing typed (⌘K search, New Terminal, theme picker, full message) close
-  on a click in the window under them or when the app is left (`dismissesOnOutsideClick`);
-  the click is swallowed. Sheets with text fields don't, so typing is never lost.
+- **No modal windows** (user's decision, 17/12/2026: "no me gusta nada la estética, no es
+  nada Apple nativo… quiero hacer esto como Herdr"). Renaming is in place, a new space is
+  made at once, errors show in a banner at the foot of the window (`ErrorBanner`), the
+  theme picker, "New Space in Folder…" and the full message are popovers, standalone
+  terminals are in the tabs' + menu. What stays modal, and why: Add / Edit Device and the
+  SSH password (several fields to type; a plain grouped `Form`, no icon header or
+  subtitle), ⌘K search (a palette, closes on any click outside, `dismissesOnOutsideClick`,
+  the click swallowed), the file manager's "Files Already Exist" choice (replace, keep
+  both or skip needs an answer) and macOS's own open panel. Don't add sheets, alerts or
+  confirmations; if one is unavoidable, a popover or a plain form.
 - `Sources/HerdrM/WorkspaceSidebar.swift`: search, spaces with a colour, agents of every
   space grouped as Needs input / Done / Working / Idle with the time in that state. Times
   are only known from when the app opened. Upstream's lists, and grouping them by space,
@@ -113,7 +120,8 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   by "[Request interrupted by user", and written to since the session's process started.
   FSEvents on `~/.claude/projects` triggers it. Read-only, metadata only; subagents of
   workflows (`subagents/workflows/`) carry no end mark, so they are left out.
-- ⌘T opens a persistent terminal in the current space, with no dialog.
+- ⌘T opens a persistent terminal in the current space, with no dialog; with no space, it
+  makes one (its first pane is the terminal).
 - Removed at the root, interface and code: Machine Stats (the CPU / RAM / disk line, its
   panel and sampler) and the Project panel (the cube, its probes, classifier and store).
   When merging upstream, keep them out. What stays is the warning that a Linux host has no

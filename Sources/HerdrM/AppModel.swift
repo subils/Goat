@@ -194,7 +194,6 @@ final class AppModel: ObservableObject {
     @Published var paneSwitcherShown = false
 
     @Published var showAddDevice = false
-    @Published var showNewTerminal = false
     /// The + beside Spaces, opened on its folder picker ("New Space in Folder…").
     @Published var showNewSpace = false
     /// The space a New Terminal sheet opens on when it was started
@@ -2107,13 +2106,13 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Local change: Cmd-T opens a persistent terminal in the current space with no dialog.
-    /// The dialog only shows when there is no space to open it in.
+    /// ⌘T: a persistent terminal in the current space, nothing asked. With no space to
+    /// open it in, a new space is made, whose first pane is that terminal.
     func newTerminalInCurrentSpace() {
         guard let space = currentSpace, let device = device(space.deviceID),
               session(space.deviceID).workspaces.contains(where: { $0.workspaceID == space.workspaceID })
         else {
-            showNewTerminal = true
+            newSpaceNow(editingName: false)
             return
         }
         startNewTerminal(device: device, workspaceID: space.workspaceID)

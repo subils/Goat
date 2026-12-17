@@ -452,9 +452,8 @@ struct TerminalSettingsView: View {
                             .accessibilityLabel(String(localized: "Choose terminal theme"))
                     }
                 }
-                .sheet(isPresented: $showingThemes) {
+                .popover(isPresented: $showingThemes, arrowEdge: .trailing) {
                     TerminalThemePickerSheet(selection: $themeID)
-                        .dismissesOnOutsideClick { showingThemes = false }
                 }
 
                 Picker("Font", selection: $fontName) {

@@ -64,15 +64,9 @@ struct ConversationHistoryDrawer: View {
                 self.fullMessage = nil
             }
         }
-        .sheet(item: $fullMessage) { message in
+        // A popover beside the drawer, not a sheet: a click outside or Esc closes it.
+        .popover(item: $fullMessage, arrowEdge: .leading) { message in
             VStack(spacing: 0) {
-                HStack {
-                    Text("Full message").font(.headline)
-                    Spacer()
-                    Button("Close") { fullMessage = nil }
-                        .accessibilityIdentifier("history.fullMessage.close")
-                }.padding(ui(14))
-                Divider()
                 if copyingMessageID != nil {
                     HStack {
                         ProgressView().controlSize(.small)
@@ -88,7 +82,6 @@ struct ConversationHistoryDrawer: View {
             .frame(minWidth: ui(360), idealWidth: ui(560), maxWidth: ui(720), minHeight: ui(300), idealHeight: ui(560))
             .background(Theme.contentBackground)
             .onExitCommand { fullMessage = nil }
-            .dismissesOnOutsideClick { fullMessage = nil }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("history.fullMessage")
         }

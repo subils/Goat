@@ -100,6 +100,15 @@ private struct TabRow: View {
                 TitlebarIconButton(systemName: "plus", help: "New Terminal (⌘T)") {
                     model.newTerminalInCurrentSpace()
                 }
+                .contextMenu {
+                    Button("New Terminal") { model.newTerminalInCurrentSpace() }
+                    // App-owned shells, outside herdr: they end with Goat.
+                    ForEach(model.devices.filter { !$0.isNamedSession }) { device in
+                        Button(device.isLocal ? "New Standalone Terminal" : "New Standalone Terminal on \(device.name)") {
+                            model.newShellSession(on: device)
+                        }
+                    }
+                }
                 .frame(width: plusWidth, height: TabStripMetrics.tabHeight)
                 .accessibilityIdentifier("tabstrip.new")
                 Spacer(minLength: 0)

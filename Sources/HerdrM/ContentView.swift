@@ -2,26 +2,6 @@ import AppKit
 import HerdrKit
 import SwiftUI
 
-extension View {
-    /// The New Terminal / New Space sheets, opened by the model's
-    /// flags. Separate from `RootView` so tests can attach them to a sidebar
-    /// with fake data, without starting a session.
-    func newItemSheets(model: AppModel) -> some View {
-        modifier(NewItemSheets(model: model))
-    }
-}
-
-private struct NewItemSheets: ViewModifier {
-    @ObservedObject var model: AppModel
-
-    func body(content: Content) -> some View {
-        content
-            .sheet(isPresented: $model.showNewTerminal) {
-                NewTerminalSheet(model: model).dismissesOnOutsideClick { model.showNewTerminal = false }
-            }
-    }
-}
-
 struct RootView: View {
     // Owned by AppDelegate so it outlives the window — see AppDelegate in HerdrMApp.swift.
     @ObservedObject var model: AppModel
@@ -96,22 +76,11 @@ struct RootView: View {
             model.markVisibleAgentRead()
         }
         .sheet(isPresented: $model.showAddDevice) { AddDeviceSheet(model: model) }
-        .newItemSheets(model: model)
         .sheet(item: $model.deviceToEdit) { device in EditDeviceSheet(model: model, device: device) }
         .sheet(item: $model.sshAuthenticationRequest) { request in
             SSHAuthenticationSheet(model: model, request: request)
         }
-        .alert(
-            "Something went wrong",
-            isPresented: Binding(
-                get: { model.actionError != nil },
-                set: { if !$0 { model.actionError = nil } }
-            )
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(model.actionError ?? "")
-        }
+        .overlay(alignment: .bottom) { ErrorBanner(model: model) }
     }
 }
 
@@ -901,6 +870,8 @@ private struct PaneDivider: View {
     }
 }
 
+/// A plain native form: the fields, then Cancel and Add. No header (the user's rule: no
+/// modal chrome); it stays a sheet because it has several fields to type into.
 struct AddDeviceSheet: View {
     @ObservedObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
@@ -913,56 +884,56 @@ struct AddDeviceSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SheetHeader(
-                systemImage: "desktopcomputer",
-                title: String(localized: "Add Device"),
-                subtitle: String(localized: "Uses OpenSSH config, agent, Tailscale SSH, or password")
+        DeviceForm(name: $name, target: $target, session: $session, findSessions: nil,
+                   confirm: "Add Device", canConfirm: canAdd, cancel: { dismiss() }) {
+            let trimmedName = name.trimmingCharacters(in: .whitespaces)
+            let trimmedTarget = target.trimmingCharacters(in: .whitespaces)
+            let sessionName = Device.normalizedSessionName(session)
+            model.addDevice(
+                name: trimmedName.isEmpty ? (sessionName ?? trimmedTarget) : trimmedName,
+                sshTarget: trimmedTarget,
+                sessionName: sessionName
             )
-            Rectangle().fill(Theme.hairline).frame(height: 1)
+            dismiss()
+        }
+    }
+}
 
-            VStack(alignment: .leading, spacing: ui(8)) {
-                SheetSectionLabel("NAME")
-                TextField("mac-studio", text: $name)
-                    .textFieldStyle(.roundedBorder)
-                Spacer().frame(height: ui(8))
-                SheetSectionLabel("SSH TARGET")
-                TextField("vincent@10.10.10.87", text: $target)
-                    .textFieldStyle(.roundedBorder)
-                Text("user@host, a ~/.ssh/config alias, or user@host:port for a custom port.")
-                    .font(.system(size: ui(10.5)))
-                    .foregroundStyle(Theme.textTertiary)
-                Spacer().frame(height: ui(8))
-                SSHSessionField(session: $session)
+/// Name, SSH target and herdr session as a grouped native form, with the two buttons.
+struct DeviceForm: View {
+    @Binding var name: String
+    @Binding var target: String
+    @Binding var session: String
+    let findSessions: (@MainActor () async throws -> [String])?
+    let confirm: LocalizedStringKey
+    let canConfirm: Bool
+    let cancel: () -> Void
+    let save: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Form {
+                TextField("Name", text: $name, prompt: Text(verbatim: "mac-studio"))
+                TextField("SSH target", text: $target, prompt: Text(verbatim: "user@host"))
+                    .help("user@host, a ~/.ssh/config alias, or user@host:port. OpenSSH config, agent, Tailscale SSH or a password all work.")
+                SSHSessionField(session: $session, findSessions: findSessions)
             }
-            .padding(ui(16))
-
-            Rectangle().fill(Theme.hairline).frame(height: 1)
-
+            .formStyle(.grouped)
+            .scrollDisabled(true)
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }
+                Button("Cancel", action: cancel)
                     .keyboardShortcut(.cancelAction)
-                Button("Add Device") {
-                    let trimmedName = name.trimmingCharacters(in: .whitespaces)
-                    let trimmedTarget = target.trimmingCharacters(in: .whitespaces)
-                    let sessionName = Device.normalizedSessionName(session)
-                    model.addDevice(
-                        name: trimmedName.isEmpty ? (sessionName ?? trimmedTarget) : trimmedName,
-                        sshTarget: trimmedTarget,
-                        sessionName: sessionName
-                    )
-                    dismiss()
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
-                .keyboardShortcut(.defaultAction)
-                .disabled(!canAdd)
+                Button(confirm, action: save)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!canConfirm)
             }
-            .padding(.horizontal, ui(16))
-            .padding(.vertical, ui(12))
+            .padding(.horizontal, ui(20))
+            .padding(.bottom, ui(16))
         }
-        .frame(width: ui(400))
+        .frame(width: ui(420))
+        .fixedSize(horizontal: false, vertical: true)
+        .scaledControls()
     }
 }
 
@@ -979,12 +950,9 @@ struct SSHSessionField: View {
     private var isValid: Bool { Device.isValidSessionName(session) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: ui(8)) {
-            SheetSectionLabel("HERDR SESSION")
+        VStack(alignment: .leading, spacing: ui(4)) {
             HStack(spacing: ui(8)) {
-                TextField("default", text: $session)
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityLabel(String(localized: "herdr session"))
+                TextField("herdr session", text: $session, prompt: Text("default"))
                 if let findSessions {
                     if let found, !found.isEmpty {
                         Menu(String(localized: "Sessions")) {
@@ -1036,6 +1004,7 @@ struct SSHSessionField: View {
     }
 }
 
+/// The password for an SSH host, asked when the host wants one: a plain native form.
 struct SSHAuthenticationSheet: View {
     @ObservedObject var model: AppModel
     let request: SSHAuthenticationRequest
@@ -1043,86 +1012,35 @@ struct SSHAuthenticationSheet: View {
     @FocusState private var passwordFocused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SheetHeader(
-                systemImage: "key.fill",
-                title: String(localized: "SSH Authentication"),
-                subtitle: request.target
-            )
-            Rectangle().fill(Theme.hairline).frame(height: 1)
-
-            VStack(alignment: .leading, spacing: ui(8)) {
-                SheetSectionLabel("PASSWORD")
-                SecureField("SSH password", text: $password)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($passwordFocused)
-                Label(String(localized: "Saved in your macOS login Keychain"), systemImage: "lock.fill")
-                    .font(.system(size: ui(11)))
-                    .foregroundStyle(Theme.textTertiary)
+        VStack(spacing: 0) {
+            Form {
+                Section {
+                    SecureField("Password", text: $password)
+                        .focused($passwordFocused)
+                } header: {
+                    Text(verbatim: request.target)
+                } footer: {
+                    Text("Saved in your login Keychain.")
+                        .foregroundStyle(.secondary)
+                }
             }
-            .padding(ui(16))
-
-            Rectangle().fill(Theme.hairline).frame(height: 1)
-
+            .formStyle(.grouped)
+            .scrollDisabled(true)
             HStack {
                 Spacer()
-                Button("Cancel") {
-                    model.cancelSSHAuthentication(for: request)
-                }
-                .keyboardShortcut(.cancelAction)
-                Button("Connect") {
-                    model.saveSSHPassword(password, for: request)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
-                .keyboardShortcut(.defaultAction)
-                .disabled(password.isEmpty)
+                Button("Cancel") { model.cancelSSHAuthentication(for: request) }
+                    .keyboardShortcut(.cancelAction)
+                Button("Connect") { model.saveSSHPassword(password, for: request) }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(password.isEmpty)
             }
-            .padding(.horizontal, ui(16))
-            .padding(.vertical, ui(12))
+            .padding(.horizontal, ui(20))
+            .padding(.bottom, ui(16))
         }
-        .frame(width: ui(400))
+        .frame(width: ui(380))
+        .fixedSize(horizontal: false, vertical: true)
+        .scaledControls()
         .onAppear { passwordFocused = true }
-    }
-}
-
-/// Shared chrome for the app's sheets: icon-badge header, hairline sections, footer actions.
-struct SheetHeader: View {
-    let systemImage: String
-    let title: String
-    let subtitle: String
-
-    var body: some View {
-        HStack(spacing: ui(11)) {
-            Image(systemName: systemImage)
-                .font(.system(size: ui(15), weight: .medium))
-                .foregroundStyle(Theme.accent)
-                .frame(width: ui(34), height: ui(34))
-                .background(Theme.accentWash, in: RoundedRectangle(cornerRadius: ui(9)))
-            VStack(alignment: .leading, spacing: ui(2)) {
-                Text(title)
-                    .font(.system(size: ui(15), weight: .semibold))
-                    .foregroundStyle(Theme.text)
-                Text(subtitle)
-                    .font(.system(size: ui(11.5)))
-                    .foregroundStyle(Theme.textTertiary)
-            }
-            Spacer()
-        }
-        .padding(ui(16))
-    }
-}
-
-struct SheetSectionLabel: View {
-    let text: LocalizedStringKey
-
-    init(_ text: LocalizedStringKey) { self.text = text }
-
-    var body: some View {
-        Text(text)
-            .font(.system(size: ui(10.5), weight: .medium))
-            .kerning(0.4)
-            .foregroundStyle(Theme.textTertiary)
     }
 }
 
@@ -1358,129 +1276,6 @@ struct DirectoryPickerField: View {
     }
 }
 
-struct NewTerminalSheet: View {
-    @ObservedObject var model: AppModel
-    @Environment(\.dismiss) private var dismiss
-    @State private var deviceID = Device.local.id
-    @State private var workspaceID = ""
-
-    /// Only a choice in the picker resets the space. Setting the initial
-    /// device in onAppear must preserve the space that opened this sheet.
-    private var deviceSelection: Binding<UUID> {
-        Binding(get: { deviceID }, set: { id in
-            guard id != deviceID else { return }
-            deviceID = id
-            workspaceID = spaces.first?.workspaceID ?? ""
-        })
-    }
-
-    private var chosenDevice: Device {
-        model.device(deviceID) ?? .local
-    }
-
-    private var spaces: [WorkspaceInfo] {
-        model.session(deviceID).workspaces
-    }
-
-    private var isStandalone: Bool { workspaceID.isEmpty }
-
-    private var spaceLabel: String {
-        spaces.first { $0.workspaceID == workspaceID }?.label ?? String(localized: "a Herdr space")
-    }
-
-    private var subtitle: String {
-        if isStandalone {
-            return chosenDevice.isLocal
-                ? String(localized: "Start a login shell on this Mac")
-                : String(localized: "Connect to \(chosenDevice.name) over SSH")
-        }
-        return String(localized: "Creates a persistent shell in \(spaceLabel) on \(chosenDevice.name)")
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SheetHeader(
-                systemImage: "terminal",
-                title: String(localized: "New Terminal"),
-                subtitle: subtitle
-            )
-            Rectangle().fill(Theme.hairline).frame(height: 1)
-
-            VStack(alignment: .leading, spacing: ui(8)) {
-                if model.showsDeviceBadges {
-                    SheetSectionLabel("DEVICE")
-                    Picker("DEVICE", selection: deviceSelection) {
-                        ForEach(model.devices) { device in
-                            Text(device.name).tag(device.id)
-                        }
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-
-                    Spacer().frame(height: ui(8))
-                }
-
-                SheetSectionLabel("SPACE")
-                // A herdr space gives a persistent, reattachable server-owned
-                // shell; Standalone is an app-owned process (plain login shell
-                // or ssh) that needs no herdr on the device at all.
-                Picker("SPACE", selection: $workspaceID) {
-                    ForEach(spaces) { workspace in
-                        Text(workspace.label).tag(workspace.workspaceID)
-                    }
-                    Text("Standalone (not in a space)").tag("")
-                }
-                .labelsHidden()
-                .fixedSize()
-                if isStandalone {
-                    Text("Runs in this app only; closing Goat ends the shell.")
-                        .font(.system(size: ui(11.5)))
-                        .foregroundStyle(Theme.textTertiary)
-                }
-            }
-            .padding(ui(16))
-
-            Rectangle().fill(Theme.hairline).frame(height: 1)
-
-            HStack {
-                Spacer()
-                Button("Cancel") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Button("Open Terminal") {
-                    if isStandalone {
-                        model.newShellSession(on: chosenDevice)
-                    } else {
-                        model.startNewTerminal(device: chosenDevice, workspaceID: workspaceID)
-                    }
-                    dismiss()
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
-                .keyboardShortcut(.defaultAction)
-            }
-            .padding(.horizontal, ui(16))
-            .padding(.vertical, ui(12))
-        }
-        .frame(width: ui(420))
-        .onAppear {
-            let space = model.takeNewItemSpace()
-            deviceID = space?.deviceID
-                ?? model.selectedAttachedEntry?.device.id
-                ?? model.deviceFilter
-                ?? model.devices.first?.id
-                ?? Device.local.id
-            let preferredSpace = space?.deviceID == deviceID
-                ? space?.workspaceID
-                : model.selectedAttachedEntry.flatMap {
-                    $0.device.id == deviceID ? $0.workspaceID : nil
-                }
-            workspaceID = preferredSpace.flatMap { preferred in
-                spaces.contains { $0.workspaceID == preferred } ? preferred : nil
-            } ?? spaces.first?.workspaceID ?? ""
-        }
-    }
-}
-
 struct EditDeviceSheet: View {
     @ObservedObject var model: AppModel
     let device: Device
@@ -1503,53 +1298,18 @@ struct EditDeviceSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SheetHeader(
-                systemImage: "pencil",
-                title: String(localized: "Edit Device"),
-                subtitle: String(localized: "Changing the SSH target or session reconnects the device")
+        DeviceForm(name: $name, target: $target, session: $session, findSessions: findSessions,
+                   confirm: "Save", canConfirm: canSave, cancel: { dismiss() }) {
+            let trimmedName = name.trimmingCharacters(in: .whitespaces)
+            let trimmedTarget = target.trimmingCharacters(in: .whitespaces)
+            model.updateDevice(
+                device.id,
+                name: trimmedName.isEmpty ? trimmedTarget : trimmedName,
+                sshTarget: trimmedTarget,
+                sessionName: session
             )
-            Rectangle().fill(Theme.hairline).frame(height: 1)
-
-            VStack(alignment: .leading, spacing: ui(8)) {
-                SheetSectionLabel("NAME")
-                TextField("Name", text: $name)
-                    .textFieldStyle(.roundedBorder)
-                Spacer().frame(height: ui(8))
-                SheetSectionLabel("SSH TARGET")
-                TextField("SSH target", text: $target)
-                    .textFieldStyle(.roundedBorder)
-                Spacer().frame(height: ui(8))
-                SSHSessionField(session: $session, findSessions: findSessions)
-            }
-            .padding(ui(16))
-
-            Rectangle().fill(Theme.hairline).frame(height: 1)
-
-            HStack {
-                Spacer()
-                Button("Cancel") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Button("Save") {
-                    let trimmedName = name.trimmingCharacters(in: .whitespaces)
-                    let trimmedTarget = target.trimmingCharacters(in: .whitespaces)
-                    model.updateDevice(
-                        device.id,
-                        name: trimmedName.isEmpty ? trimmedTarget : trimmedName,
-                        sshTarget: trimmedTarget,
-                        sessionName: session
-                    )
-                    dismiss()
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
-                .keyboardShortcut(.defaultAction)
-                .disabled(!canSave)
-            }
-            .padding(.horizontal, ui(16))
-            .padding(.vertical, ui(12))
+            dismiss()
         }
-        .frame(width: ui(400))
         .onAppear {
             name = device.name
             target = device.sshTarget ?? ""
