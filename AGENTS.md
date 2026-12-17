@@ -42,6 +42,11 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   tab settles from where the mouse let go. Opening and closing slide the others; after a
   close with the mouse the widths hold until the pointer leaves the strip. `TabRow` keeps
   hover and drag state, so a mouse move doesn't rebuild the tabs from the model.
+- Hiding the sidebar (⌘B) slides it with `move`, but the terminals don't follow frame by
+  frame: `SidebarSplit` holds them at the widest size they will have (`heldDetailWidth`),
+  so they are resized once, at the start of a hide or the end of a show. The sidebar's edge
+  moves in whole pixels (`SidebarReveal`) and its width is rounded to one: a half-pixel
+  step would resize the terminals every frame anyway.
 - **Motion** (`Motion.swift`): three animations and "none", nothing else. None for
   selection, shortcuts, switching spaces, a hover coming in and anything in a terminal;
   `quick` (0.12 s ease-out) for colour and opacity; `move` (spring, response 0.28, damping

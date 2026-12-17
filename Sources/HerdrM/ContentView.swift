@@ -326,6 +326,8 @@ extension View {
 struct DetailView: View {
     @ObservedObject var model: AppModel
     @Binding var sidebarCollapsed: Bool
+    @Environment(\.sidebarShownCollapsed) private var sidebarShownCollapsed
+    @Environment(\.heldDetailWidth) private var heldWidth
     @State private var hasOpenedFileManager = false
     @StateObject private var folders = FolderFollower()
     /// Persisted here (Settings toggles the same key); the model mirrors it because
@@ -340,6 +342,7 @@ struct DetailView: View {
             // The selected tab runs into the terminal below it, so no line there.
             if model.isDetailCovered { Rectangle().fill(Theme.hairline).frame(height: 1) }
             detailContent
+                .heldWidth(heldWidth)
                 .onAppear { model.showsTabLayout = tabLayoutEnabled }
                 .onAppear { folders.start(model) }
                 .onChange(of: model.visiblePaneRefs) { _, _ in folders.check() }
@@ -403,7 +406,8 @@ struct DetailView: View {
 
     private var titlebar: some View {
         HStack(spacing: ui(4)) {
-            if sidebarCollapsed {
+            // As drawn, so the tabs make room for the button while the sidebar slides.
+            if sidebarShownCollapsed {
                 Spacer().frame(width: max(0, TitlebarMetrics.leading - ui(8) - ui(4)))
                 TitlebarIconButton(systemName: "sidebar.left", help: "Show Sidebar (⌘B)") {
                     sidebarCollapsed = false
@@ -415,7 +419,7 @@ struct DetailView: View {
             filesToggle
                 .padding(.top, TabStripMetrics.height - TabStripMetrics.tabHeight)
         }
-        .padding(.leading, sidebarCollapsed ? ui(8) : 0)
+        .padding(.leading, sidebarShownCollapsed ? ui(8) : 0)
         .padding(.trailing, ui(12))
         .frame(height: TabStripMetrics.height)
         .windowTitlebarInteraction()

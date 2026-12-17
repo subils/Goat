@@ -32,6 +32,8 @@ HerdrM up to 0.7.4, the version it comes from. The format is based on
 
 ### Changed
 
+- **Hiding the sidebar is smooth.** It slides out and back with the terminal beside it, which is resized once instead of on every frame of the slide (measured: 1 size change instead of about 90, and no frame over 35 ms instead of 82).
+
 - **Tabs move like a browser's.** Dragging one moves the others aside to show where it lands, and on release it settles into its slot instead of jumping. Opening and closing slide the neighbours, and after closing with the mouse the tabs keep their width until the pointer leaves, so the next close button is under it. Switching tabs, by click or shortcut, stays instant, and Reduce Motion turns the sliding off.
 
 - **The title bar is one line.** The traffic lights, the sidebar button and the tabs sit level at every size.

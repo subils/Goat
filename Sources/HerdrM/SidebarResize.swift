@@ -93,9 +93,21 @@ final class SidebarResizeHandleView: NSView {
 /// The sidebar, the resize line and the detail pane side by side. Owns the
 /// remembered width; `store` is injectable so tests do not touch the app's
 /// defaults.
+///
+/// Hiding and showing the sidebar slides it with `Motion.move`. The terminals don't follow
+/// the slide frame by frame: each size change reflows every line and resizes the shell, so
+/// while it moves they keep the widest size they will have (`heldDetailWidth`) and are
+/// resized once, at the start of a hide or the end of a show.
 struct SidebarSplit<Sidebar: View, Detail: View>: View {
     let collapsed: Bool
     @AppStorage private var storedWidth: Double
+    /// What is drawn; follows `collapsed` with the animation.
+    @State private var shownCollapsed: Bool
+    @State private var heldWidth: CGFloat?
+    @State private var totalWidth: CGFloat = 0
+    /// Which slide is the latest, so an interrupted one doesn't release the hold early.
+    @State private var turn = 0
+    @Environment(\.displayScale) private var displayScale
     private let sidebar: (CGFloat) -> Sidebar
     private let detail: () -> Detail
 
@@ -107,24 +119,88 @@ struct SidebarSplit<Sidebar: View, Detail: View>: View {
     ) {
         self.collapsed = collapsed
         _storedWidth = AppStorage(wrappedValue: SidebarWidth.defaultWidth, SidebarWidth.storageKey, store: store)
+        _shownCollapsed = State(initialValue: collapsed)
         self.sidebar = sidebar
         self.detail = detail
     }
 
     var body: some View {
-        let width = ui(SidebarWidth.clamp(storedWidth))
+        // On a whole pixel, or the terminals beside it would sit between two.
+        let width = (ui(SidebarWidth.clamp(storedWidth)) * displayScale).rounded() / displayScale
         HStack(spacing: 0) {
             // Laid out at full width and clipped, so collapsing slides it out
             // instead of squeezing its rows.
             sidebar(width)
-                .frame(width: collapsed ? 0 : width, alignment: .trailing)
-                .clipped()
-            // Above the detail pane: half the grab area lies over the terminal.
-            SidebarResizeDivider(width: $storedWidth, collapsed: collapsed)
+                .modifier(SidebarReveal(shown: shownCollapsed ? 0 : width, scale: displayScale))
+            // Above the detail pane: half the grab area lies over the terminal. Not animated:
+            // a line a fraction of a point wide would move the terminals off whole pixels.
+            SidebarResizeDivider(width: $storedWidth, collapsed: shownCollapsed)
+                .transaction { $0.animation = nil }
                 .ignoresSafeArea()
                 .zIndex(1)
             detail()
+                .environment(\.sidebarShownCollapsed, shownCollapsed)
+                .environment(\.heldDetailWidth, heldWidth)
         }
-        .animation(.easeInOut(duration: 0.2), value: collapsed)
+        .background(GeometryReader { proxy in
+            Color.clear
+                .onAppear { totalWidth = proxy.size.width }
+                .onChange(of: proxy.size.width) { _, width in totalWidth = width }
+        })
+        .onChange(of: collapsed) { _, now in slide(to: now) }
+    }
+
+    private func slide(to now: Bool) {
+        turn += 1
+        guard let move = Motion.move else {
+            shownCollapsed = now
+            heldWidth = nil
+            return
+        }
+        let mine = turn
+        // With the sidebar out of the way the detail pane is the whole window wide.
+        heldWidth = totalWidth
+        withAnimation(move, completionCriteria: .logicallyComplete) {
+            shownCollapsed = now
+        } completion: {
+            if mine == turn { heldWidth = nil }
+        }
+    }
+}
+
+/// How much of the sidebar shows, laid out at full width and clipped, so it slides out
+/// instead of squeezing its rows. Every frame lands on a whole pixel: the terminals beside
+/// it then keep their exact width, where half-pixel steps would resize them every frame.
+private struct SidebarReveal: ViewModifier, Animatable {
+    var shown: CGFloat
+    let scale: CGFloat
+
+    var animatableData: CGFloat {
+        get { shown }
+        set { shown = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .frame(width: (shown * scale).rounded() / scale, alignment: .trailing)
+            .clipped()
+    }
+}
+
+extension EnvironmentValues {
+    /// While the sidebar slides, the width the terminals keep (see `SidebarSplit`).
+    @Entry var heldDetailWidth: CGFloat? = nil
+    /// The sidebar as drawn, which lags `collapsed` while it slides.
+    @Entry var sidebarShownCollapsed = false
+}
+
+extension View {
+    /// Lays the view out at `width` when one is given, from the leading edge, letting it
+    /// run past the right edge of the space it has. The structure is the same either way,
+    /// so terminals inside keep their identity.
+    func heldWidth(_ width: CGFloat?) -> some View {
+        Color.clear.overlay(alignment: .topLeading) {
+            frame(width: width)
+        }
     }
 }
