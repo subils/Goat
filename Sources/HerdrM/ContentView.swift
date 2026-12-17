@@ -277,7 +277,6 @@ struct DetailView: View {
     @Binding var sidebarCollapsed: Bool
     @Environment(\.sidebarShownCollapsed) private var sidebarShownCollapsed
     @Environment(\.heldDetailWidth) private var heldWidth
-    @State private var hasOpenedFileManager = false
     @StateObject private var folders = FolderFollower()
     /// Persisted here (Settings toggles the same key); the model mirrors it because
     /// selection logic there decides which panes stay attached.
@@ -289,8 +288,8 @@ struct DetailView: View {
                 .background(VisualEffectView(material: .sidebar))
                 .zIndex(1)
             // The selected tab runs into the terminal below it, so no line there.
-            if model.isDetailCovered { Rectangle().fill(Theme.hairline).frame(height: 1) }
-            detailContent
+            terminal
+                .clipped()
                 .heldWidth(heldWidth)
                 .onAppear { model.showsTabLayout = tabLayoutEnabled }
                 .onAppear { folders.start(model) }
@@ -318,37 +317,9 @@ struct DetailView: View {
                         attachRetry = [:]
                     }
                 }
-                .onChange(of: model.detailMode) { _, mode in
-                    if mode == .files { hasOpenedFileManager = true }
-                }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.contentBackground.ignoresSafeArea())
-    }
-
-    private var detailContent: some View {
-        ZStack {
-            terminal
-                .clipped()
-                .opacity(model.isDetailCovered ? 0 : 1)
-                .allowsHitTesting(!model.isDetailCovered)
-            if hasOpenedFileManager {
-                DeviceFilesView(model: model)
-                    .opacity(model.detailMode == .files ? 1 : 0)
-                    .allowsHitTesting(model.detailMode == .files)
-            }
-        }
-        .onAppear {
-            if model.detailMode == .files { hasOpenedFileManager = true }
-        }
-    }
-
-    /// Local addition: Files moved here from the sidebar's action rows.
-    private var filesToggle: some View {
-        TitlebarIconButton(systemName: "folder", help: "Files", active: model.detailMode == .files) {
-            if model.isFileManagerActive { model.isFileManagerActive = false } else { model.openFileManager() }
-        }
-        .accessibilityIdentifier("titlebar.files")
     }
 
     // MARK: - Titlebar strip (the tabs, see TabStrip.swift)
@@ -364,9 +335,6 @@ struct DetailView: View {
                 .padding(.top, TabStripMetrics.height - TabStripMetrics.tabHeight)
             }
             TabStrip(model: model)
-            // On the tabs' centre line, which sits below the strip's own.
-            filesToggle
-                .padding(.top, TabStripMetrics.height - TabStripMetrics.tabHeight)
         }
         .padding(.leading, sidebarShownCollapsed ? ui(8) : 0)
         .padding(.trailing, ui(12))
@@ -418,7 +386,7 @@ struct DetailView: View {
                     copyOnSelect: terminalCopyOnSelect,
                     optionAsAlt: terminalOptionAsAlt,
                     themeID: terminalThemeID,
-                    isVisible: model.selectedShellID == session.id && !model.isDetailCovered,
+                    isVisible: model.selectedShellID == session.id,
                     onAttachmentError: { model.actionError = $0 },
                     onAttachmentUploadingChanged: { uploadingAttachment = $0 },
                     onExit: { _ in model.closeShellSession(session.id) }
@@ -493,7 +461,7 @@ struct DetailView: View {
                     copyOnSelect: terminalCopyOnSelect,
                     optionAsAlt: terminalOptionAsAlt,
                     themeID: terminalThemeID,
-                    isVisible: model.selectedShellID == nil && !model.isDetailCovered,
+                    isVisible: model.selectedShellID == nil,
                     onExit: { _ in model.shellSplitAxis = nil },
                     onViewReady: {
                         splitTracker.shellView = $0
@@ -700,7 +668,7 @@ struct DetailView: View {
                 optionAsAlt: terminalOptionAsAlt,
                 themeID: terminalThemeID,
                 // A selected shell or a covering detail mode hides the attach side.
-                isVisible: isVisible && model.selectedShellID == nil && !model.isDetailCovered,
+                isVisible: isVisible && model.selectedShellID == nil,
                 historyService: model.service(for: session.device),
                 onAttachmentError: { model.actionError = $0 },
                 onAttachmentUploadingChanged: { uploadingAttachment = $0 },

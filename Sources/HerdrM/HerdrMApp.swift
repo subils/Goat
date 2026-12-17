@@ -331,7 +331,7 @@ struct HerdrMApp: App {
                         model.shellSplitAxis = nil
                     } else if let model = focusedModel, let shell = model.selectedShell {
                         model.closeShellSession(shell.id)
-                    } else if let model = focusedModel, !model.isDetailCovered,
+                    } else if let model = focusedModel,
                               let tab = model.stripTabs.first(where: { $0.id == model.selectedStripTabID }) {
                         model.closeStripTab(tab)
                     } else {

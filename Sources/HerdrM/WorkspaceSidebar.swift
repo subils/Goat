@@ -441,7 +441,7 @@ private struct GroupedAgentRow: View {
     var body: some View {
         // Its own state: an idle agent whose subagents work is listed under Working.
         let group = AgentGroup(status: entry.agent.status, unread: model.isUnread(entry))
-        let selected = !model.isDetailCovered && model.selectedShellID == nil && model.selectedPane == entry.ref
+        let selected = model.selectedShellID == nil && model.selectedPane == entry.ref
         let space = model.spaceName(deviceID: entry.device.id, workspaceID: entry.agent.workspaceID)
         let renaming = model.renaming == .pane(entry.ref, .sidebar)
         // While the name is edited, the row is no button: clicks belong to the field.
@@ -562,7 +562,7 @@ extension AppModel {
         let groups = agentsByGroup
         let list = AgentGroup.allCases.flatMap { groups[$0] ?? [] }.map(\.ref)
         guard !list.isEmpty else { return }
-        let shown = selectedShellID == nil && !isDetailCovered ? selectedPane : nil
+        let shown = selectedShellID == nil ? selectedPane : nil
         guard let index = list.firstIndex(where: { $0 == shown }) else {
             selectAgent(offset > 0 ? list[0] : list[list.count - 1])
             return

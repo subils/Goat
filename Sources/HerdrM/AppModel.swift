@@ -200,22 +200,6 @@ final class AppModel: ObservableObject {
     /// from that space's menu; the sheet reads it once, then clears it.
     @Published var newItemSpace: SpaceRef?
     @Published var showSearch = false
-    /// What the right pane shows: the attached terminal, or the file manager over it.
-    enum DetailMode: Equatable { case terminal, files }
-    @Published var detailMode: DetailMode = .terminal {
-        didSet {
-            synchronizeConversationHistory()
-            if detailMode == .terminal { markVisibleAgentRead() }
-        }
-    }
-    /// True while the file manager specifically is showing. Setting it is the
-    /// shorthand the many "go back to the terminal" sites use.
-    var isFileManagerActive: Bool {
-        get { detailMode == .files }
-        set { detailMode = newValue ? .files : .terminal }
-    }
-    /// True whenever something other than the terminal fills the right pane.
-    var isDetailCovered: Bool { detailMode != .terminal }
     @Published var shellSplitAxis: SplitAxis?
     /// Set by `reveal` when a jump lands while the local-shell split is open, and consumed once the
     /// main window is key again. Only an actual jump sets it: dismissing the search with
@@ -563,9 +547,9 @@ final class AppModel: ObservableObject {
     }
 
     /// A result already visible in the active terminal needs no unread badge.
-    /// Background windows and covering detail views keep their unread state.
+    /// Background windows and standalone shells keep their unread state.
     func markVisibleAgentRead() {
-        guard NSApplication.shared.isActive, !isDetailCovered, selectedShellID == nil,
+        guard NSApplication.shared.isActive, selectedShellID == nil,
               let entry = selectedAttachedEntry,
               AttachViewRegistry.view(for: entry.id)?.window?.isKeyWindow == true
         else { return }
@@ -657,7 +641,7 @@ final class AppModel: ObservableObject {
     }
 
     var isClaudeHistorySelected: Bool {
-        guard !isDetailCovered, selectedShellID == nil,
+        guard selectedShellID == nil,
               let entry = selectedEntry else { return false }
         return ["claude", "claude-code"].contains(entry.agent.agent.lowercased())
     }
@@ -754,7 +738,7 @@ final class AppModel: ObservableObject {
     private func synchronizeConversationHistory() {
         guard isClaudeHistorySelected, let entry = selectedEntry else {
             if let previousPane = conversationNavigationPane {
-                // Files or a standalone shell can cover a retained pane without
+                // A standalone shell can cover a retained pane without
                 // changing selectedPane. Reconcile after any dispatched jump.
                 conversationResumeNeedsLatest = true
                 snapPaneViewportToBottom(previousPane)
@@ -1063,13 +1047,11 @@ final class AppModel: ObservableObject {
         selectedShellID = nil
         if let entry = selectedAttachedEntry {
             if ref == nil || (entry.device.id == ref!.deviceID && entry.workspaceID == ref!.workspaceID) {
-                isFileManagerActive = false
                 markSelectedAgentRead()
                 return
             }
         }
         selectedPane = preferredVisibleAgent()?.ref ?? firstVisiblePaneRef
-        isFileManagerActive = false
         markSelectedAgentRead()
     }
 
@@ -1104,7 +1086,6 @@ final class AppModel: ObservableObject {
         selectedSpace = nil
         selectedPane = ref
         selectedShellID = nil
-        isFileManagerActive = false
         markSelectedAgentRead()
         // Only the search sheet needs the deferred request: its dismissal restores the
         // parent window's previous responder after the view tree has asked for focus.
@@ -1160,9 +1141,9 @@ final class AppModel: ObservableObject {
     }
 
     /// The pane the detail area is showing, if any: not while a standalone
-    /// shell or the file manager covers it.
+    /// shell covers it.
     private var paneOnScreen: PaneRef? {
-        selectedShellID == nil && !isFileManagerActive ? selectedPane : nil
+        selectedShellID == nil ? selectedPane : nil
     }
 
     /// ⌃Tab (`backward` for ⌃⇧Tab). The first press opens a session on the
@@ -1206,15 +1187,9 @@ final class AppModel: ObservableObject {
 
     // MARK: - Shell terminals
 
-    func openFileManager() {
-        isFileManagerActive = true
-        selectedShellID = nil
-    }
-
     func selectAgent(_ ref: PaneRef) {
         selectedPane = ref
         selectedShellID = nil
-        isFileManagerActive = false
         markSelectedAgentRead()
     }
 
@@ -1236,7 +1211,6 @@ final class AppModel: ObservableObject {
 
     func selectShell(_ id: UUID) {
         selectedShellID = id
-        isFileManagerActive = false
         ShellViewRegistry.focus(id)
     }
 
@@ -2130,7 +2104,6 @@ final class AppModel: ObservableObject {
                     label: nil
                 )
                 await refresh(device.id)
-                isFileManagerActive = false
                 selectedSpace = SpaceRef(deviceID: device.id, workspaceID: workspaceID)
                 selectedPane = PaneRef(deviceID: device.id, paneID: paneID)
                 selectedShellID = nil

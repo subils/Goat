@@ -98,7 +98,7 @@ final class RecentSwitcherTests: XCTestCase {
         XCTAssertEqual(switcher.selection, "c")
     }
 
-    /// With a local shell or the file manager showing, no pane in the list is
+    /// With a standalone shell showing, no pane in the list is
     /// on screen, so the most recent pane is already "back".
     func testWithNothingCurrentTheFirstTapTargetsTheMostRecentPane() throws {
         let switcher = try XCTUnwrap(RecentSwitcher(items: ["a", "b"], current: nil))

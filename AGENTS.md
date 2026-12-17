@@ -91,8 +91,7 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   terminals are in the tabs' + menu. What stays modal, and why: Add / Edit Device and the
   SSH password (several fields to type; a plain grouped `Form`, no icon header or
   subtitle), ⌘K search (a palette, closes on any click outside, `dismissesOnOutsideClick`,
-  the click swallowed), the file manager's "Files Already Exist" choice (replace, keep
-  both or skip needs an answer) and macOS's own open panel. Don't add sheets, alerts or
+  the click swallowed) and macOS's own open panel. Don't add sheets, alerts or
   confirmations; if one is unavoidable, a popover or a plain form.
 - `Sources/HerdrM/WorkspaceSidebar.swift`: search, spaces with a colour, agents of every
   space grouped as Needs input / Done / Working / Idle with the time in that state. Times
@@ -124,10 +123,9 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   makes one (its first pane is the terminal).
 - Removed at the root, interface and code: Machine Stats (the CPU / RAM / disk line, its
   panel and sampler) and the Project panel (the cube, its probes, classifier and store).
-  When merging upstream, keep them out. What stays is the warning that a Linux host has no
-  room for another agent: `HostCapacity`, fed by `HostSample`, one short `ssh` read when an
-  agent is created. `projects.json` in Application Support, if an older build wrote it, is
-  no longer read.
+  When merging upstream, keep them out. The warning that a Linux host had no room for
+  another agent (`HostCapacity`, `HostSample`) went later with New Agent. `projects.json`
+  in Application Support, if an older build wrote it, is no longer read.
 - Also removed at the root, as this Mac doesn't use them: the iPhone app and all it needed
   (`HerdrMobile`, `HerdrSSH`, the relay and its pairing, the chat transcripts). Keep them
   out when merging. Tailcat too (`HerdrTailcat`, a whole Go
@@ -140,12 +138,22 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   only grazr's window used, upstream's sidebar lists and grouping by space, Chinese and
   the language picker (the strings catalog went with it: the English text is the code's),
   and the symbol table in the shipped executable (`strip -x`; the `.dSYM` keeps it). Keep
-  them out when merging upstream. Staying, by the same decision: SSH devices, Files,
-  Claude's conversation history and the agents' sound. Mounted terminals are not limited:
+  them out when merging upstream. Staying, by the same decision: SSH devices, Claude's
+  conversation history and the agents' sound (Files stayed too, until 17/12/2026). Mounted terminals are not limited:
   every pane opened stays attached, as upstream does. Settings those features saved
   (`sidebar.classicLists`, `sidebar.groupBySpace`, `sidebar.showUsageStats`, `grazr.*`,
   `app.language`, a recent launch's `grazrAccountID`) are ignored, and the app opens with
   them.
+- No Files (user's decision, 17/12/2026: "todo esto iría fuera. cueste lo que cueste.
+  vamos a simplificar al máximo esta app"). The two-pane file manager (Local beside a
+  device, → / ← transfers, Name / Size / Modified) is gone at the root: its views and
+  model, the folder button at the right of the tab bar, `AppModel.DetailMode` (the right
+  pane is always the terminal), and in HerdrKit `DeviceFileService`, `DeviceFileSort`,
+  `DeviceFileTransferBatch` and their tests. It saved no settings. What stays for remote
+  machines: SSH devices and their terminals, the New Space folder picker
+  (`DirectoryPickerField`, `listDirectories`) and dropping or pasting files into a remote
+  terminal, which upload through `SSHTunnel.uploadFile` / `uploadDirectory`, not the file
+  manager. Keep it out when merging upstream.
 - No New Agent (user's decision, 17/12/2026: "todo esto lo veo super innecesario"), as in
   Herdr: agents are born in a terminal. ⌘T or the tabs' + opens one, the user types
   `claude` (or any kind), and herdr's detection turns the pane into an agent. Gone with it:
@@ -179,7 +187,7 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   (`SocketRPC`), models, `Device`/`DeviceStore` (persisted to
   `~/Library/Application Support/HerdrM/devices.json`). macOS-only files are
   `#if os(macOS)`-gated: `SSHTunnel` (OpenSSH forward), `HerdrService` facade,
-  `ShellEnvironment`, `LocalServer`, `DeviceFileService`, `SSHCredentialStore`.
+  `ShellEnvironment`, `LocalServer`, `SSHCredentialStore`.
 - `Sources/HerdrM` — macOS SwiftUI app (XcodeGen `project.yml`). The terminal is
   libghostty (`GhosttyTerminal` product of Lakr233/libghostty-spm, Metal): each
   pane is a host-managed `InMemoryTerminalSession` fed by `TerminalProcess`, a

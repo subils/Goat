@@ -54,6 +54,8 @@ HerdrM up to 0.7.4, the version it comes from. The format is based on
 
 ### Removed
 
+- **Files.** The two-pane file manager, its folder button at the right of the tab bar and the code behind it are gone. Drop or paste files onto a terminal to hand them to an agent, on this Mac or over SSH, as before.
+
 - **New Agent.** As in Herdr, an agent starts in a terminal: open one with ⌘T and type `claude`, `codex` or any agent herdr knows, and it joins the sidebar with its icon. The sheet, ⌘N, the + beside Agents, Settings → Agents (launch arguments, YOLO mode, binary paths), the Recent launches and the low-memory warning before a launch are gone.
 
 - **macOS notifications.** Goat no longer posts them or asks for permission at launch; alerts can come from elsewhere, such as Droppy in the notch through a Claude Code hook. The sound when an agent finishes or needs you stays, in Settings → Sound.

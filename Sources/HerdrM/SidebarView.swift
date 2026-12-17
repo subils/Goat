@@ -165,8 +165,6 @@ struct SidebarHeaderButton: View {
 struct TitlebarIconButton: View {
     let systemName: String
     let help: LocalizedStringKey
-    /// A toggle that is on: accent glyph on a wash, so the state reads at a glance.
-    var active = false
     let action: () -> Void
     @State private var hovered = false
 
@@ -174,11 +172,11 @@ struct TitlebarIconButton: View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: ui(13)))
-                .foregroundStyle(active ? Theme.accent : Theme.textTertiary)
+                .foregroundStyle(Theme.textTertiary)
                 .frame(width: ui(26), height: ui(26))
                 .background(
                     RoundedRectangle(cornerRadius: ui(7))
-                        .fill(hovered || active ? AnyShapeStyle(Theme.itemWash) : AnyShapeStyle(.clear))
+                        .fill(hovered ? AnyShapeStyle(Theme.itemWash) : AnyShapeStyle(.clear))
                 )
                 .contentShape(Rectangle())
         }

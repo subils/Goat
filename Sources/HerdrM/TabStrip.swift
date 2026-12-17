@@ -463,7 +463,6 @@ extension AppModel {
     }
 
     var selectedStripTabID: String? {
-        guard !isDetailCovered else { return nil }
         if let shell = selectedShellID { return "shell-\(shell.uuidString)" }
         return selectedTabRef.map { "tab-\($0.deviceID.uuidString)-\($0.tabID)" }
     }
