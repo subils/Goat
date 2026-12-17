@@ -23,6 +23,8 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ### Changed
 
+- **Next and previous agent are now ⌥⌘] and ⌥⌘[**, since ⌘] and ⌘[ are Forward and Back.
+
 - **A Usage card** under Tasks and Agents shows your Claude subscription's limits as two pills shaped like the sidebar's rows, "5h limit" and "Week limit": the use fills each from the left in a soft tint (grey, a light orange from 80 %, a light red from 95 %), with the percentage after the label and when it resets at the right ("2h 7m", "2d 4h"; the exact time in the tooltip). New figures slide and roll into place, the reset times change on the minute, and figures not refreshed for ten minutes are dimmed. Like the other cards it can be dragged, folded (its title then shows both figures) and closed per session; stacked, it is only as tall as its two pills. It shows whenever the cards do, even without tasks or agents. The usage meter at the foot of the sidebar is gone.
 
 - **Tasks and Agents look like the sidebar.** Their rows have the sidebar's height, spacing and corners, the task in progress and an open subagent take the sidebar's light selection instead of a blue block, the titles are the sidebar's small grey section titles, and all marks share one size and one spinner. A subagent shows its time, tools and tokens on a quiet second line, and what it is doing only while open.
@@ -61,6 +63,8 @@ All notable changes to Goat are documented in this file. The format is based on
 - **The look of the Aster browser**, in light and dark. The terminal sits in a rounded card; the sidebar shows the desktop through the system's material under an even veil; spaces and agents are Aster's rows, with a light pill for the selected one; the tabs are an address bar (one tab is a centred pill with its folder and state, several share the bar as Safari's, and + at the end); ⌘K floats over the window as Aster's palette. At 100 % Goat has Aster's exact proportions; the default 130 % scales them up.
 
 ### Added
+
+- **Back and Forward**, beside the sidebar button, as Arc and Dia have them: Back returns to the space, tab and pane you were looking at before, Forward goes there again, as a browser does. Also Go › Back (⌘[) and Forward (⌘]). Quick jumps through agents or ⌘K leave only where you stopped (a place shown for less than a second isn't kept), closed tabs are skipped, and a button with nowhere to go is dimmed. The history lasts while Goat runs. When ⌘B hides the sidebar, the three buttons move together onto the tab bar's line and the tabs make room for them.
 
 - **Drag a tab into a split.** Drag a tab from the bar over the terminal: the pane under the pointer makes room on the side you're nearest (left, right, top or bottom) and a translucent card shows where the tab will go, springing from side to side as you move. Let go and the tab joins the one on screen as a split there, its terminal already running; let go in the middle, back on the bar or outside, or press Esc, and nothing changes. The other way round, drag a pane's header onto the bar to make it a tab of its own where you let go; it gets back the name its tab had.
 - **Goat's task list stays current.** Inside Goat the goat-panel mod (0.3.0) gives each background agent Claude launches its own task, in progress until the agent reports (or stops), and reminds Claude once per conversation, unseen, to turn multi-step requests into tasks and never leave one stale. Outside Goat nothing changes.

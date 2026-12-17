@@ -63,6 +63,7 @@ extension AppModel {
             PinnedAgents.rename(PaneRef(deviceID: deviceID, paneID: from), to: PaneRef(deviceID: deviceID, paneID: to))
         }
         renameRecentPanes(deviceID: deviceID, moves)
+        renameNavigation(deviceID: deviceID, moves)
         return moves
     }
 

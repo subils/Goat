@@ -89,6 +89,7 @@ final class AppModel: ObservableObject {
             if selectedPane != oldValue { widenSpaceFilterToSelectedPane() }
             if let pane = selectedPane, pane != oldValue {
                 recordRecentPane(pane)
+                noteNavigationSoon()
                 snapPaneViewportToBottom(pane)
                 refreshSelectedTabLayout()
             }
@@ -197,8 +198,16 @@ final class AppModel: ObservableObject {
     /// Local addition: each pane's shell, for its header (see PaneHeader.swift).
     @Published var paneShells: [PaneRef: String] = [:]
     @Published var selectedShellID: UUID? {
-        didSet { synchronizeConversationHistory() }
+        didSet {
+            synchronizeConversationHistory()
+            if selectedShellID != oldValue { noteNavigationSoon() }
+        }
     }
+    /// Local addition: where the user has been, for Back and Forward (Navigation.swift).
+    /// This run only; the app has one window, so this is the window's history.
+    @Published var navigation = NavigationHistory<NavigationPlace>()
+    /// A selection change is noted once the action that made it is over (Navigation.swift).
+    var navigationNotePending = false
     @Published var deviceToEdit: Device?
     @Published var sshAuthenticationRequest: SSHAuthenticationRequest?
     /// A name being edited in place (`InlineRename.swift`).
@@ -1049,6 +1058,7 @@ final class AppModel: ObservableObject {
     private func forgetRecentPanes(on deviceID: UUID) {
         recentPanes = RecentPanes.removingDevice(deviceID, from: recentPanes)
         RecentPanes.save(recentPanes, to: recentPanesDefaults)
+        forgetNavigation { $0.deviceID == deviceID }
     }
 
     // MARK: - Shell terminals
@@ -1082,6 +1092,7 @@ final class AppModel: ObservableObject {
 
     func closeShellSession(_ id: UUID) {
         shellSessions.removeAll { $0.id == id }
+        forgetNavigation(shell: id)
         if selectedShellID == id {
             selectedShellID = shellSessions.last?.id
             if let remaining = selectedShellID { ShellViewRegistry.focus(remaining) }
@@ -1460,6 +1471,7 @@ final class AppModel: ObservableObject {
             }
             if keptAttaches.count != attachSessions.count { attachSessions = keptAttaches }
             pruneRecentPanes(deviceID: deviceID, keeping: paneIDs)
+            forgetNavigation { $0.deviceID == deviceID && !paneIDs.contains($0.paneID) }
             if let tabs = snapshot.tabs {
                 let tabIDs = Set(tabs.map(\.tabID))
                 let keptLayouts = tabLayouts.filter { $0.key.deviceID != deviceID || tabIDs.contains($0.key.tabID) }

@@ -105,7 +105,8 @@ it. The first build takes a few minutes. To update, quit Goat and run
 | ⌘T · ⇧⌘N | New terminal · space, at once |
 | ⌘1–⌘9 | Go to a tab |
 | ⌃1–⌃9 | Go to a space |
-| ⌘] · ⌘[ | Next · previous agent |
+| ⌘[ · ⌘] | Back · forward, to where you were |
+| ⌥⌘] · ⌥⌘[ | Next · previous agent |
 | ⌘K | Search everything |
 | ⌘D · ⇧⌘D | Split right · down |
 | ⌘W | Close the tab |

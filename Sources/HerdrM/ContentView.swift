@@ -18,18 +18,27 @@ struct RootView: View {
             }
             .background(WindowMaterial().ignoresSafeArea())
             .unpinsDroppedTiles()
-            // One sidebar button, beside the traffic lights. With the sidebar hidden it drops
-            // onto the tabs' line and leads the bar (which makes room for it), on the
-            // sidebar's own spring, so the two move as one.
+            // The sidebar button, then Back and Forward (Navigation.swift), beside the traffic
+            // lights, as Arc and Dia have them. With the sidebar hidden the three drop onto
+            // the tabs' line and lead the bar (which makes room for them), on the sidebar's
+            // own spring, so they move as one.
             .overlay(alignment: .topLeading) {
                 let spot = sidebarCollapsed ? TitlebarMetrics.buttonHidden : TitlebarMetrics.buttonShown
-                TitlebarIconButton(systemName: "sidebar.left",
-                                   help: sidebarCollapsed ? "Show Sidebar (⌘B)" : "Hide Sidebar (⌘B)") {
-                    sidebarCollapsed.toggle()
+                HStack(spacing: TitlebarMetrics.buttonGap) {
+                    TitlebarIconButton(systemName: "sidebar.left",
+                                       help: sidebarCollapsed ? "Show Sidebar (⌘B)" : "Hide Sidebar (⌘B)") {
+                        sidebarCollapsed.toggle()
+                    }
+                    .accessibilityIdentifier("titlebar.sidebar")
+                    TitlebarIconButton(systemName: "chevron.left", help: "Back (⌘[)") { model.goBack() }
+                        .disabled(!model.canGoBack)
+                        .accessibilityIdentifier("titlebar.back")
+                    TitlebarIconButton(systemName: "chevron.right", help: "Forward (⌘])") { model.goForward() }
+                        .disabled(!model.canGoForward)
+                        .accessibilityIdentifier("titlebar.forward")
                 }
                 .offset(x: spot.x - ui(13), y: spot.y - ui(13))
                 .animation(Motion.move, value: sidebarCollapsed)
-                .accessibilityIdentifier("titlebar.sidebar")
             }
             // ⌘K floats over the window as Aster's palette: no sheet, nothing dimmed. A click
             // anywhere else closes it (and is swallowed), and so does leaving the app.
@@ -68,6 +77,7 @@ struct RootView: View {
         .focusedSceneValue(\.tabLayoutActive, model.visibleTabLayout != nil)
         .focusedSceneValue(\.spaceCount, model.visibleSpaces.count)
         .focusedSceneValue(\.claudeHistorySelected, model.isClaudeHistorySelected)
+        .focusedSceneValue(\.navigation, NavigationAvailability(back: model.canGoBack, forward: model.canGoForward))
         .ignoresSafeArea(.container, edges: .top)
         .onAppear { model.start() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didHideNotification)) { _ in

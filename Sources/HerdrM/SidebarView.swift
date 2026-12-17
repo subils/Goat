@@ -143,12 +143,16 @@ struct TitlebarIconButton: View {
     let systemName: String
     let help: LocalizedStringKey
     let action: () -> Void
+    /// Back or Forward with nowhere to go: dimmed, no hover (`AsterIconButtonStyle`).
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: ui(13)))
                 .foregroundStyle(Theme.textTertiary)
+                .opacity(isEnabled ? 1 : 0.4)
+                .animation(Motion.quick, value: isEnabled)
                 .frame(width: ui(26), height: ui(26))
                 .contentShape(Rectangle())
         }

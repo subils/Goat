@@ -174,11 +174,13 @@ struct AsterIconButtonStyle: ButtonStyle {
         let radius: CGFloat?
         let on: Bool
         @State private var hovered = false
+        @Environment(\.isEnabled) private var isEnabled
 
         var body: some View {
             let pressed = configuration.isPressed
             let fill = pressed ? Theme.controlPress : on ? Theme.controlOn : Theme.controlHover
-            let shown = pressed || on || hovered
+            // A disabled button (Back with nowhere to go) shows no wash.
+            let shown = (pressed || on || hovered) && isEnabled
             configuration.label
                 .background {
                     Group {

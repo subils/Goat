@@ -21,8 +21,12 @@ enum TitlebarMetrics {
         CGPoint(x: WindowChrome.shared.isFullScreen ? Aster.cardInset + ui(10) + ui(13) : buttonX,
                 y: Aster.cardInset + Aster.barTop + Aster.barHeight / 2)
     }
-    /// Where the tabs start in the card with the sidebar hidden: past the sidebar button.
-    static var leading: CGFloat { buttonHidden.x + ui(13) + ui(8) - Aster.cardInset }
+    /// Back and Forward follow the sidebar button, 26 pt buttons this far apart.
+    static var buttonGap: CGFloat { ui(2) }
+    /// From the sidebar button's centre to Forward's.
+    static var buttonsSpan: CGFloat { 2 * (ui(26) + buttonGap) }
+    /// Where the tabs start in the card with the sidebar hidden: past Forward.
+    static var leading: CGFloat { buttonHidden.x + buttonsSpan + ui(13) + ui(8) - Aster.cardInset }
 }
 
 @Observable

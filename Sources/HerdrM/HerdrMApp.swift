@@ -82,6 +82,17 @@ private struct ClaudeHistorySelectedFocusedValueKey: FocusedValueKey {
     typealias Value = Bool
 }
 
+/// Local addition: whether Go › Back and Forward have somewhere to go, as its own value
+/// for the same reason.
+struct NavigationAvailability: Equatable {
+    var back = false
+    var forward = false
+}
+
+private struct NavigationAvailabilityFocusedValueKey: FocusedValueKey {
+    typealias Value = NavigationAvailability
+}
+
 extension FocusedValues {
     var appModel: AppModel? {
         get { self[AppModelFocusedValueKey.self] }
@@ -102,6 +113,11 @@ extension FocusedValues {
         get { self[ClaudeHistorySelectedFocusedValueKey.self] }
         set { self[ClaudeHistorySelectedFocusedValueKey.self] = newValue }
     }
+
+    var navigation: NavigationAvailability? {
+        get { self[NavigationAvailabilityFocusedValueKey.self] }
+        set { self[NavigationAvailabilityFocusedValueKey.self] = newValue }
+    }
 }
 
 @main
@@ -120,6 +136,7 @@ struct HerdrMApp: App {
     @FocusedValue(\.tabLayoutActive) private var focusedTabLayoutActive
     @FocusedValue(\.spaceCount) private var spaceCount
     @FocusedValue(\.claudeHistorySelected) private var claudeHistorySelected
+    @FocusedValue(\.navigation) private var navigation
     private var tabLayoutActive: Bool { focusedTabLayoutActive == true }
 
     init() {
@@ -210,11 +227,20 @@ struct HerdrMApp: App {
             }
 
             CommandMenu("Go") {
-                Button("Next Agent") { focusedModel?.selectAgent(offset: 1) }
+                // Where you were, across spaces and tabs, as a browser's Back and Forward
+                // (the buttons beside the sidebar's). ⌘[ / ⌘] as in Safari, Arc and Dia.
+                Button("Back") { focusedModel?.goBack() }
+                    .keyboardShortcut("[", modifiers: .command)
+                    .disabled(navigation?.back != true)
+                Button("Forward") { focusedModel?.goForward() }
                     .keyboardShortcut("]", modifiers: .command)
+                    .disabled(navigation?.forward != true)
+                Divider()
+                Button("Next Agent") { focusedModel?.selectAgent(offset: 1) }
+                    .keyboardShortcut("]", modifiers: [.command, .option])
                     .disabled(focusedModel == nil)
                 Button("Previous Agent") { focusedModel?.selectAgent(offset: -1) }
-                    .keyboardShortcut("[", modifiers: .command)
+                    .keyboardShortcut("[", modifiers: [.command, .option])
                     .disabled(focusedModel == nil)
                 Divider()
                 // Only the spaces there are: a disabled item would still take its key

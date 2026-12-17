@@ -84,15 +84,37 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     its state's colour when a server isn't connected; a click opens a small card with its
     name, address and state, and for a server Reconnect, Edit… and Remove: no context
     menu) and + to add a machine. Every machine's spaces and agents are always listed.
-  - One sidebar button (RootView's overlay), beside the traffic lights on their line while
-    the sidebar shows. Hidden with ⌘B, the button drops onto the tabs' line and leads the tab
-    bar (`TitlebarMetrics.buttonShown` / `buttonHidden`), and the bar's leading inset
-    (`TitlebarMetrics.leading`) keeps the tabs clear of it; it moves on `move`, started
-    with the sidebar's slide, so both land together (checked frame by frame, interrupted
-    too, light and dark, narrow, 80 / 130 / 180 %). Before 17/12/2026 it stayed on the
-    lights' line over the corner of the first tab. Its x is Aster's 98.6 pt, or past the
-    zoom button (`WindowChrome.lightsTrailing`, measured by `TrafficLightAligner`) at small
-    sizes, where the lights don't scale; in full screen it sits at the card's edge.
+  - The sidebar button, then Back and Forward (RootView's overlay, one `HStack` of
+    `TitlebarIconButton`s `TitlebarMetrics.buttonGap` apart), beside the traffic lights on
+    their line while the sidebar shows, as Arc and Dia have them. Hidden with ⌘B, the three
+    drop onto the tabs' line and lead the tab bar (`TitlebarMetrics.buttonShown` /
+    `buttonHidden`, the sidebar button's centre), and the bar's leading inset
+    (`TitlebarMetrics.leading`, past Forward: `buttonsSpan`) keeps the tabs clear of them;
+    they move on `move`, started with the sidebar's slide, so all land together (checked
+    frame by frame, interrupted too, light and dark, narrow, 80 / 130 / 180 %). Before
+    17/12/2026 the sidebar button stayed on the lights' line over the corner of the first
+    tab. Its x is Aster's 98.6 pt, or past the zoom button (`WindowChrome.lightsTrailing`,
+    measured by `TrafficLightAligner`) at small sizes, where the lights don't scale; in full
+    screen it sits at the card's edge.
+  - **Back and Forward** (user, 17/12/2026: "dos botons a dalt a l'esquerra, com fan les
+    apps amb sidebar com Dia o Arc: un botó per anar endarrere i un per anar endavant").
+    `Navigation.swift`; the rules in HerdrKit `NavigationHistory` (`NavigationHistoryTests`).
+    A place is the pane on screen (it names its space and tab) or a standalone terminal
+    (`NavigationPlace`), noted a turn after the selection changes (`noteNavigationSoon`), so
+    the steps inside one action (a space, then its pane) aren't places. A visit after Back
+    drops what was ahead; a place left within a second of being visited is replaced by the
+    next (⌥⌘] cycling and ⌘K jumps leave only where they stop), but never one reached with
+    Back or Forward. Back and Forward skip places that are gone; a snapshot drops closed
+    panes from the history for good (`forgetNavigation`), a moved pane keeps its place
+    under its new id (`renameNavigation`, from `beginPaneMoves`). They switch through the
+    click paths (`selectAgent`, `selectShell`), so switching looks exactly like a click.
+    Kept in `AppModel.navigation` for the run only, 100 places at most; the app has one
+    window, so it is the window's history. With nowhere to go a button is disabled: its
+    glyph at 40 % (faded with `quick`) and no hover or press wash (`AsterIconButtonStyle`
+    shows none for a disabled button). Go › Back ⌘[ and Forward ⌘], disabled likewise
+    (`NavigationAvailability`, a focused value, as `tabLayoutActive`). Filmed off screen with
+    real clicks posted to the window: `~/Documents/Goat-publish/films/nav-history-2026-12-17`
+    (`kit/README.md` there).
   - Floating cards (`floatingCard()`, tokens `Theme.floatingCard`, `cardEdge`,
     `cardShadow`, `cardRadius`, `cardShadowRadius/Y`, `cardGap`): the terminal's card, each
     pane of a split and any panel over the material (the inspector too) use them, so they
@@ -814,9 +836,11 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
 - The terminal font is JetBrains Mono Medium, as in Herdr, and fixed. Its TTFs and OFL are
   in `Resources/Fonts`; `registerBundledFonts` registers every bundled TTF. Medium goes to
   Ghostty by style name (`TerminalDefaults.face`).
-- Menu Go: ⌘] / ⌘[ next and previous agent in the sidebar's order (`selectAgent(offset:)`),
-  ⌃1–⌃9 spaces. A ⌃ number with no space has no menu item, so it reaches the terminal.
-  On a Spanish keyboard macOS turns ⌘] / ⌘[ into ⌘´ / ⌘ñ, as the menu shows.
+- Menu Go: Back ⌘[ and Forward ⌘] (above), then ⌥⌘] / ⌥⌘[ next and previous agent in the
+  sidebar's order (`selectAgent(offset:)`; ⌘] / ⌘[ until Back and Forward took them,
+  17/12/2026, as in Safari, Arc and Dia), ⌃1–⌃9 spaces. A ⌃ number with no space has no
+  menu item, so it reaches the terminal. On a Spanish keyboard macOS turns ⌘] / ⌘[ into
+  ⌘´ / ⌘ñ, as the menu shows.
 - Split panes without the keyboard are `veiled`: the terminal's background at 30 % over
   them (`PaneVeil`). It replaces upstream's whole-pane opacity.
 - No Keychain secret is read at launch or on opening Settings: an ad-hoc build is a new
@@ -865,7 +889,7 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   commit each. Keep them out when merging upstream:
   - The ⌃Tab pane switcher and its panel (`PaneSwitcher.swift`'s layer and key monitor,
     `RecentSwitcher`, `RecentPanes.ordered`, `AppModel.switcherEntries`). Agents are
-    reached with ⌘] / ⌘[, ⌃1–⌃9 and ⌘K; ⌃Tab now reaches the terminal. `recentPanes` stays:
+    reached with ⌥⌘] / ⌥⌘[ (⌘] / ⌘[ then), ⌃1–⌃9 and ⌘K; ⌃Tab now reaches the terminal. `recentPanes` stays:
     a tab or space opens on the pane last used in it. `PaneSwitcher.swift` keeps only the
     row views ⌘K uses (`PaneRowLabel`, `RowTrailing`, `KeyHint`), left in place for merges.
   - Windows hosts: `SSHRemoteAPIBridge` (`herdr remote-api-bridge` over SSH), the
