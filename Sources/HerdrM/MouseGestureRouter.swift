@@ -7,7 +7,7 @@ import CoreGraphics
 /// with no movement replays press and release to the app together; movement
 /// past `dragThreshold` replays the press as a local one at the original point
 /// so the selection anchors where the button went down. Shift, repeated
-/// clicks, an uncaptured surface and Mouse Reporting off all go local at once.
+/// clicks and an uncaptured surface go local at once.
 struct MouseGestureRouter {
     enum Route: Equatable { case local, app }
     enum Action: Equatable {
@@ -28,9 +28,9 @@ struct MouseGestureRouter {
     private var state: State = .idle
 
     mutating func press(
-        at point: CGPoint, clickCount: Int, shift: Bool, captured: Bool, reportingEnabled: Bool
+        at point: CGPoint, clickCount: Int, shift: Bool, captured: Bool
     ) -> [Action] {
-        let local = !captured || !reportingEnabled || shift || clickCount > 1
+        let local = !captured || shift || clickCount > 1
         if local {
             state = .active(.local)
             return [.press(.local)]

@@ -17,7 +17,7 @@ All notable changes to Goat are documented in this file. The format is based on
 
 - **A header over each terminal**: the program's icon and name, the folder it is in, following `cd`, and a loader while the agent works. Tabs keep their icon and show the status after the title.
 
-- **JetBrains Mono, bundled and the default**, in Medium as Herdr uses it. *Weight* now works with any font and offers only the weights that font has.
+- **JetBrains Mono, bundled**, in Medium as Herdr uses it.
 
 - **Keys for agents and spaces**: ⌘] and ⌘[ go to the next and previous agent in the sidebar's order, ⌃1–⌃9 open a space.
 
@@ -52,6 +52,8 @@ All notable changes to Goat are documented in this file. The format is based on
 - **Less work while nothing changes.** A herdr update that changes nothing no longer redraws the window, and with the history drawer closed Goat reads the conversation when the agent starts or ends a turn instead of every 3 s.
 
 ### Removed
+
+- **Terminal font and behaviour settings.** The terminal is JetBrains Mono Medium with copy on select and mouse reporting on, as it was by default. Settings → Terminal keeps the theme, the size, Option as Meta and tab panes. *Import from Ghostty…* is gone too.
 
 - **The local shell beside an agent** (⌃⇧D, ⌃⇧S) and its resize keys. Split the herdr pane with ⌘D or ⇧⌘D instead.
 

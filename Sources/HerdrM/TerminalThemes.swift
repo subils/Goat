@@ -62,8 +62,8 @@ enum TerminalThemeLibrary {
             .appendingPathComponent("HerdrM/Themes", isDirectory: true)
     }
 
-    /// Ghostty's own user themes directory, honoring `XDG_CONFIG_HOME` like
-    /// `GhosttyConfigImporter`. Not TCC-protected (see #87).
+    /// Ghostty's own user themes directory, honoring `XDG_CONFIG_HOME`. Not
+    /// TCC-protected (see #87).
     static var ghosttyDirectory: URL {
         if let ghosttyDirectoryOverride { return ghosttyDirectoryOverride }
         let environment = ProcessInfo.processInfo.environment
@@ -169,22 +169,6 @@ enum TerminalThemeLibrary {
         lock.lock()
         cache.removeAll()
         lock.unlock()
-    }
-
-    /// The id a Ghostty config's `theme = …` maps to: the user's Ghostty themes
-    /// directory first, then the catalog — Ghostty's own lookup order.
-    static func id(forGhosttyThemeNamed name: String) -> String? {
-        let ghostty = TerminalThemeID.make(.ghostty, name)
-        if definition(for: ghostty) != nil { return ghostty }
-        let builtin = TerminalThemeID.make(.builtin, name)
-        if definition(for: builtin) != nil { return builtin }
-        // Ghostty matches catalog names case-insensitively too.
-        if let match = GhosttyThemeCatalog.allThemes.first(where: {
-            $0.name.caseInsensitiveCompare(name) == .orderedSame
-        }) {
-            return TerminalThemeID.make(.builtin, match.name)
-        }
-        return nil
     }
 
     /// The background a terminal shows and whether it is dark, which decides the

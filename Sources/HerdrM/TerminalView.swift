@@ -6,24 +6,18 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum TerminalDefaults {
-    static let fontNameKey = "terminal.fontName"   // "" = system monospaced
-    /// Local change: JetBrains Mono, bundled, instead of the system font.
+    /// The terminal's face, fixed: JetBrains Mono Medium, bundled, at Herdr's line height.
     static let defaultFontName = "JetBrains Mono"
     static let fontSizeKey = "terminal.fontSize"
-    static let thinStrokesKey = "terminal.thinStrokes"
-    static let fontWeightKey = "terminal.fontWeight"
-    static let lineSpacingKey = "terminal.lineSpacing"
     /// Show every pane of the selected tab, arranged like the herdr TUI.
     static let tabLayoutKey = "terminal.tabLayout"
     /// Which Option keys act as Meta (`TerminalOptionAsAlt` raw value).
     static let optionAsAltKey = "terminal.optionAsAlt"
     /// At 100 % of the interface size, which it is multiplied by. Herdr's.
     static let defaultFontSize: Double = 14
-    /// `NSFont.Weight` raw values. Medium by default, as in Herdr; a family without
-    /// the chosen weight is drawn in its regular face.
+    /// `NSFont.Weight` raw values. Medium, as in Herdr.
     static let regularFontWeight: Double = 0
     static let defaultFontWeight = Double(NSFont.Weight.medium.rawValue)
-    static let defaultLineSpacing: Double = 1.0
     static let darkBackgroundHex = "#101012"
     static let darkForegroundHex = "#D6D6D6"
     static let lightBackgroundHex = "#FFFFFF"
@@ -69,14 +63,14 @@ enum TerminalDefaults {
         }
     }
 
-    /// The weights the picker offers, with the style names fonts use for them.
+    /// The weights a face is looked up by, with the style names fonts use for them.
     static let weights: [(value: Double, styles: [String])] = [
         (Double(NSFont.Weight.light.rawValue), ["Light"]),
         (regularFontWeight, ["Regular", "Book", "Roman"]),
         (Double(NSFont.Weight.medium.rawValue), ["Medium"]),
     ]
 
-    /// A family's upright face for a weight from the picker, or nil when it has none.
+    /// A family's upright face for a weight, or nil when it has none.
     /// `style` is the name Ghostty's `font-style` takes.
     static func face(family: String, weight: Double) -> (postScript: String, style: String)? {
         guard let styles = weights.first(where: { abs($0.value - weight) < 0.01 })?.styles else { return nil }
@@ -93,20 +87,6 @@ enum TerminalDefaults {
         (NSFontManager.shared.availableMembers(ofFontFamily: family) ?? []).contains {
             ($0.count > 1 ? $0[1] as? String : nil)?.caseInsensitiveCompare(style) == .orderedSame
         }
-    }
-
-    /// The weights `family` has ("" is the system font, which has them all).
-    static func availableWeights(for family: String) -> [Double] {
-        family.isEmpty ? weights.map(\.value) : weights.map(\.value).filter { face(family: family, weight: $0) != nil }
-    }
-
-    static func systemMonospacedFamily(fontSize: Double, fontWeight: Double) -> String {
-        let font = NSFont.monospacedSystemFont(
-            ofSize: CGFloat(fontSize), weight: NSFont.Weight(rawValue: CGFloat(fontWeight))
-        )
-        // The system family may be private; "SF Mono" is not always discoverable.
-        // Menlo is macOS's bundled monospace fallback if AppKit omits a family.
-        return font.familyName ?? "Menlo"
     }
 
     static func font(name: String, size: Double, weight: Double = defaultFontWeight) -> NSFont {
@@ -129,33 +109,6 @@ enum TerminalDefaults {
         let fallback = NSFontDescriptor(fontAttributes: [.family: symbolFallbackFamily])
         let descriptor = base.fontDescriptor.addingAttributes([.cascadeList: [fallback]])
         return NSFont(descriptor: descriptor, size: size) ?? base
-    }
-
-    /// Fixed-pitch font families available on this Mac, for the settings picker.
-    static func monospacedFamilies() -> [String] {
-        let manager = NSFontManager.shared
-        return manager.availableFontFamilies.filter { family in
-            guard let font = NSFont(name: family, size: 12) else { return false }
-            return font.isFixedPitch
-        }.sorted()
-    }
-
-    /// Resolves a family name (e.g. a Ghostty `font-family`) to a family
-    /// installed on this Mac that the picker stores, case-insensitively. Ghostty
-    /// also accepts a PostScript/full name, so an exact-family miss falls back to
-    /// resolving the name through `NSFont` and mapping to its family. nil when
-    /// nothing matches.
-    static func resolveFamily(_ requested: String) -> String? {
-        let trimmed = requested.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { return nil }
-        let families = monospacedFamilies()
-        if let exact = families.first(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) {
-            return exact
-        }
-        if let font = NSFont(name: trimmed, size: 12), let family = font.familyName {
-            return families.first(where: { $0.caseInsensitiveCompare(family) == .orderedSame }) ?? family
-        }
-        return nil
     }
 }
 
@@ -184,13 +137,9 @@ enum TerminalOptionAsAlt: String {
 enum GhosttyRuntime {
     private static var symbolMappingCache: [String: [String]] = [:]
 
-    /// An empty `family` means System Mono. Its family name is private and
-    /// CTFontCreateWithName would substitute Helvetica, so take the font itself.
     private static func symbolMappings(for family: String) -> [String] {
         if let cached = symbolMappingCache[family] { return cached }
-        let primary = family.isEmpty
-            ? NSFont.monospacedSystemFont(ofSize: 12, weight: .regular) as CTFont
-            : CTFontCreateWithName(family as CFString, 12, nil)
+        let primary = CTFontCreateWithName(family as CFString, 12, nil)
         let symbols = CTFontCreateWithName(TerminalDefaults.symbolFallbackFamily as CFString, 12, nil)
         let mappings = TerminalFontFallback.ranges(
             primary: CTFontCopyCharacterSet(primary), symbols: CTFontCopyCharacterSet(symbols)
@@ -216,37 +165,26 @@ enum GhosttyRuntime {
 
     /// Font settings are hot-applied; surfaces pick the change up without a
     /// rebuild, so this runs from every view update — the controller dedupes.
-    static func applyFontSettings(
-        fontName: String, fontSize: Double, fontWeight: Double, thinStrokes: Bool,
-        lineSpacing: Double, copyOnSelect: Bool, optionAsAlt: TerminalOptionAsAlt
-    ) {
-        controller.setTerminalConfiguration(
-            fontConfiguration(
-                fontName: fontName, fontSize: fontSize, fontWeight: fontWeight,
-                thinStrokes: thinStrokes, lineSpacing: lineSpacing, copyOnSelect: copyOnSelect,
-                optionAsAlt: optionAsAlt
-            )
-        )
+    static func applyFontSettings(fontSize: Double, optionAsAlt: TerminalOptionAsAlt) {
+        controller.setTerminalConfiguration(fontConfiguration(fontSize: fontSize, optionAsAlt: optionAsAlt))
     }
 
     static func fontConfiguration(
-        fontName: String,
         fontSize: Double,
-        fontWeight: Double,
-        thinStrokes: Bool,
-        lineSpacing: Double,
-        copyOnSelect: Bool,
         optionAsAlt: TerminalOptionAsAlt = .both
     ) -> TerminalConfiguration {
-        TerminalConfiguration { builder in
+        let fontName = TerminalDefaults.defaultFontName
+        let fontWeight = TerminalDefaults.defaultFontWeight
+        return TerminalConfiguration { builder in
             builder.withFontSize(Float(fontSize))
             // "clipboard" writes the system pasteboard on mouse release, like
             // herdr's copy_on_select. Plain "true" would target only the
             // selection clipboard, which libghostty-spm advertises and drops.
-            builder.withCustom("copy-on-select", copyOnSelect ? "clipboard" : "false")
+            builder.withCustom("copy-on-select", "clipboard")
             builder.withCursorStyle(.block)
             builder.withCursorStyleBlink(true)
-            builder.withFontThicken(!thinStrokes)
+            // No extra stem thickening: Claude Code's bold text stays crisp.
+            builder.withFontThicken(false)
             // Option-as-Meta defaults to both keys, as the SwiftTerm embed did.
             // The ⌥⌫/⌥←/⌥→/⌥⌦ readline chords are sent by LineBreakTerminalView
             // itself, so they keep working whichever keys are left as Option.
@@ -261,23 +199,13 @@ enum GhosttyRuntime {
             // Plain TUI gestures have Shift removed before reaching Ghostty,
             // so disabling application shift capture cannot affect them.
             builder.withCustom("mouse-shift-capture", "never")
-            if !fontName.isEmpty {
-                builder.withFontFamily(fontName)
-                // Regular is what Ghostty picks by itself; another weight goes by name,
-                // and only when the family has it. Bold stays the family's own bold.
-                if abs(fontWeight - TerminalDefaults.regularFontWeight) > 0.01,
-                   let style = TerminalDefaults.face(family: fontName, weight: fontWeight)?.style {
-                    builder.withCustom("font-style", style)
-                    if TerminalDefaults.hasStyle("\(style) Italic", family: fontName) {
-                        builder.withCustom("font-style-italic", "\(style) Italic")
-                    }
-                }
-            } else {
-                builder.withFontFamily(TerminalDefaults.systemMonospacedFamily(
-                    fontSize: fontSize, fontWeight: fontWeight
-                ))
-                if let face = fontFaceName(forWeight: fontWeight) {
-                    builder.withCustom("font-style", face)
+            builder.withFontFamily(fontName)
+            // Medium goes by name, as Ghostty picks Regular by itself. Bold stays the
+            // family's own bold.
+            if let style = TerminalDefaults.face(family: fontName, weight: fontWeight)?.style {
+                builder.withCustom("font-style", style)
+                if TerminalDefaults.hasStyle("\(style) Italic", family: fontName) {
+                    builder.withCustom("font-style-italic", "\(style) Italic")
                 }
             }
             // Keep the primary face's icon proportions. Map only missing symbols
@@ -285,22 +213,6 @@ enum GhosttyRuntime {
             for mapping in symbolMappings(for: fontName) {
                 builder.withCustom("font-codepoint-map", mapping)
             }
-            if lineSpacing != TerminalDefaults.defaultLineSpacing {
-                let percent = Int(((lineSpacing - 1.0) * 100).rounded())
-                builder.withCustom("adjust-cell-height", "\(percent)%")
-            }
-        }
-    }
-
-    /// `NSFont.Weight` rawValue → SF Mono face name (Ghostty's `font-style`).
-    private static func fontFaceName(forWeight weight: Double) -> String? {
-        switch weight {
-        case ..<(-0.3): return "Light"
-        case ..<0.15: return nil
-        case ..<0.27: return "Medium"
-        case ..<0.35: return "Semibold"
-        case ..<0.5: return "Bold"
-        default: return "Heavy"
         }
     }
 
@@ -540,9 +452,6 @@ final class LineBreakTerminalView: AppTerminalView {
     /// Kept-alive attaches behind another pane or panel must not receive a
     /// deferred focus request while SwiftUI is changing the selection.
     var allowsAttachFocus = true
-    /// When false, mouse button events always stay local even if the TUI
-    /// requested mouse reporting (Shift bypasses it either way).
-    var mouseReportingEnabled = true
     /// Whether the terminal's background is dark (drives the light ANSI adapter).
     var appliedDarkAppearance: Bool? {
         didSet { if appliedDarkAppearance != oldValue { placeThumbnailOverlays() } }
@@ -734,8 +643,7 @@ final class LineBreakTerminalView: AppTerminalView {
             at: event.locationInWindow,
             clickCount: event.clickCount,
             shift: isSelectionGesture(event),
-            captured: isMouseCaptured,
-            reportingEnabled: mouseReportingEnabled
+            captured: isMouseCaptured
         )
         perform(actions, with: event)
     }
@@ -2334,19 +2242,9 @@ struct AttachTerminalView: NSViewRepresentable {
     /// herdr's agent kind for the pane (`"claude"`, …); nil for a bare shell.
     /// Only Claude panes paint pasted images into their thumbnail boxes.
     var agentKind: String? = nil
-    var fontName: String = TerminalDefaults.defaultFontName
     var fontSize: Double = TerminalDefaults.defaultFontSize
-    /// Disable Ghostty's extra stem thickening when thin strokes are requested.
-    var thinStrokes: Bool = true
-    var fontWeight: Double = TerminalDefaults.defaultFontWeight
-    var lineSpacing: Double = TerminalDefaults.defaultLineSpacing
     /// From SwiftUI's environment so theme switches re-render immediately.
     var dark: Bool = false
-    /// When false, mouse drags always select text locally even if the TUI
-    /// requested mouse reporting (Shift+drag bypasses it either way).
-    var mouseReporting: Bool = true
-    /// Copies a local selection to the clipboard on mouse release.
-    var copyOnSelect: Bool = true
     var optionAsAlt: TerminalOptionAsAlt = .both
     var themeID: String = TerminalThemeID.default
     /// False while kept alive behind another view: Ghostty then stops drawing
@@ -2441,14 +2339,8 @@ struct AttachTerminalView: NSViewRepresentable {
     private func configureAppearance(_ view: LineBreakTerminalView) {
         applyTerminalAppearance(
             view,
-            fontName: fontName,
             fontSize: fontSize,
-            thinStrokes: thinStrokes,
-            fontWeight: fontWeight,
-            lineSpacing: lineSpacing,
             dark: dark,
-            mouseReporting: mouseReporting,
-            copyOnSelect: copyOnSelect,
             optionAsAlt: optionAsAlt,
             themeID: themeID
         )
@@ -2516,24 +2408,13 @@ struct AttachTerminalView: NSViewRepresentable {
 @MainActor
 func applyTerminalAppearance(
     _ view: LineBreakTerminalView,
-    fontName: String, fontSize: Double, thinStrokes: Bool,
-    fontWeight: Double, lineSpacing: Double, dark: Bool, mouseReporting: Bool,
-    copyOnSelect: Bool, optionAsAlt: TerminalOptionAsAlt = .both,
+    fontSize: Double, dark: Bool, optionAsAlt: TerminalOptionAsAlt = .both,
     themeID: String = TerminalThemeID.default
 ) {
     let theme = TerminalThemeLibrary.definition(for: themeID)
     GhosttyRuntime.applyTheme(theme)
-    GhosttyRuntime.applyFontSettings(
-        fontName: fontName,
-        fontSize: fontSize,
-        fontWeight: fontWeight,
-        thinStrokes: thinStrokes,
-        lineSpacing: lineSpacing,
-        copyOnSelect: copyOnSelect,
-        optionAsAlt: optionAsAlt
-    )
-    view.mouseReportingEnabled = mouseReporting
-    view.scrollRowHeight = CGFloat(fontSize * lineSpacing * 1.3)
+    GhosttyRuntime.applyFontSettings(fontSize: fontSize, optionAsAlt: optionAsAlt)
+    view.scrollRowHeight = CGFloat(fontSize * 1.3)
     // Colors are theme-only; keep the rest above this early return.
     let (background, darkBackground) = TerminalThemeLibrary.effectiveBackground(theme: theme, dark: dark)
     guard view.appliedDarkAppearance != darkBackground || view.appliedBackgroundHex != background else { return }
@@ -2648,14 +2529,8 @@ struct ShellTerminalView: NSViewRepresentable {
     /// Session identity for the registry.
     var sessionID: UUID?
     var device: Device = .local
-    var fontName: String = TerminalDefaults.defaultFontName
     var fontSize: Double = TerminalDefaults.defaultFontSize
-    var thinStrokes: Bool = true
-    var fontWeight: Double = TerminalDefaults.defaultFontWeight
-    var lineSpacing: Double = TerminalDefaults.defaultLineSpacing
     var dark: Bool = false
-    var mouseReporting: Bool = true
-    var copyOnSelect: Bool = true
     var optionAsAlt: TerminalOptionAsAlt = .both
     var themeID: String = TerminalThemeID.default
     /// See `AttachTerminalView.isVisible`.
@@ -2688,14 +2563,8 @@ struct ShellTerminalView: NSViewRepresentable {
         view.configuration = TerminalSurfaceOptions(backend: .inMemory(host.session))
         applyTerminalAppearance(
             view,
-            fontName: fontName,
             fontSize: fontSize,
-            thinStrokes: thinStrokes,
-            fontWeight: fontWeight,
-            lineSpacing: lineSpacing,
             dark: dark,
-            mouseReporting: mouseReporting,
-            copyOnSelect: copyOnSelect,
             optionAsAlt: optionAsAlt,
             themeID: themeID
         )
@@ -2727,14 +2596,8 @@ struct ShellTerminalView: NSViewRepresentable {
         nsView.setSurfaceVisible(isVisible)
         applyTerminalAppearance(
             nsView,
-            fontName: fontName,
             fontSize: fontSize,
-            thinStrokes: thinStrokes,
-            fontWeight: fontWeight,
-            lineSpacing: lineSpacing,
             dark: dark,
-            mouseReporting: mouseReporting,
-            copyOnSelect: copyOnSelect,
             optionAsAlt: optionAsAlt,
             themeID: themeID
         )

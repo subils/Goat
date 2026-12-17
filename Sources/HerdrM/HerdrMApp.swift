@@ -318,24 +318,14 @@ struct SettingsView: View {
 }
 
 struct TerminalSettingsView: View {
-    @AppStorage(TerminalDefaults.fontNameKey) private var fontName = TerminalDefaults.defaultFontName
     @AppStorage(TerminalDefaults.fontSizeKey) private var fontSize = TerminalDefaults.defaultFontSize
-    @AppStorage(TerminalDefaults.thinStrokesKey) private var thinStrokes = true
-    @AppStorage(TerminalDefaults.fontWeightKey) private var fontWeight = TerminalDefaults.defaultFontWeight
-    @AppStorage(TerminalDefaults.lineSpacingKey) private var lineSpacing = TerminalDefaults.defaultLineSpacing
-    @AppStorage("terminal.mouseReporting") private var mouseReporting = true
-    @AppStorage("terminal.copyOnSelect") private var copyOnSelect = true
     @AppStorage(TerminalDefaults.optionAsAltKey) private var optionAsAlt = TerminalOptionAsAlt.both
     @AppStorage(TerminalDefaults.tabLayoutKey) private var tabLayout = true
     @AppStorage(TerminalThemeID.defaultsKey) private var themeID = TerminalThemeID.default
 
-    @State private var importMessage: String?
-    @State private var importSucceeded = false
     @State private var showingThemes = false
 
     private var selectedTheme: GhosttyThemeDefinition? { TerminalThemeLibrary.definition(for: themeID) }
-
-    private let families = TerminalDefaults.monospacedFamilies()
 
     var body: some View {
         VStack(alignment: .leading, spacing: ui(14)) {
@@ -354,14 +344,6 @@ struct TerminalSettingsView: View {
                     TerminalThemePickerSheet(selection: $themeID)
                 }
 
-                Picker("Font", selection: $fontName) {
-                    Text("System Mono (SF Mono)").tag("")
-                    Divider()
-                    ForEach(families, id: \.self) { family in
-                        Text(family).tag(family)
-                    }
-                }
-
                 HStack {
                     Slider(value: $fontSize, in: 9...22, step: 0.5) {
                         Text("Size")
@@ -372,60 +354,6 @@ struct TerminalSettingsView: View {
                         .frame(width: ui(52), alignment: .trailing)
                     Stepper("", value: $fontSize, in: 9...22, step: 0.5)
                         .labelsHidden()
-                }
-
-                let weights = TerminalDefaults.availableWeights(for: fontName)
-                Picker("Weight", selection: Binding(
-                    // A weight the chosen font lacks shows, and draws, as Regular.
-                    get: { weights.first { abs($0 - fontWeight) < 0.01 } ?? TerminalDefaults.regularFontWeight },
-                    set: { fontWeight = $0 }
-                )) {
-                    ForEach(weights.isEmpty ? [TerminalDefaults.regularFontWeight] : weights, id: \.self) { weight in
-                        Text(weightName(weight)).tag(weight)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .disabled(weights.count < 2)
-                .help("Only the weights this font has.")
-
-                HStack {
-                    Slider(value: $lineSpacing, in: 1.0...1.4, step: 0.05) {
-                        Text("Line spacing")
-                    }
-                    Text(String(format: "%.0f%%", lineSpacing * 100))
-                        .font(.system(size: ui(11.5)).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .frame(width: ui(52), alignment: .trailing)
-                }
-
-                Toggle(isOn: $thinStrokes) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Thin strokes")
-                        Text("Turns off extra font thickening in the terminal, which can make agent output — especially Claude Code's bold text — look heavy and smudged.")
-                            .font(.system(size: ui(10.5)))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-
-                Toggle(isOn: $mouseReporting) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Mouse reporting")
-                        Text("Forwards clicks to TUI apps that ask for them, while a drag still selects text. Turn off to keep clicks local too — Shift-drag selects either way.")
-                            .font(.system(size: ui(10.5)))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-
-                Toggle(isOn: $copyOnSelect) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Copy on select")
-                        Text("Copies text to the clipboard as soon as you finish selecting it with the mouse, like herdr's copy_on_select.")
-                            .font(.system(size: ui(10.5)))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
                 }
 
                 Toggle(isOn: Binding(
@@ -451,28 +379,10 @@ struct TerminalSettingsView: View {
                     }
                 }
 
-                HStack(spacing: ui(10)) {
-                    Button("Reset to Defaults") {
-                        fontName = TerminalDefaults.defaultFontName
-                        fontSize = TerminalDefaults.defaultFontSize
-                        fontWeight = TerminalDefaults.defaultFontWeight
-                        lineSpacing = TerminalDefaults.defaultLineSpacing
-                        thinStrokes = true
-                        mouseReporting = true
-                        copyOnSelect = true
-                        optionAsAlt = .both
-                        themeID = TerminalThemeID.default
-                        importMessage = nil
-                    }
-                    Button("Import from Ghostty…") { importFromGhostty() }
-                        .help("Reads font-family, font-size and theme from ~/.config/ghostty/config. A one-time copy — Goat's settings stay in charge afterward.")
-                }
-
-                if let importMessage {
-                    Text(importMessage)
-                        .font(.system(size: ui(10.5)))
-                        .foregroundStyle(importSucceeded ? Color.secondary : Color.red)
-                        .fixedSize(horizontal: false, vertical: true)
+                Button("Reset to Defaults") {
+                    fontSize = TerminalDefaults.defaultFontSize
+                    optionAsAlt = .both
+                    themeID = TerminalThemeID.default
                 }
             }
 
@@ -483,7 +393,7 @@ struct TerminalSettingsView: View {
                     .font(.system(size: ui(11)))
                     .foregroundStyle(.secondary)
                 Text("❯ herdr agent attach w1:p1 — ABC 0123 {}")
-                    .font(Font(TerminalDefaults.font(name: fontName, size: ui(fontSize), weight: fontWeight)))
+                    .font(Font(TerminalDefaults.font(name: TerminalDefaults.defaultFontName, size: ui(fontSize))))
                     .foregroundStyle(selectedTheme.map { Color(nsColor: $0.foregroundColor) } ?? Theme.defaultTerminalForeground)
                     .lineLimit(1)
                     .padding(ui(8))
@@ -492,67 +402,6 @@ struct TerminalSettingsView: View {
             }
         }
         .padding(ui(20))
-    }
-
-    private func weightName(_ weight: Double) -> String {
-        if weight < TerminalDefaults.regularFontWeight { return "Light" }
-        if weight > TerminalDefaults.regularFontWeight { return "Medium" }
-        return "Regular"
-    }
-
-    /// One-time import of the terminal font from `~/.config/ghostty/config`, so a
-    /// Ghostty user isn't jarred by a different face (#73). Only the family and
-    /// size are copied; herdrm's settings own everything from then on.
-    private func importFromGhostty() {
-        guard let config = GhosttyConfigImporter.load() else {
-            importSucceeded = false
-            importMessage = "No Ghostty config found at ~/.config/ghostty/config."
-            return
-        }
-        var applied: [String] = []
-        var skipped: [String] = []
-
-        if let family = config.fontFamily {
-            let normalized = family.lowercased().replacingOccurrences(of: " ", with: "")
-            if normalized == "sfmono" || normalized == "sfmono-regular" {
-                // macOS doesn't expose SF Mono as a pickable family; it is
-                // the empty selection.
-                fontName = ""
-                applied.append("font System Mono (SF Mono)")
-            } else if let resolved = TerminalDefaults.resolveFamily(family) {
-                fontName = resolved
-                applied.append("font \(resolved)")
-            } else {
-                skipped.append("font “\(family)” isn't installed")
-            }
-        }
-        if let size = config.fontSize {
-            let clamped = min(max(size, 9), 22)
-            fontSize = clamped
-            applied.append(String(format: "size %.1f pt", clamped))
-        }
-        let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        if let name = config.themeName(dark: dark) {
-            if let id = TerminalThemeLibrary.id(forGhosttyThemeNamed: name) {
-                themeID = id
-                applied.append("theme \(name)")
-            } else {
-                skipped.append("theme “\(name)” wasn't found")
-            }
-        }
-
-        if applied.isEmpty && skipped.isEmpty {
-            importSucceeded = false
-            importMessage = "Ghostty config has no font or theme settings to import."
-        } else if applied.isEmpty {
-            importSucceeded = false
-            importMessage = "Couldn't import: " + skipped.joined(separator: "; ") + "."
-        } else {
-            importSucceeded = true
-            var message = "Imported " + applied.joined(separator: ", ")
-            if !skipped.isEmpty { message += " (skipped: " + skipped.joined(separator: "; ") + ")" }
-            importMessage = message + "."
-        }
     }
 }
 

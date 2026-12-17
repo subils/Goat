@@ -53,21 +53,4 @@ final class GhosttyThemeFileTests: XCTestCase {
         XCTAssertNil(GhosttyThemeColors.parse("font-family = Menlo\n"))
         XCTAssertNil(GhosttyThemeColors.parse(""))
     }
-
-    func testConfigThemeKeyPicksTheSideForTheAppearance() {
-        let single = GhosttyConfigImporter.parse("theme = Dracula")
-        XCTAssertEqual(single.theme, "Dracula")
-        XCTAssertFalse(single.isEmpty)
-        XCTAssertEqual(single.themeName(dark: true), "Dracula")
-        XCTAssertEqual(single.themeName(dark: false), "Dracula")
-
-        let split = GhosttyConfigImporter.parse("theme = light:Catppuccin Latte,dark:Catppuccin Mocha")
-        XCTAssertEqual(split.themeName(dark: true), "Catppuccin Mocha")
-        XCTAssertEqual(split.themeName(dark: false), "Catppuccin Latte")
-
-        let darkOnly = GhosttyConfigImporter.parse("theme = dark:Nord")
-        XCTAssertEqual(darkOnly.themeName(dark: false), "Nord", "one side serves both when the other is missing")
-
-        XCTAssertNil(GhosttyConfigImporter.parse("font-size = 12").themeName(dark: true))
-    }
 }

@@ -101,9 +101,9 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   default), with an AppKit handle on the line between them (`SidebarListSplit.swift`):
   drag to move, double click to reset. Heights come from the share alone, never from the
   lists' content, so collapsing Idle or a new subagent moves nothing.
-- The terminal font is JetBrains Mono Medium, as in Herdr. Its TTFs and OFL are in
-  `Resources/Fonts`; `registerBundledFonts` registers every bundled TTF. A named family
-  takes the chosen weight by style name (`TerminalDefaults.face`) when it has it.
+- The terminal font is JetBrains Mono Medium, as in Herdr, and fixed. Its TTFs and OFL are
+  in `Resources/Fonts`; `registerBundledFonts` registers every bundled TTF. Medium goes to
+  Ghostty by style name (`TerminalDefaults.face`).
 - Menu Go: ⌘] / ⌘[ next and previous agent in the sidebar's order (`selectAgent(offset:)`),
   ⌃1–⌃9 spaces. A ⌃ number with no space has no menu item, so it reaches the terminal.
   On a Spanish keyboard macOS turns ⌘] / ⌘[ into ⌘´ / ⌘ñ, as the menu shows.
@@ -166,6 +166,14 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     the split's ratio, focus side and resize items). herdr's own split (⌘D, ⇧⌘D) stays;
     ⌥⌘ arrows move between its panes, and `SplitFocusTracker` now only follows clicks into
     another pane of a tab layout. `terminal.splitRatio` is no longer read.
+  - Terminal settings beyond theme and size: font family, weight, line spacing, thin
+    strokes, mouse reporting, copy on select and *Import from Ghostty…* (with
+    `GhosttyConfig` and its importer; theme files are still read). Fixed, as they were by
+    default: JetBrains Mono Medium, line height 1.0, no font thickening, copy on select to
+    the clipboard, and mouse reporting on (Claude Code's hover needs it; Shift still
+    selects locally). Settings → Terminal keeps theme, size, Option as Meta and tab panes.
+    `terminal.fontName`, `.fontWeight`, `.lineSpacing`, `.thinStrokes`, `.mouseReporting`
+    and `.copyOnSelect` are no longer read.
 - No New Agent (user's decision, 17/12/2026: "todo esto lo veo super innecesario"), as in
   Herdr: agents are born in a terminal. ⌘T or the tabs' + opens one, the user types
   `claude` (or any kind), and herdr's detection turns the pane into an agent. Gone with it:
