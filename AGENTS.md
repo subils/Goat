@@ -551,44 +551,80 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     the Usage card alone, and
     `-interface.scale "<real>1.8</real>"` another interface size without saving it (a
     plain number arrives as a string and is ignored).
-- **Prompt queue** (HerdrKit `PromptQueue.swift`; app `PromptQueueCenter.swift`,
-  `PromptQueueView.swift`). Claude Code's own queue steers the running turn; Goat holds
-  prompts and sends one per finished turn with herdr's `agent.prompt` (pane id as
-  target; bracketed paste plus Enter in one write, refused with `agent_blocked` at a
-  question). The right moment: herdr says idle or done (not blocked, not unknown), the
-  transcript isn't mid-turn (`ClaudeTurnTracker`: a prompt opens a turn, the
-  `system/turn_duration` record or "[Request interrupted by user" closes it; trusted
-  only while it grew in the last `staleTranscript`), no key in the agent's terminal for
-  `typingQuiet` and no draft (`TerminalTyping`: printable keys or a paste set it; Return,
-  ⌃C, ⌃U clear it), all held for `settle`. A send must show (agent working, or the
-  transcript growing) within `confirmWithin`, or the prompt returns to the front,
-  paused: text is never lost. Queues are per Claude session (`claude:<id>`) or per pane
-  (`pane:<device>:<pane>`), kept in `promptQueue.queues`; restored ones wait for a real
-  turn end or Resume. Enter in the terminal is never intercepted. Keys are recorded under
-  the terminal view's own id (`TerminalTyping.key(entry)`: `AttachedEntry.id` without its
-  kind, `<device>-<terminal>`); Return alone ends a draft, ⌥/⇧-Return is a new line and
-  keeps it. Non-Claude queues are keyed by terminal (`term:<device>:<terminal>`), which a
-  move to another space keeps; `PromptQueueRouting.reconcile` moves a queue no agent claims
-  to the agent in its place (an older `pane:` key, or the terminal a Claude session was
-  last seen in: `/clear` gives it a new session, and the queue follows, paused), with the
-  terminals kept in `promptQueue.homes`. A queue whose agent is gone stays stored until it
-  comes back. Nothing counts as taken before herdr has answered the hand-over
-  (`.sent(…, delivered:)`); a failure puts the prompt back whatever happened meanwhile,
-  and a late success removes a copy `confirmWithin` had put back. Busy only on a fresh
-  transcript's open turn, the queue wakes when that goes stale. A row being edited holds
-  the queue (`editing`). Transcript lines are read and parsed on a utility queue; the main
-  thread gets the turn's state. Its button sits in the
-  bar beside the cards' toggle (`PromptQueueBarButton`), an icon identical to
-  `TitlebarIconButton` (13 pt symbol, 26 pt target, `AsterIconButtonStyle`, the deeper
-  wash while open), with a small grey count only while prompts wait, and there whenever
-  an agent is on screen so the bar never shifts (user, 17/12/2026: "solo quiero el
-  icono, como lo del sidebar"). The pane header shows only in splits, so the bar is the
-  one place it always has. The card (`PromptQueueCardHost`, `PromptQueueTray`) floats at
-  the bottom right of the terminal tile, drawn as ⌘K's palette: the field on top, the
-  waiting prompts as plain rows with a hover wash, and one quiet line at the foot with
-  the state and Pause / Resume / Send anyway, only while something waits; Esc, ⌘⏎ or the
-  icon closes it. Events only: herdr's state, a
-  vnode source on the transcript, keys, one wake-up.
+- **Return waits for Claude's turn to end** (HerdrKit `TurnWait.swift`, tested in
+  `TurnWaitTests`; app `TurnWaitCenter.swift`, the hook in `LineBreakTerminalView.keyDown`).
+  User, 17/12/2026: "si envies un missatge per l'input de Claude Code, que no faci la gestió
+  aquesta rara d'enviar-se enmig de la tasca… sinó que s'esperi a que et doni la resposta i
+  raoni… Sense interfície ni botons ni res rar, però corregir-ho de forma nativa a Goat".
+  Claude Code 2.1.351 slips a message sent mid-turn into the running turn at the next tool
+  round ("The user sent a new message while you were working"; transcript
+  `queue-operation` enqueue, then remove `absorbed_mid_turn`). No cleaner route (checked):
+  `chat:queueSubmit` (⌃X ⏎) is absorbed the same way, no setting changes it, and a mod's
+  `prompt.submit` hook has a 10 s budget (it can't hold a prompt for a turn); dropping the
+  prompt and resubmitting it with `$.prompt.submit` loses pasted images and `@` mentions
+  and frames it as the plugin's. So Goat keeps the key:
+  - What "the turn runs" means: Claude's own state in `~/.claude/sessions/<pid>.json`
+    (`status`: `busy` for the whole turn, `waiting` at a question or permission prompt,
+    `idle`; `ClaudeState`), which changes before herdr's and never shows idle between two
+    tool calls. herdr's state does (200 ms often, once 22 s while Claude prepared a
+    permission prompt), and herdr says idle at a question drawn over a draft. Without
+    Claude's file (another machine, no session reported): herdr's state, with the
+    transcript's open turn (`ClaudeTurnTracker`: a prompt opens it, `turn_duration` or
+    "[Request interrupted by user" closes it; trusted for `staleTranscript` 20 s) for its
+    idle between tools. The file is read at a press, and watched (vnode, written in place)
+    while a Return is held.
+  - A plain Return (or keypad Enter; no ⇧ ⌥ ⌃ ⌘, no IME composition) in a Claude agent's
+    terminal while the turn runs (busy or waiting) is not given to the terminal (its key-up
+    neither): the text stays in Claude's box as typed. herdr's `pane.read` (`recent`, 80
+    rows, `strip_ansi: false`) is read at once and `ClaudePromptBox.read` finds the box:
+    the `❯` line with a no-break space after it (transcript prompts have a plain space)
+    under a `─` rule, down to the next rule; grey or faint text in it (a suggestion) is no
+    text. Typed text arms the hold; an empty box (a draft just typed may be late to draw:
+    two retries 80 ms apart), a `/` command (Claude's own, some run at once), a list open
+    for `/` or `@` (rows touching the box: under it inline, over it fullscreen) or no box
+    (a question drawn) get the Return at once with `pane.send_keys enter`, as before.
+    Idle, done or unknown: never held.
+  - Armed (`TurnWait.step`): waits for the turn to end, no key for `typingQuiet` (1.5 s),
+    all held for `settle` (1.5 s); then reads the box again: text there gets
+    `pane.send_keys enter` (one Return sends everything typed meanwhile), an empty box (or
+    only a suggestion) drops the hold, an open list or no box waits (`recheck` 2 s, or the
+    next change).
+  - A question while held: Claude 2.1.351 draws it over a non-empty box and won't take an
+    answer ("Send or clear your message to answer · ctrl+s to stash"; a plain Return there
+    would queue the text into the turn). So Goat stashes the text (`pane.send_keys
+    ctrl+s`) as soon as Claude says `waiting`, the question is answered as usual, and once
+    Claude moves on, ⌃S on the empty box brings the text back (`restore`; if new text was
+    typed meanwhile it isn't pressed, and the old text stays in Claude's stash). A Return
+    at a question is held for the few milliseconds the box takes to read, then forwarded
+    when no held text is there (Claude says `waiting` seconds before the question is drawn:
+    a Return let through then went into the box and the turn).
+  - Return again while armed: nothing more while the turn runs; once it is over it goes
+    through as usual and is the send. There is no "send now anyway" double press (simpler,
+    and a habitual double Return would steer by accident): Esc interrupts the turn, and
+    the held text goes as soon as it has ended.
+  - Any key in a held terminal reads the box `clearCheckDelay` (0.4 s) later: emptied
+    (⌃U, ⌃C, ⌫, Esc twice) drops the hold (not while stashed). A hold is keyed by terminal
+    (`TerminalTyping.key`, `<device>-<terminal>`) and the pane id is looked up at each use,
+    so switching panes or moving one to another space (new pane id, same terminal) keeps
+    it; an agent gone for `lostAfter` (30 s) drops it. Nothing is stored: if Goat quits,
+    the text just stays in Claude's box.
+  - No UI at all. `Logger` (`com.gsubils.goat`, category `turn-wait`) notes each press,
+    arm, pass, stash, restore and release. The old prompt queue (bar icon, count, card,
+    sidebar badge, ⌘⏎) is gone; its stored `promptQueue.queues` / `promptQueue.homes` are
+    removed at launch.
+  - Checked 17/12/2026 (Claude Code 2.1.351, haiku, inline and fullscreen views) against a
+    throwaway herdr server, with an invisible copy of Goat whose probe pressed real keys in
+    the terminal view (the view's own `keyDown`): a Return mid-turn stayed in the box and
+    went in once, as a new prompt, 1.5 s after `turn_duration` (no `queue-operation`), with
+    the pane switched away and moved to another space meanwhile; a permission prompt and
+    an `AskUserQuestion` over a held draft were answered with Return and the draft went
+    after the turn; Return at an idle Claude and at a question without a hold went through
+    at once; an empty Return mid-turn passed; ⌃U dropped a hold; typing after the turn
+    ended delayed the send and went with it. `pane.read` keeps SGR only with
+    `strip_ansi: false` (the CLI's `--format ansi` strips it; `--ansi` keeps it).
+  - Left as is: on another machine (no process file) a question drawn over a held draft
+    isn't seen (herdr says idle), so the hold may send into it after the transcript goes
+    stale; bash mode (`!`) and memory (`#`) lines are held like any text.
 - `Sources/HerdrM/WorkspaceSidebar.swift`: the pinned tiles, spaces with a colour, agents
   of every space in one flat list, most urgent first (needs input, done, working), idle
   ones folded into an "Idle 3" row at the end (`sidebar.idleCollapsed`); no status headers

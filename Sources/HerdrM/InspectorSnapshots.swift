@@ -54,19 +54,6 @@ enum InspectorSnapshots {
             shot(scene(ClaudeSessionSnapshot(main: .init(status: .idle, tokens: 12_400), found: true), layout: .standard),
                  CGSize(width: 1200, height: 700), dark, folder, "tiles-empty-\(suffix)")
         }
-        // The prompt queue: its icon alone, its icon with a count, the card with prompts
-        // waiting, and the card held because the user is typing in the terminal.
-        var waiting = PromptQueue()
-        for text in ["Now run the whole test suite and fix anything that fails",
-                     "Update the README's Settings section with the new toggle",
-                     "Commit with a short message"] { waiting.add(text) }
-        for dark in [false, true] {
-            let suffix = dark ? "dark" : "light"
-            shot(queueScene(data, queue: PromptQueue(), hold: nil, open: false), wide, dark, folder, "queue-button-\(suffix)")
-            shot(queueScene(data, queue: waiting, hold: nil, open: false), wide, dark, folder, "queue-count-\(suffix)")
-            shot(queueScene(data, queue: waiting, hold: nil, open: true), wide, dark, folder, "queue-card-\(suffix)")
-            shot(queueScene(data, queue: waiting, hold: .typing, open: true), wide, dark, folder, "queue-typing-\(suffix)")
-        }
         // Motion, frame by frame, in light: each change from the layout before it.
         let both = Set(TileLayout.automatic)
         let film = folder.appendingPathComponent("film", isDirectory: true)
@@ -369,25 +356,6 @@ enum InspectorSnapshots {
         window.close()
     }
 
-    @MainActor
-    private static func queueScene(_ data: Sample, queue: PromptQueue, hold: PromptQueueHold?, open: Bool) -> some View {
-        let pill = PromptQueueButton(count: queue.items.count, paused: hold == .paused, open: open) {}
-        let terminal = FakeClaudeTerminal(pill: AnyView(pill))
-            .overlay(alignment: .bottomTrailing) {
-                if open {
-                    PromptQueueTray(agent: "Claude Code", queue: queue, hold: hold, working: true, actions: PromptQueueActions())
-                        .padding(.trailing, ui(12))
-                        .padding(.bottom, ui(12))
-                }
-            }
-        return Window {
-            InspectorFloatingLayout(
-                terminal: terminal, floating: true, snapshot: data.snapshot, usage: data.usage, layout: .standard,
-                actions: InspectorActions()
-            )
-        }
-    }
-
     /// herdr's split panes beside the cards: the terminal's tile gives its card up and
     /// each pane is a card of its own, with its header, all `Theme.cardGap` apart. The
     /// second pane is a subagent opened from the Agents card: its row is selected and its
@@ -395,7 +363,7 @@ enum InspectorSnapshots {
     @MainActor
     private static func panesScene(_ data: Sample) -> some View {
         let panes = VStack(spacing: 0) {
-            FakeClaudeTerminal.Bar(pill: nil)
+            FakeClaudeTerminal.Bar()
             HStack(spacing: Theme.cardGap) {
                 FakeClaudeTerminal(headed: true).floatingCard()
                 FakeSubagent().floatingCard()
@@ -608,7 +576,6 @@ enum InspectorSnapshots {
             ("✶ Wiring the dark mode toggle… (2m 10s · ↓ 4.1k tokens)", Theme.warning),
         ]
 
-        var pill: AnyView? = nil
         /// In a split, with the pane header and no bar of its own.
         var headed = false
 
@@ -617,17 +584,15 @@ enum InspectorSnapshots {
                 if headed {
                     PaneHeader(kind: "claude", name: "Claude Code", folder: "~/Developer/settings-demo", status: .working)
                 } else {
-                    Bar(pill: pill)
+                    Bar()
                 }
                 content
             }
             .background(Theme.defaultTerminalBackground)
         }
 
-        /// Aster's bar as TabStrip draws one tab alone, with the queue's icon and the
-        /// cards' button at its end.
+        /// Aster's bar as TabStrip draws one tab alone, with the cards' button at its end.
         struct Bar: View {
-          let pill: AnyView?
           var body: some View {
             HStack(spacing: ui(6)) {
                 ZStack {
@@ -646,7 +611,6 @@ enum InspectorSnapshots {
                 }
                 .frame(maxWidth: .infinity)
                 HStack(spacing: ui(2)) {
-                    if let pill { pill }
                     TitlebarIconButton(systemName: "sidebar.right", help: "") {}
                 }
             }

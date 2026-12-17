@@ -475,6 +475,30 @@ public actor HerdrService {
         )
     }
 
+    /// Presses keys in the pane (herdr's names: "enter", "esc", "ctrl+c"…), encoded as
+    /// the pane's program asked for, as a real key press is.
+    public func sendKeys(paneID: String, keys: [String]) async throws {
+        _ = try await client().request(
+            method: "pane.send_keys",
+            params: .object(["pane_id": .string(paneID), "keys": .array(keys.map { .string($0) })])
+        )
+    }
+
+    /// The last `lines` rows of the pane's screen with their colours (SGR) kept, wherever
+    /// herdr's own viewport is scrolled.
+    public func readPaneScreen(paneID: String, lines: Int = 80) async throws -> String {
+        let result = try await client().request(
+            method: "pane.read",
+            params: .object([
+                "pane_id": .string(paneID),
+                "source": .string("recent"),
+                "lines": .number(Double(lines)),
+                "strip_ansi": .bool(false),
+            ])
+        )
+        return result["read"]?["text"]?.stringValue ?? ""
+    }
+
     /// Types `command` at the pane's shell prompt and presses Return, as
     /// `herdr pane run` does.
     public func runCommand(paneID: String, command: String) async throws {

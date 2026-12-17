@@ -179,14 +179,6 @@ struct HerdrMApp: App {
                     if !inspectorVisible { focusedModel?.focusSelectedTerminal() }
                 }
                 .keyboardShortcut("i", modifiers: [.command, .option])
-                // Local addition: Goat's own prompt queue for the agent on screen.
-                Button("Queue a Prompt") {
-                    if let entry = focusedModel?.selectedEntry {
-                        PromptQueueCenter.shared.toggle(PromptQueueKey(entry))
-                    }
-                }
-                .keyboardShortcut(.return, modifiers: .command)
-                .disabled(focusedModel?.selectedEntry == nil)
                 Divider()
                 // The whole interface, terminals included, as Herdr's zoom.
                 Button("Zoom In") { InterfaceScale.shared.step(1) }

@@ -498,6 +498,8 @@ final class LineBreakTerminalView: AppTerminalView {
     /// A locally handled Command-C must consume its matching release too;
     /// kitty report-events applications otherwise receive a release-only key.
     private var locallyConsumedCopyKeyCode: UInt16?
+    /// A Return Goat kept for the end of Claude's turn: its release is kept too.
+    private var heldReturnKeyCode: UInt16?
 
     // MARK: Pane history scroll
 
@@ -528,8 +530,16 @@ final class LineBreakTerminalView: AppTerminalView {
     override func keyDown(with event: NSEvent) {
         hideLinkPopup()
         locallyConsumedCopyKeyCode = nil
-        // Local addition: the prompt queue holds while the user types here.
-        TerminalTyping.note(event, attachID: AttachViewRegistry.id(for: self))
+        // Local addition: a plain Return while Claude works waits for the turn to end
+        // (TurnWaitCenter): the text stays in Claude's box and Goat presses Return then.
+        let attachID = AttachViewRegistry.id(for: self)
+        let held = !hasMarkedText() && Self.isPlainReturn(event)
+            && TurnWaitCenter.shared.interceptReturn(attachID: attachID)
+        TerminalTyping.note(event, attachID: attachID, held: held)
+        if held {
+            heldReturnKeyCode = event.keyCode
+            return
+        }
         if hasMarkedText() {
             // Command/Control chords must stay with the IME until composition
             // ends; other keys still reach Ghostty so preedit can update.
@@ -559,7 +569,20 @@ final class LineBreakTerminalView: AppTerminalView {
             locallyConsumedCopyKeyCode = nil
             return
         }
+        // A held Return's release stays here too, so no release-only key reaches the TUI.
+        if heldReturnKeyCode == event.keyCode {
+            heldReturnKeyCode = nil
+            return
+        }
         super.keyUp(with: event)
+    }
+
+    /// Return or keypad Enter with no modifier: what submits Claude's prompt. ⇧⏎ and ⌥⏎
+    /// are new lines there, and go through untouched like every other key.
+    private static func isPlainReturn(_ event: NSEvent) -> Bool {
+        guard event.keyCode == 36 || event.keyCode == 76 else { return false }
+        return event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            .isDisjoint(with: [.shift, .option, .control, .command])
     }
 
     /// Mac Delete is Backspace (keyCode 51). ⌥⌘ arrows move split focus and

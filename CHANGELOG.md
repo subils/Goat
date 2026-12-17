@@ -12,9 +12,6 @@ All notable changes to Goat are documented in this file. The format is based on
 - **A click on a tab only selects it**: it no longer opens the ⌘K palette, which opens from ⌘K or the new search bar alone.
 - **The sidebar button no longer sits on the first tab** when ⌘B hides the sidebar: it drops onto the tab bar's line beside the traffic lights, the tabs make room for it, and it goes back when the sidebar opens, on the same spring as the sidebar.
 - **The terminal never runs past its card's bottom edge** when the window shrinks while the cards are still settling.
-- **The prompt queue waits while you type in the terminal**, as it was meant to: what was typed was looked up under the wrong name, so a queued prompt could be pasted after a half-written one and sent. ⌥⏎ and ⇧⏎ (a new line in Claude) no longer count as sending.
-- **A queued prompt is never lost or stuck**: a question shown before herdr answered the hand-over no longer counts as taken; a turn that ended without its end mark no longer stalls the queue; a prompt being edited isn't sent with its old text.
-- **Queues follow their agent** when its pane moves to another space or `/clear` starts a new Claude session (that queue waits, paused, for you to resume it).
 - **Dropping a pinned tile on a space** unpins it instead of moving the agent.
 - A card or a gap dragged when the window lost focus no longer leaves the cards stuck mid-drag; closing a window while Claude's files change can no longer crash Goat.
 
@@ -45,8 +42,6 @@ All notable changes to Goat are documented in this file. The format is based on
 - **Opens a little sooner**: the cleanup of SSH tunnels a crashed Goat left behind no longer holds up the first frame (about 250 → 220 ms from launch to the window drawn).
 - **Quieter with agents typing in the background**: Claude panes no longer wake the app on every bit of output just in case a pasted picture needs drawing. Main-thread wake-ups 35 → 3 a second with output streaming in other panes, 60 → 29 with Claude working on screen.
 
-- **The queue is an icon** in the bar, the same as the cards' toggle beside it, with a small count while prompts wait. Its card is drawn as ⌘K's palette: the field on top, the prompts under it, and one quiet line at the foot only while something waits.
-
 - **A calmer agent list.** One list, most urgent first, without status headers: each agent shows its own name first, its space as a coloured dot, and its state as a small mark at the end; idle agents fold into one row. The header says how many need you.
 
 - **Quieter sounds**: the finished and needs-you chimes play at 40 % of their former volume.
@@ -68,7 +63,7 @@ All notable changes to Goat are documented in this file. The format is based on
 
 - **Tasks, agents and their chats beside Claude Code**, as cards like the terminal's: same card, same gap, on the window's material. Tasks shows what Claude still has to do, with the current task highlighted; Agents shows each subagent working, done or interrupted, with its time, tools and tokens, and a click opens its conversation as a chat card that follows it live. Drag a card by its title onto another's side or into its place; the cards always fill the window, the gaps between them resize them, and each scrolls on its own. Fold, close and bring back from the bar; each session keeps its arrangement. ⌥⌘I leaves the terminal alone. Only for agents on this Mac; task lists come from the goat-panel mod's task tools (or Claude's own with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`).
 
-- **Goat's own prompt queue.** A prompt typed while Claude Code works no longer slips into the running turn: the *Queue* pill in the bar, or ⌘⏎, opens a small card where prompts wait, and each goes in once the turn is over (the agent idle a moment, no question on screen, nobody typing in its terminal), one per turn. Edit, reorder, remove, pause and resume; the sidebar row shows how many wait, and they are kept across restarts.
+- **Return waits for Claude to finish.** A message sent from Claude Code's own input while Claude works no longer slips into the running turn: Goat keeps the Return, the text stays in Claude's box as you typed it, and once Claude has answered and gone idle (and you've stopped typing) Goat presses Return for you, so it goes in as a new prompt. Nothing to learn and no buttons: idle, at a question or a permission prompt, with an empty box or a `/` command, Return works as always. A question Claude asks meanwhile is answered with Return as usual (Goat moves your text aside for it and puts it back). Clear the box to drop it; switching or moving the pane keeps it. Goat's prompt queue (the bar icon, its card, the sidebar count and ⌘⏎) is gone.
 
 - **Split panes float as cards of their own**, a small gap apart and no line between them. Drag in the gap to share the space; the pane without the keyboard fades.
 

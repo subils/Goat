@@ -301,7 +301,7 @@ struct DetailView: View {
         InspectorHost(model: model, inspector: inspector, terminalCard: !model.showsPaneCards) {
             content
         }
-        .onAppear { PromptQueueCenter.shared.attach(model) }
+        .onAppear { TurnWaitCenter.shared.attach(model) }
         .padding([.top, .trailing, .bottom], Aster.cardInset)
         .padding(.leading, sidebarShownCollapsed ? Aster.cardInset : 0)
     }
@@ -335,7 +335,6 @@ struct DetailView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // The card itself (one for the bar and the terminal; split panes are cards of
         // their own) is the inspector's terminal tile: InspectorFloatingLayout.
-        .overlay { PromptQueueCardHost(model: model).padding(.top, Aster.barZone) }
     }
 
     // MARK: - Titlebar strip (the tabs, see TabStrip.swift)
@@ -343,10 +342,8 @@ struct DetailView: View {
     private var titlebar: some View {
         HStack(spacing: ui(6)) {
             TabStrip(model: model)
-            // Local additions: the prompt queue's icon and the cards' buttons, one group
-            // of the same icon buttons.
+            // Local addition: the cards' buttons.
             HStack(spacing: ui(2)) {
-                PromptQueueBarButton(model: model)
                 InspectorToggleButton(model: model, inspector: inspector)
             }
         }

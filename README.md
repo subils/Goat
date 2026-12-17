@@ -70,11 +70,10 @@ click. Each one runs in its real terminal.
   mod, a fork of midudev's Image Preview, shows a pasted `[Image #N]` in a small
   preview just above it when you hover it. Install `image-preview` from the same
   marketplace in place of `image-preview@better-claude`.
-- **A queue that waits for the turn to end.** The queue icon in the
-  bar (or ⌘⏎) opens a small card for prompts. Each goes in only when
-  the turn is really over, one per turn, never mid-turn as Claude Code's own queue
-  does; it waits while the agent asks you something or while you type. Prompts
-  survive a restart, and the sidebar shows how many wait.
+- **Return waits for Claude to finish.** Press Return in Claude Code while it
+  works and your message stays in its box until Claude has answered, then goes in
+  as a new prompt, instead of slipping into the running turn. No buttons: idle or
+  at a question, Return works as always.
 - **Your agents outlive the window.** Quit Goat and they keep working. Other
   machines join over SSH.
 
@@ -111,7 +110,6 @@ it. The first build takes a few minutes. To update, quit Goat and run
 | ⌘W | Close the tab |
 | ⌘+ · ⌘− · ⌘0 | Bigger · smaller · default size |
 | ⌥⌘I | Tasks and agents · terminal alone |
-| ⌘⏎ | Queue a prompt for when the agent finishes |
 
 ## Credits
 

@@ -601,7 +601,6 @@ private struct AgentRow: View {
                 .contentTransition(.identity)
             }
             Spacer(minLength: ui(4))
-            PromptQueueBadge(entry: entry)
             if group == .needsInput || group == .done, let since = model.statusSince[entry.ref] {
                 Text(verbatim: Self.elapsed(from: since, to: now))
                     .font(.system(size: ui(11.5)).monospacedDigit())
