@@ -12,7 +12,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.png">
-    <img src="docs/hero.png" width="880" alt="The Goat window on a sky-and-sea desktop: agents grouped by state in the sidebar, Claude Code fixing a bug in the terminal with two subagents working, and its task list and agents in cards on the right">
+    <img src="docs/hero.png" width="880" alt="The Goat window on the macOS Sonoma Horizon wallpaper, its glass sidebar showing the hills through it: agents grouped by state, two pinned agents, Claude Code fixing a bug with two subagents working beside a dev server in a split, and its task list, agents and usage in cards on the right">
   </picture>
 </p>
 
@@ -29,7 +29,7 @@ click. Each one runs in its real terminal.
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/cards-dark.png">
-    <img src="docs/cards.png" width="380" alt="The cards beside Claude Code: its task list, nothing done yet, and its two subagents working, with their time, tools and tokens">
+    <img src="docs/cards.png" width="380" alt="The cards beside Claude Code: its task list under way, one task done and the next in progress, its two subagents working, with their time, tools and tokens, and the subscription's usage">
   </picture>
 </p>
 

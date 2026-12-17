@@ -47,8 +47,13 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
 - **README pictures** (`docs/hero.png`, `docs/agents.png`, `docs/cards.png`, each with a `-dark`
   twin served through `<picture>`) are Goat live with real Claude Code (haiku) on neutral demo
   projects, shot off screen against an isolated herdr server, never the user's: the window floats
-  on an original sky-and-sea wallpaper (its material shows the wallpaper blurred) with Lyre beside
-  it. Redo them with the kit in `~/Documents/Goat-publish/live` (`README.md` there); never retouch
+  on Apple's Sonoma Horizon wallpaper (user's choice, 17/12/2026; the same photo in light and dark,
+  light first), the window alone (no icon beside it), and its material is real: Core Animation renders
+  the window with Apple's own material filters over the wallpaper (`CARenderer`, in the shot's process).
+  The demo Claude sessions run as the user's do inside Goat (goat-panel mod, `HERDR_ENV=1`, panel on,
+  auto mode), so the terminal has no checklist or agent rows, and the Tasks card is mid-work (one done,
+  one in progress). Made-up usage in the Usage card; Claude's footer never shows the account's real use.
+  Redo them with the kit in `~/Documents/Goat-publish/live` (`README.md` there); never retouch
   them by hand or use made-up terminal text.
 - **The look is Aster's** (user's decision, 17/12/2026; it replaces Herdr's measures): the
   Aster browser, measured on a screenshot at 0.74 px a point. Every size is in `enum Aster`
