@@ -518,6 +518,8 @@ final class LineBreakTerminalView: AppTerminalView {
     override func keyDown(with event: NSEvent) {
         hideLinkPopup()
         locallyConsumedCopyKeyCode = nil
+        // Local addition: the prompt queue holds while the user types here.
+        TerminalTyping.note(event, attachID: AttachViewRegistry.id(for: self))
         if hasMarkedText() {
             // Command/Control chords must stay with the IME until composition
             // ends; other keys still reach Ghostty so preedit can update.
@@ -2103,6 +2105,7 @@ final class LineBreakTerminalView: AppTerminalView {
     /// Ghostty's text path wraps the payload in bracketed-paste markers when
     /// the program asked for them.
     private func sendPastedText(_ text: String) {
+        TerminalTyping.notePaste(attachID: AttachViewRegistry.id(for: self))
         forgetHistoryScroll()
         paste(text: text)
     }

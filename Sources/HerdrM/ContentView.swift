@@ -286,8 +286,22 @@ struct DetailView: View {
     /// Persisted here (Settings toggles the same key); the model mirrors it because
     /// selection logic there decides which panes stay attached.
     @AppStorage(TerminalDefaults.tabLayoutKey) private var tabLayoutEnabled = true
+    /// Local addition: Tasks, Agents and subagent chats beside a Claude session.
+    @StateObject private var inspector = InspectorModel()
 
     var body: some View {
+        // Local addition: the bar and the terminal are one tile among the inspector's
+        // cards (InspectorHost); herdr's split panes stay inside that tile, as cards of
+        // their own when the tile's card gives way (`showsPaneCards`).
+        InspectorHost(model: model, inspector: inspector, terminalCard: !model.showsPaneCards) {
+            content
+        }
+        .onAppear { PromptQueueCenter.shared.attach(model) }
+        .padding([.top, .trailing, .bottom], Aster.cardInset)
+        .padding(.leading, sidebarShownCollapsed ? Aster.cardInset : 0)
+    }
+
+    private var content: some View {
         VStack(spacing: 0) {
             titlebar
                 .zIndex(1)
@@ -314,16 +328,21 @@ struct DetailView: View {
                 }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // One card for the bar and the terminal; split panes are cards of their own.
-        .floatingCard(shown: !model.showsPaneCards)
-        .padding([.top, .trailing, .bottom], Aster.cardInset)
-        .padding(.leading, sidebarShownCollapsed ? Aster.cardInset : 0)
+        // The card itself (one for the bar and the terminal; split panes are cards of
+        // their own) is the inspector's terminal tile: InspectorFloatingLayout.
+        .overlay { PromptQueueCardHost(model: model).padding(.top, Aster.barZone) }
     }
 
     // MARK: - Titlebar strip (the tabs, see TabStrip.swift)
 
     private var titlebar: some View {
-        TabStrip(model: model)
+        HStack(spacing: ui(6)) {
+            TabStrip(model: model)
+            // Local additions: the prompt queue's pill, and the cards' buttons.
+            PromptQueueBarPill(model: model)
+            InspectorToggleButton(model: model, inspector: inspector)
+        }
+        .animation(Motion.quick, value: model.selectedEntry?.agent.status)
         // As drawn, so the tabs make room for the lights and the sidebar button while
         // the sidebar slides away.
         .padding(.leading, sidebarShownCollapsed ? TitlebarMetrics.leading : ui(10))

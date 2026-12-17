@@ -104,7 +104,12 @@ extension FocusedValues {
 
 @main
 struct HerdrMApp: App {
+    #if DEBUG
+    // Local addition: pictures of the cards offscreen, then quit (InspectorSnapshots).
+    private let inspectorSnapshots: Void = InspectorSnapshots.runIfRequested()
+    #endif
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @AppStorage(InspectorDefaults.visibleKey) private var inspectorVisible = true
     @AppStorage("app.theme") private var themePreference = "system"
     /// Read here as well as in DetailView and Settings: an @AppStorage on the App
     /// invalidates the commands body, so the menu checkmark follows the setting.
@@ -153,6 +158,21 @@ struct HerdrMApp: App {
                 }
                 .keyboardShortcut("h", modifiers: [.command, .shift])
                 .disabled(claudeHistorySelected != true)
+
+                // Local addition: the cards beside Claude, or the plain Claude Code view.
+                Button(inspectorVisible ? "Claude Code View" : "Show Tasks and Agents") {
+                    inspectorVisible.toggle()
+                    if !inspectorVisible { focusedModel?.focusSelectedTerminal() }
+                }
+                .keyboardShortcut("i", modifiers: [.command, .option])
+                // Local addition: Goat's own prompt queue for the agent on screen.
+                Button("Queue a Prompt") {
+                    if let entry = focusedModel?.selectedEntry {
+                        PromptQueueCenter.shared.toggle(PromptQueueKey(entry))
+                    }
+                }
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(focusedModel?.selectedEntry == nil)
                 Divider()
                 // The whole interface, terminals included, as Herdr's zoom.
                 Button("Zoom In") { InterfaceScale.shared.step(1) }

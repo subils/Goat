@@ -546,6 +546,7 @@ private struct GroupedAgentRow: View {
                     .contentTransition(.identity)
             }
             Spacer(minLength: ui(4))
+            PromptQueueBadge(entry: entry)
             if let since = model.statusSince[entry.ref] {
                 Text(verbatim: Self.elapsed(from: since, to: now))
                     .font(.system(size: ui(11.5)).monospacedDigit())

@@ -195,6 +195,82 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   would otherwise show for 120 ms). The drag payload is `PaneDrag` (an app-only UTType,
   `com.gsubils.goat.pane`), shared with the tiles. `IsolatedMoveTests` run `pane.move`
   against a herdr started for the test (`HERDRM_E2E_ISOLATED_SOCKET`), never the user's.
+- **Right panel** (`Inspector*.swift`, `SubagentChatView.swift`; reader in HerdrKit
+  `ClaudeInspector.swift`). For the selected Claude agent on this Mac, **Tasks**, **Agents**
+  and each open subagent chat (up to 3; a 4th closes the oldest) are cards beside the
+  content card. One card system, Aster's: every one of them is `floatingCard()` with
+  `Theme.cardGap` between them and to the window's edge, straight on `WindowMaterial`, no
+  backdrop of their own and no dividers.
+  - The bar and the terminal are one tile, `.terminal` (DetailView's `content` inside
+    `InspectorHost`). herdr's split panes stay inside that tile with herdr's own layout:
+    when they share it (`showsPaneCards`) the tile's card gives way (`terminalCard: false`)
+    and each pane is a card of its own under the bar, the pane header shown as before.
+    Merging herdr's split tree into the tiling tree was left for later: herdr owns the
+    split ratios and a pane's place, and two trees would have to agree on every move.
+  - The cards tile the content area (HerdrKit `CardTiling.swift`: `TileLayout`, a tree of
+    rows and columns with a share per child; `TileGeometry` places it). No gaps ever: a
+    card alone in a column is as tall as it. A card is dragged by its title bar
+    (`InspectorTiling.grabHeight`) onto another card's edge (it takes half), into the
+    middle third of a card (they swap) or within `outerZone` of the area's side (docks
+    along all of it). The terminal's tile has no grab strip: its top is the bar, whose
+    tabs drag themselves and the window; it moves as the others move around it or swap
+    into its place. Drop targets are measured against the layout without the carried
+    card, so they don't flicker as cards make room.
+  - The gap between two open cards is a handle: drag (each side keeps
+    `InspectorTiling.minimum`), double-click evens the split. Fold works only in a column
+    and a column keeps one card open. A closed card's place (`TileSpot`: neighbour, edge,
+    share) brings it back where it was; the bar shows a button per closed card next to
+    `sidebar.right`. Chats open beside the terminal and share its width evenly; they keep
+    no place. Saved per session in `inspector.tileLayouts` without chats (only
+    non-standard ones, newest 200); chats are remembered per session for the run only.
+  - Animations are explicit (`withAnimation` on the layout's own `@State`, never around
+    `AppModel`; no implicit `.animation(value:)` over the cards). The terminal tile's
+    inner frame is `heldTerminal` during any change: the smaller of before and after,
+    taken at once, and the final size after `InspectorTiling.settle`, so the terminal
+    never resizes on an animation frame nor spills out of its card. Letting go of a
+    carried card hands over without animation (an animated hand-over rebuilt the cards
+    for a few frames, seen in the films); only the wash fades.
+  - Global on/off in `inspector.visible` (⌥⌘I, the bar's button, View menu): off is the
+    plain Claude Code view, the content card alone as without the panel. The tile keeps
+    one view in both states and is first in a stable order, so it's never rebuilt.
+  - Sources, Claude Code 2.1.351: tasks in `~/.claude/tasks/<session>/<n>.json`
+    (TaskCreate/TaskUpdate, off unless `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`); with no folder,
+    replayed from the transcript (TaskCreate/TaskUpdate, or the last TodoWrite).
+    `CLAUDE_CODE_TASK_LIST_ID` (shared team lists) is not followed. Subagents:
+    `subagents/agent-*.meta.json` + `.jsonl`; tokens are the latest reply's `usage` sum,
+    which equals Claude's own `totalTokens`. Main status from `sessions/<pid>.json`.
+  - Read-only and incremental (`JSONLFollower`: byte offset, restarts on a rewritten file;
+    `api-request*` lines skipped). A 33 MB transcript is read once in about 0.3 s on a
+    background queue, then only what's added. FSEvents (0.15 s) on the session's project
+    folder, `sessions` and `tasks`, or on `~/.claude` until those exist. Hidden panel or
+    another selection: nothing is watched.
+  - Pictures: Debug build, then `GOAT_INSPECTOR_SNAPSHOT=<folder> HERDRM_TEST_MODE=1
+    build.noindex/Build/Products/Debug/Goat.app/Contents/MacOS/Goat`. It renders
+    offscreen from made-up data (no window shown, no Dock icon) and quits; the Debug
+    config defines `DEBUG` for it. Offscreen there is no desktop behind the window, so the
+    pictures put a soft wash under `WindowMaterial`'s veil in its place; the app itself
+    draws nothing there. Never point it at real conversations. `film/` holds layout
+    changes and a whole carry frame by frame (every 40 ms, real SwiftUI animation
+    offscreen): look at them after touching the cards' motion.
+- **Prompt queue** (HerdrKit `PromptQueue.swift`; app `PromptQueueCenter.swift`,
+  `PromptQueueView.swift`). Claude Code's own queue steers the running turn; Goat holds
+  prompts and sends one per finished turn with herdr's `agent.prompt` (pane id as
+  target; bracketed paste plus Enter in one write, refused with `agent_blocked` at a
+  question). The right moment: herdr says idle or done (not blocked, not unknown), the
+  transcript isn't mid-turn (`ClaudeTurnTracker`: a prompt opens a turn, the
+  `system/turn_duration` record or "[Request interrupted by user" closes it; trusted
+  only while it grew in the last `staleTranscript`), no key in the agent's terminal for
+  `typingQuiet` and no draft (`TerminalTyping`: printable keys or a paste set it; Return,
+  ⌃C, ⌃U clear it), all held for `settle`. A send must show (agent working, or the
+  transcript growing) within `confirmWithin`, or the prompt returns to the front,
+  paused: text is never lost. Queues are per Claude session (`claude:<id>`) or per pane
+  (`pane:<device>:<pane>`), kept in `promptQueue.queues`; restored ones wait for a real
+  turn end or Resume. Enter in the terminal is never intercepted. The pill sits in the
+  bar beside the tabs (`PromptQueueBarPill`), there while the agent on screen works,
+  prompts wait or the card is open: the pane header shows only in splits, so the bar is
+  the one place it always has. The card (`PromptQueueCardHost`) floats at the bottom
+  right of the terminal tile; ⌘⏎ or the pill toggles it. Events only: herdr's state, a
+  vnode source on the transcript, keys, one wake-up.
 - `Sources/HerdrM/WorkspaceSidebar.swift`: the pinned tiles, spaces with a colour, agents
   of every space grouped as Needs input / Done / Working / Idle with the time in that state
   (search is ⌘K, from the bar's pill). The groups are one flat `ForEach` with stable ids

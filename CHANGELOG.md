@@ -15,6 +15,10 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ### Added
 
+- **Tasks, agents and their chats beside Claude Code**, as cards like the terminal's: same card, same gap, on the window's material. Tasks shows what Claude still has to do, with the current task highlighted; Agents shows each subagent working, done or interrupted, with its time, tools and tokens, and a click opens its conversation as a chat card that follows it live. Drag a card by its title onto another's side or into its place; the cards always fill the window, the gaps between them resize them, and each scrolls on its own. Fold, close and bring back from the bar; each session keeps its arrangement. ⌥⌘I leaves the terminal alone. Only for agents on this Mac; task lists need `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`.
+
+- **Goat's own prompt queue.** A prompt typed while Claude Code works no longer slips into the running turn: the *Queue* pill in the bar, or ⌘⏎, opens a small card where prompts wait, and each goes in once the turn is over (the agent idle a moment, no question on screen, nobody typing in its terminal), one per turn. Edit, reorder, remove, pause and resume; the sidebar row shows how many wait, and they are kept across restarts.
+
 - **Split panes float as cards of their own**, a small gap apart and no line between them. Drag in the gap to share the space; the pane without the keyboard fades.
 
 - **Two pinned agents** at the top of the sidebar. Drag an agent onto a tile to pin it there, a tile onto the other to swap them, a tile anywhere else in the window to unpin it (Pin is in the agent's menu too); a third pin replaces the oldest.

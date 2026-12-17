@@ -37,6 +37,18 @@ click. Each one runs in its real terminal.
   text.
 - **Agents start in a terminal.** ⌘T opens one at once; type `claude`, `codex` or
   any agent herdr knows and it joins the list. Closing never asks.
+- **What Claude is doing, beside it.** Next to a Claude Code session, cards show
+  its task list as it ticks off and the subagents it started, with their time and
+  tokens. Click one to read its chat in a card of its own. Drag a card by its title
+  onto another card's side or into its place; the cards always fill the window, and
+  the gaps between them resize them (double-click to even them out). ⌥⌘I leaves
+  the terminal alone. Task lists need `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` in the
+  `env` of `~/.claude/settings.json`.
+- **A queue that waits for the turn to end.** While an agent works, the *Queue*
+  pill in the bar (or ⌘⏎) opens a small card for prompts. Each goes in only when
+  the turn is really over, one per turn, never mid-turn as Claude Code's own queue
+  does; it waits while the agent asks you something or while you type. Prompts
+  survive a restart, and the sidebar shows how many wait.
 - **Your agents outlive the window.** Quit Goat and they keep working. Other
   machines join over SSH.
 
@@ -73,6 +85,8 @@ it. The first build takes a few minutes. To update, quit Goat and run
 | ⌘D · ⇧⌘D | Split right · down |
 | ⌘W | Close the tab |
 | ⌘+ · ⌘− · ⌘0 | Bigger · smaller · default size |
+| ⌥⌘I | Tasks and agents · terminal alone |
+| ⌘⏎ | Queue a prompt for when the agent finishes |
 
 ## Credits
 

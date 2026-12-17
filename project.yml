@@ -76,6 +76,7 @@ targets:
         Debug:
           CODE_SIGN_IDENTITY: "-"
           ONLY_ACTIVE_ARCH: YES
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
         Release:
           CODE_SIGN_IDENTITY: "-"
           ONLY_ACTIVE_ARCH: NO
