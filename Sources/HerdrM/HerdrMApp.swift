@@ -593,6 +593,7 @@ struct TerminalSettingsView: View {
                 }
                 .sheet(isPresented: $showingThemes) {
                     TerminalThemePickerSheet(selection: $themeID)
+                        .dismissesOnOutsideClick { showingThemes = false }
                 }
 
                 Picker("Font", selection: $fontName) {

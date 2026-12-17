@@ -178,7 +178,9 @@ struct SearchSheet: View {
                 Spacer(minLength: ui(8))
                 RowTrailing(
                     model: model,
-                    text: String(localized: "Space · \(model.agentCount(in: entry)) agents"),
+                    text: model.agentCount(in: entry) == 1
+                        ? String(localized: "Space · 1 agent")
+                        : String(localized: "Space · \(model.agentCount(in: entry)) agents"),
                     device: entry.device
                 )
             }

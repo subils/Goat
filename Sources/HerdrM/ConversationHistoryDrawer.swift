@@ -88,6 +88,7 @@ struct ConversationHistoryDrawer: View {
             .frame(minWidth: ui(360), idealWidth: ui(560), maxWidth: ui(720), minHeight: ui(300), idealHeight: ui(560))
             .background(Theme.contentBackground)
             .onExitCommand { fullMessage = nil }
+            .dismissesOnOutsideClick { fullMessage = nil }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("history.fullMessage")
         }

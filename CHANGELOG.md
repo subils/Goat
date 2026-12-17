@@ -26,6 +26,10 @@ HerdrM up to 0.7.4, the version it comes from. The format is based on
 
 - **No Keychain question at launch**. No secret is read until something needs it.
 
+- **⌘K search closes with a click outside it**, anywhere in the window, or when another app comes forward, as Spotlight does. The click does nothing else: it switches no tab and types nothing in the terminal. New Terminal, the theme picker and the full-message view close the same way; sheets you type into (New Agent, New Space, Add and Edit Device, Rename, SSH sign-in) keep Esc and Cancel only, so nothing typed is lost.
+
+- **"Space · 1 agent"** in search, not "1 agents".
+
 ### Changed
 
 - **The title bar is one line.** The traffic lights, the sidebar button and the tabs sit level at every size.

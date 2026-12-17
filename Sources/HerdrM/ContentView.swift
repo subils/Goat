@@ -17,7 +17,9 @@ private struct NewItemSheets: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(isPresented: $model.showNewAgent) { NewAgentSheet(model: model) }
-            .sheet(isPresented: $model.showNewTerminal) { NewTerminalSheet(model: model) }
+            .sheet(isPresented: $model.showNewTerminal) {
+                NewTerminalSheet(model: model).dismissesOnOutsideClick { model.showNewTerminal = false }
+            }
             .sheet(isPresented: $model.showNewSpace) { NewSpaceSheet(model: model) }
     }
 }
@@ -71,7 +73,9 @@ struct RootView: View {
         .focusedSceneValue(\.tabLayoutActive, model.visibleTabLayout != nil)
         .focusedSceneValue(\.spaceCount, model.visibleSpaces.count)
         .focusedSceneValue(\.claudeHistorySelected, model.isClaudeHistorySelected)
-        .sheet(isPresented: $model.showSearch) { SearchSheet(model: model) }
+        .sheet(isPresented: $model.showSearch) {
+            SearchSheet(model: model).dismissesOnOutsideClick { model.showSearch = false }
+        }
         .ignoresSafeArea(.container, edges: .top)
         .onAppear { model.start() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didHideNotification)) { _ in
