@@ -308,9 +308,16 @@ private struct TintedSpaceRow: View {
             ) }
         }
         .onHover { hovered = $0 }
-        // Dropped here, an agent, a tab or a pane moves to this space, running.
+        // Dropped here, an agent, a tab or a pane moves to this space, running. A pinned
+        // tile dragged out of the tiles unpins, wherever it lands, as everywhere else.
         .onDrop(of: [PaneDrag.type], isTargeted: $dropTarget) { providers in
-            PaneDrag.load(providers) { refs, _ in model.movePanes(refs, to: entry.ref) }
+            PaneDrag.load(providers) { refs, source in
+                if source == .tile {
+                    if let ref = refs.first { PinnedAgents.unpin(ref) }
+                    return
+                }
+                model.movePanes(refs, to: entry.ref)
+            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)

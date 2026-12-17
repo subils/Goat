@@ -5,6 +5,14 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- **The prompt queue waits while you type in the terminal**, as it was meant to: what was typed was looked up under the wrong name, so a queued prompt could be pasted after a half-written one and sent. ⌥⏎ and ⇧⏎ (a new line in Claude) no longer count as sending.
+- **A queued prompt is never lost or stuck**: a question shown before herdr answered the hand-over no longer counts as taken; a turn that ended without its end mark no longer stalls the queue; a prompt being edited isn't sent with its old text.
+- **Queues follow their agent** when its pane moves to another space or `/clear` starts a new Claude session (that queue waits, paused, for you to resume it).
+- **Dropping a pinned tile on a space** unpins it instead of moving the agent.
+- A card or a gap dragged when the window lost focus no longer leaves the cards stuck mid-drag; closing a window while Claude's files change can no longer crash Goat.
+
 ### Changed
 
 - **New README pictures**: Goat live with real Claude Code fixing a bug, two subagents working and its task list in the cards, on a sky-and-sea desktop with the Lyre icon; light and dark, plus close-ups of the sidebar and the cards.
@@ -16,6 +24,8 @@ All notable changes to Goat are documented in this file. The format is based on
 - **The look of the Aster browser**, in light and dark. The terminal sits in a rounded card; the sidebar shows the desktop through the system's material under an even veil; spaces and agents are Aster's rows, with a light pill for the selected one; the tabs are an address bar (one tab is a centred pill with its folder and state, several share the bar as Safari's, and + at the end); ⌘K floats over the window as Aster's palette. At 100 % Goat has Aster's exact proportions; the default 130 % scales them up.
 
 ### Added
+
+- **Tasks and Agents appear only when there is something in them.** With no task list and no subagent the terminal has the whole window; a card slides in when Claude makes a task list or starts a subagent, and folds away for a session without them. ✕ hides a card in that session only, until something new turns up.
 
 - **Tasks, agents and their chats beside Claude Code**, as cards like the terminal's: same card, same gap, on the window's material. Tasks shows what Claude still has to do, with the current task highlighted; Agents shows each subagent working, done or interrupted, with its time, tools and tokens, and a click opens its conversation as a chat card that follows it live. Drag a card by its title onto another's side or into its place; the cards always fill the window, the gaps between them resize them, and each scrolls on its own. Fold, close and bring back from the bar; each session keeps its arrangement. ⌥⌘I leaves the terminal alone. Only for agents on this Mac; task lists need `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`.
 

@@ -51,7 +51,8 @@ click. Each one runs in its real terminal.
   any agent herdr knows and it joins the list. Closing never asks.
 - **What Claude is doing, beside it.** Next to a Claude Code session, cards show
   its task list as it ticks off and the subagents it started, with their time and
-  tokens. Click one to read its chat in a card of its own. Drag a card by its title
+  tokens, only when there is one or the other: otherwise the terminal has the whole
+  window. Click one to read its chat in a card of its own. Drag a card by its title
   onto another card's side or into its place; the cards always fill the window, and
   the gaps between them resize them (double-click to even them out). ⌥⌘I leaves
   the terminal alone. Task lists need `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` in the

@@ -31,6 +31,8 @@ public enum PromptQueueHold: String, Codable, Sendable {
     case typing
     /// What the agent is doing isn't known (no agent in the pane, or herdr can't tell).
     case unknown
+    /// A waiting prompt is being edited: it mustn't go half-changed, or as it was.
+    case editing
 }
 
 /// What the queue looks at, gathered by the app each time something changes.
@@ -76,8 +78,10 @@ public struct PromptQueue: Codable, Equatable, Sendable {
         case watching
         /// The agent went idle at `since`; sends once that has held for `settle`.
         case settling(since: Date)
-        /// `prompt` was handed over at `at`; waiting to see the agent take it.
-        case sent(QueuedPrompt, at: Date)
+        /// `prompt` was handed over at `at`; waiting to see the agent take it. Nothing
+        /// counts as taken before herdr has answered the hand-over (`delivered`): a
+        /// question shown meanwhile may be the very reason it is refused.
+        case sent(QueuedPrompt, at: Date, delivered: Bool)
     }
 
     public enum Action: Equatable, Sendable {
@@ -92,7 +96,11 @@ public struct PromptQueue: Codable, Equatable, Sendable {
     public var paused = false
     /// Restored from disk: nothing goes until a turn is seen to end, or the user resumes.
     public var waitsForTurn = false
+    /// A waiting prompt is open for editing in the card: nothing goes meanwhile.
+    public var editing = false
     public private(set) var phase: Phase = .watching
+
+    private enum CodingKeys: String, CodingKey { case items, paused, waitsForTurn }
 
     public init(items: [QueuedPrompt] = [], paused: Bool = false) {
         self.items = items
@@ -132,7 +140,7 @@ public struct PromptQueue: Codable, Equatable, Sendable {
     /// The copy kept between launches: what's waiting, the one in flight back in front.
     public var stored: PromptQueue {
         var copy = PromptQueue(items: items, paused: paused)
-        if case .sent(let prompt, _) = phase { copy.items.insert(prompt, at: 0) }
+        if case .sent(let prompt, _, _) = phase { copy.items.insert(prompt, at: 0) }
         copy.waitsForTurn = !copy.items.isEmpty
         return copy
     }
@@ -155,6 +163,7 @@ public struct PromptQueue: Codable, Equatable, Sendable {
     /// What holds the queue now, if anything.
     public func hold(_ signals: PromptQueueSignals, now: Date) -> PromptQueueHold? {
         if paused { return .paused }
+        if editing { return .editing }
         switch signals.status {
         case .blocked: return .needsInput
         case .unknown: return .unknown
@@ -171,9 +180,9 @@ public struct PromptQueue: Codable, Equatable, Sendable {
         let busy = Self.busy(signals, now: now)
         if busy { waitsForTurn = false }
         switch phase {
-        case .sent(let prompt, let at):
+        case .sent(let prompt, let at, let delivered):
             let grew = signals.transcriptChanged.map { $0 > at } ?? false
-            if signals.status == .working || signals.status == .blocked || grew {
+            if delivered, signals.status == .working || signals.status == .blocked || grew {
                 // Taken: the agent started on it. The next one waits for this turn to end.
                 phase = .watching
                 return .none
@@ -186,14 +195,15 @@ public struct PromptQueue: Codable, Equatable, Sendable {
             }
             return .wake(at.addingTimeInterval(Self.confirmWithin))
         case .watching:
-            guard !items.isEmpty, !busy else { return .none }
+            guard !items.isEmpty else { return .none }
+            if busy { return staleWake(signals) }
             if let hold = hold(signals, now: now) { return wake(for: hold, signals) }
             phase = .settling(since: now)
             return .wake(now.addingTimeInterval(Self.settle))
         case .settling(let since):
             if items.isEmpty || busy {
                 phase = .watching
-                return .none
+                return items.isEmpty ? .none : staleWake(signals)
             }
             if let hold = hold(signals, now: now) {
                 phase = .watching
@@ -202,18 +212,35 @@ public struct PromptQueue: Codable, Equatable, Sendable {
             let due = since.addingTimeInterval(Self.settle)
             guard now >= due else { return .wake(due) }
             let prompt = items.removeFirst()
-            phase = .sent(prompt, at: now)
+            phase = .sent(prompt, at: now, delivered: false)
             return .send(prompt)
         }
     }
 
-    /// The hand-over failed. The prompt goes back to the front; unless the agent just
-    /// turned out to be at a question (which holds the queue anyway), it also pauses.
-    public mutating func sendFailed(blocked: Bool) {
-        guard case .sent(let prompt, _) = phase else { return }
-        items.insert(prompt, at: 0)
+    /// herdr took the hand-over. If it answered only after `confirmWithin` had put the
+    /// prompt back, it went in after all: it leaves the list again.
+    public mutating func sendSucceeded(_ prompt: QueuedPrompt) {
+        if case .sent(let sent, let at, _) = phase, sent.id == prompt.id {
+            phase = .sent(sent, at: at, delivered: true)
+        } else {
+            items.removeAll { $0.id == prompt.id }
+        }
+    }
+
+    /// The hand-over failed. The prompt goes back to the front, whatever happened
+    /// meanwhile; unless the agent turned out to be at a question (which holds the
+    /// queue anyway), it also pauses.
+    public mutating func sendFailed(_ prompt: QueuedPrompt, blocked: Bool) {
+        if case .sent(let sent, _, _) = phase, sent.id == prompt.id { phase = .watching }
+        if !items.contains(where: { $0.id == prompt.id }) { items.insert(prompt, at: 0) }
         if !blocked { paused = true }
-        phase = .watching
+    }
+
+    /// Busy only because the transcript says a turn is open: look again once that
+    /// can no longer be trusted, as a turn that ended without its mark never says so.
+    private func staleWake(_ signals: PromptQueueSignals) -> Action {
+        guard signals.status != .working, signals.turnOpen == true, let changed = signals.transcriptChanged else { return .none }
+        return .wake(changed.addingTimeInterval(Self.staleTranscript))
     }
 
     private func wake(for hold: PromptQueueHold, _ signals: PromptQueueSignals) -> Action {
@@ -221,6 +248,67 @@ public struct PromptQueue: Codable, Equatable, Sendable {
             return .wake(key.addingTimeInterval(Self.typingQuiet))
         }
         return .none
+    }
+}
+
+// MARK: - Which queue is whose
+
+/// Queues follow their agent when its key changes under them: a pane moved to another
+/// space gets a new pane id (an older `pane:` key), and `/clear` gives a Claude agent a
+/// new session in the same terminal. A queue no agent claims would hold prompts nobody
+/// sees, so it moves to the agent now in its place.
+public enum PromptQueueRouting {
+    public struct Agent: Equatable, Sendable {
+        /// The queue's key for this agent now (`claude:<session>`, `term:…`).
+        public let key: String
+        /// The terminal it runs in, which a move to another space keeps.
+        public let terminal: String
+        /// Older spellings of the same agent's key.
+        public let formerKeys: [String]
+
+        public init(key: String, terminal: String, formerKeys: [String] = []) {
+            self.key = key
+            self.terminal = terminal
+            self.formerKeys = formerKeys
+        }
+    }
+
+    public struct Move: Equatable, Sendable {
+        public let from: String
+        public let to: String
+        /// A Claude session was replaced: the queue waits, paused, for the user to see it.
+        public let sessionChanged: Bool
+    }
+
+    /// Moves every queue no agent has the key of to the agent that took its place, and
+    /// records in `homes` the terminal each queue's agent was last seen in.
+    public static func reconcile(_ queues: inout [String: PromptQueue], homes: inout [String: String],
+                                 agents: [Agent]) -> [Move] {
+        let current = Set(agents.map(\.key))
+        for agent in agents where queues[agent.key] != nil { homes[agent.key] = agent.terminal }
+        var moves: [Move] = []
+        for key in queues.keys.sorted() where !current.contains(key) {
+            var target = agents.first { $0.formerKeys.contains(key) }
+            if target == nil, let home = homes[key] { target = agents.first { $0.terminal == home } }
+            guard let target, var queue = queues.removeValue(forKey: key) else { continue }
+            let sessionChanged = key.hasPrefix("claude:") && target.key != key
+            if sessionChanged {
+                queue.paused = true
+                queue.waitsForTurn = false
+            }
+            if var existing = queues[target.key] {
+                existing.items += queue.items.filter { item in !existing.items.contains { $0.id == item.id } }
+                existing.paused = existing.paused || queue.paused
+                queues[target.key] = existing
+            } else {
+                queues[target.key] = queue
+            }
+            homes[key] = nil
+            homes[target.key] = target.terminal
+            moves.append(Move(from: key, to: target.key, sessionChanged: sessionChanged))
+        }
+        homes = homes.filter { queues[$0.key] != nil }
+        return moves
     }
 }
 

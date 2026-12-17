@@ -78,15 +78,29 @@ final class InspectorModel: ObservableObject {
     @Published private(set) var sessionID: String?
     @Published private(set) var snapshot = ClaudeSessionSnapshot()
     @Published private(set) var chats: [String: [ClaudeChatItem]] = [:]
-    /// How the cards tile the window. The open chats are the chat cards in it.
+    /// How the cards tile the window, as shown: without Tasks or Agents while they have
+    /// nothing to show. The open chats are the chat cards in it.
     @Published private(set) var layout = TileLayout.standard
     /// A layout to spring to, asked for from outside the cards.
     @Published private(set) var layoutRequest: InspectorLayoutRequest?
+    /// Cards hidden with ✕ that still have something to show: the bar offers them back.
+    @Published private(set) var dismissed: Set<TileCard> = []
 
     private let worker = InspectorWorker()
     private var preferences = InspectorSessionPreferences()
-    /// Each session's layout this run, chats included, so going back finds it as it was.
+    /// The session's arrangement with every card in it, shown or not, so a card that
+    /// comes back finds its place.
+    private var arranged = TileLayout.standard
+    /// Each session's arrangement this run, chats included, so going back finds it as it was.
     private var sessionLayouts: [String: TileLayout] = [:]
+    /// Tasks and Agents out of the layout now (nothing to show, or ✕).
+    private var hidden: Set<TileCard> = Set(TileLayout.automatic)
+    /// Per session, this run: whether Tasks and Agents have something to show.
+    private var presence: [String: [TileCard: CardPresence]] = [:]
+    private var snapshots: [String: ClaudeSessionSnapshot] = [:]
+    /// The session's first read is still to come: what it finds shows at once.
+    private var awaitingFirstRead = false
+    private var presenceWake: DispatchWorkItem?
 
     /// Subagents whose chat is open, in the order they were opened.
     var chatAgentIDs: [String] { layout.chats }
@@ -97,17 +111,47 @@ final class InspectorModel: ObservableObject {
         }
     }
 
+    deinit { worker.stop() }
+
     func agent(_ id: String) -> ClaudeAgentSummary? { snapshot.agents.first { $0.id == id } }
 
     /// Starts following `sessionID`; nil stops watching altogether.
+    ///
+    /// A session seen before this run shows as it was at once. One not seen yet keeps
+    /// the cards as they are until its first read (a few milliseconds), so going from a
+    /// session with cards to another with cards never folds them away and back.
     func follow(_ sessionID: String?) {
         guard sessionID != self.sessionID else { return }
         self.sessionID = sessionID
-        snapshot = ClaudeSessionSnapshot()
         chats = [:]
         layoutRequest = nil
-        layout = sessionID.map { sessionLayouts[$0] ?? preferences.layout($0) } ?? .standard
+        presenceWake?.cancel()
+        guard let sessionID else {
+            snapshot = ClaudeSessionSnapshot()
+            worker.follow(nil, chats: [])
+            return
+        }
+        // Every card is in the arrangement; a layout from before cards came and went may
+        // have had one closed for good.
+        arranged = (sessionLayouts[sessionID] ?? preferences.layout(sessionID)).restoring(Set(TileLayout.automatic))
+        if let known = snapshots[sessionID] {
+            snapshot = known
+            awaitingFirstRead = false
+            hidden = visibleNow(sessionID, now: Date()).hidden
+            dismissed = visibleNow(sessionID, now: Date()).dismissed
+        } else {
+            awaitingFirstRead = true
+            if hidden.count == TileLayout.automatic.count { snapshot = ClaudeSessionSnapshot() }
+        }
+        layout = arranged.hiding(hidden)
         worker.follow(sessionID, chats: layout.chats)
+    }
+
+    /// ✕ on Tasks or Agents: hidden in this session until something new turns up.
+    func dismiss(_ card: TileCard) {
+        guard let sessionID, TileLayout.automatic.contains(card) else { return }
+        presence[sessionID, default: [:]][card, default: CardPresence()].dismiss()
+        refreshVisibility()
     }
 
     /// The layout with `agentID`'s chat opened, or closed when it's open. Opening one
@@ -126,26 +170,74 @@ final class InspectorModel: ObservableObject {
         guard let sessionID, layout != self.layout else { return }
         let chatsChanged = layout.chats != self.layout.chats
         self.layout = layout
-        sessionLayouts[sessionID] = layout
-        preferences.set(layout, for: sessionID)
+        arranged = layout.restoring(hidden)
+        sessionLayouts[sessionID] = arranged
+        preferences.set(arranged, for: sessionID)
         if chatsChanged {
             chats = chats.filter { layout.chats.contains($0.key) }
             worker.set(chats: layout.chats)
         }
     }
 
-    /// Puts a closed card back, springing into place as if done on the cards.
+    /// Brings back a card hidden with ✕, springing into place as if done on the cards.
     func reopen(_ card: TileCard) {
-        guard sessionID != nil, !layout.contains(card) else { return }
-        layoutRequest = InspectorLayoutRequest(layout: layout.reopening(card))
+        guard let sessionID, !layout.contains(card) else { return }
+        presence[sessionID, default: [:]][card, default: CardPresence()].restore()
+        refreshVisibility()
     }
 
     private func apply(_ update: InspectorWorker.Update) {
         guard update.session == sessionID else { return }
-        if let snapshot = update.snapshot, snapshot != self.snapshot { self.snapshot = snapshot }
+        if let snapshot = update.snapshot {
+            if snapshot != self.snapshot { self.snapshot = snapshot }
+            snapshots[update.session] = snapshot
+            let first = awaitingFirstRead
+            awaitingFirstRead = false
+            var cards = presence[update.session] ?? [:]
+            let now = Date()
+            cards[.tasks, default: CardPresence()].update(
+                Set(snapshot.tasks.tasks.map { "\($0.id)|\($0.subject)" }), now: now, immediate: first)
+            cards[.agents, default: CardPresence()].update(Set(snapshot.agents.map(\.id)), now: now, immediate: first)
+            presence[update.session] = cards
+            refreshVisibility()
+        }
         for (agent, items) in update.chats where layout.chats.contains(agent) && chats[agent] != items {
             chats[agent] = items
         }
+    }
+
+    // MARK: Cards that come and go
+
+    private func visibleNow(_ session: String, now: Date) -> (hidden: Set<TileCard>, dismissed: Set<TileCard>, due: Date?) {
+        let cards = presence[session] ?? [:]
+        var hidden: Set<TileCard> = []
+        var dismissed: Set<TileCard> = []
+        var due: Date?
+        for card in TileLayout.automatic {
+            let presence = cards[card] ?? CardPresence()
+            if !presence.shown(now: now) { hidden.insert(card) }
+            if presence.isDismissedWithContent { dismissed.insert(card) }
+            if let next = presence.due(now: now) { due = min(due ?? next, next) }
+        }
+        return (hidden, dismissed, due)
+    }
+
+    /// Tasks and Agents in or out as they have something to show; a change springs.
+    private func refreshVisibility() {
+        guard let sessionID, !awaitingFirstRead else { return }
+        let now = Date()
+        let state = visibleNow(sessionID, now: now)
+        if dismissed != state.dismissed { dismissed = state.dismissed }
+        presenceWake?.cancel()
+        if let due = state.due {
+            let work = DispatchWorkItem { [weak self] in self?.refreshVisibility() }
+            presenceWake = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + max(0.02, due.timeIntervalSince(now)), execute: work)
+        }
+        guard state.hidden != hidden else { return }
+        hidden = state.hidden
+        let next = arranged.hiding(hidden)
+        if next != layout { layoutRequest = InspectorLayoutRequest(layout: next) }
     }
 }
 
@@ -169,6 +261,15 @@ final class InspectorWorker: @unchecked Sendable {
     private var streamPaths: [String] = []
 
     deinit { if let stream { Self.stop(stream) } }
+
+    /// Stops watching for good, on the worker's queue: the stream lets go of the worker.
+    func stop() {
+        queue.async { [self] in
+            if let stream { Self.stop(stream); self.stream = nil; streamPaths = [] }
+            inspector = nil
+            readers = [:]
+        }
+    }
 
     func follow(_ session: String?, chats: [String]) {
         queue.async { [self] in
@@ -235,8 +336,19 @@ final class InspectorWorker: @unchecked Sendable {
         if let stream { Self.stop(stream); self.stream = nil }
         streamPaths = paths
         guard !paths.isEmpty else { return }
+        // The stream holds the worker for as long as it lives, so a callback already on
+        // its way never finds it freed; `stop()` (from the model's deinit) ends the stream.
         var context = FSEventStreamContext()
         context.info = Unmanaged.passUnretained(self).toOpaque()
+        context.retain = { info in
+            guard let info else { return nil }
+            _ = Unmanaged<InspectorWorker>.fromOpaque(info).retain()
+            return info
+        }
+        context.release = { info in
+            guard let info else { return }
+            Unmanaged<InspectorWorker>.fromOpaque(info).release()
+        }
         let callback: FSEventStreamCallback = { _, info, count, paths, flags, _ in
             guard let info, let paths = unsafeBitCast(paths, to: NSArray.self) as? [String] else { return }
             let worker = Unmanaged<InspectorWorker>.fromOpaque(info).takeUnretainedValue()

@@ -29,6 +29,7 @@ struct InspectorHost<Content: View>: View {
             terminal: content,
             floating: shown,
             terminalCard: terminalCard,
+            resetKey: inspector.sessionID,
             snapshot: inspector.snapshot,
             layout: inspector.layout,
             request: inspector.layoutRequest,
@@ -37,6 +38,7 @@ struct InspectorHost<Content: View>: View {
             }),
             actions: InspectorActions(
                 setLayout: { inspector.setLayout($0) },
+                dismiss: { inspector.dismiss($0) },
                 togglingChat: { inspector.togglingChat($0) },
                 openMain: { model.focusSelectedTerminal() },
                 showClaudeView: {
@@ -57,6 +59,8 @@ struct InspectorChatCard: Identifiable, Equatable {
 
 struct InspectorActions {
     var setLayout: (TileLayout) -> Void = { _ in }
+    /// ✕ on Tasks or Agents: hidden in this session until something new turns up.
+    var dismiss: (TileCard) -> Void = { _ in }
     /// The layout with a chat opened or closed.
     var togglingChat: (String) -> TileLayout? = { _ in nil }
     var openMain: () -> Void = {}
@@ -101,6 +105,8 @@ struct InspectorFloatingLayout<Terminal: View>: View {
     /// False while herdr's split panes are cards of their own: the terminal's tile then
     /// lends them its place on the window's material instead of a card around them.
     var terminalCard = true
+    /// Changes when the cards are for another session: any drag in progress ends.
+    var resetKey: String? = nil
     let snapshot: ClaudeSessionSnapshot
     let layout: TileLayout
     var request: InspectorLayoutRequest? = nil
@@ -137,6 +143,11 @@ struct InspectorFloatingLayout<Terminal: View>: View {
     @State private var heldTerminal: CGSize?
     @State private var holdGeneration = 0
     @State private var size: CGSize = .zero
+    /// True while a card's or a handle's drag gesture runs. SwiftUI puts these back by
+    /// itself when a gesture is cancelled (a window losing focus, the view rebuilt) with
+    /// no `onEnded`, which is when the drag's own state is let go here.
+    @GestureState private var carrying = false
+    @GestureState private var resizing = false
 
     private static var space: String { "inspector.cards" }
     private var gap: CGFloat { InspectorTiling.gap }
@@ -172,6 +183,8 @@ struct InspectorFloatingLayout<Terminal: View>: View {
                         .overlay { dropMark.opacity(drag?.card == card && drag?.drop != nil || landed == card ? 1 : 0) }
                         .offset(x: frame.minX, y: frame.minY)
                         .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                        // A card leaving fades above the terminal growing into its place.
+                        .zIndex(card == .terminal ? 0 : 1)
                         // The terminal's top is the bar of tabs, which drag themselves (and the window):
                         // it moves when the others move around it, or swap into its place.
                         .simultaneousGesture(cardDrag(card), including: floating && card != .terminal ? .all : .subviews)
@@ -198,6 +211,11 @@ struct InspectorFloatingLayout<Terminal: View>: View {
             .onChange(of: proxy.size, initial: true) { _, new in size = new }
         }
         .transaction(value: floating) { $0.animation = nil }
+        .onChange(of: carrying) { _, active in if !active { DispatchQueue.main.async(execute: dragCancelled) } }
+        .onChange(of: resizing) { _, active in if !active { DispatchQueue.main.async(execute: resizeCancelled) } }
+        .onChange(of: floating) { _, _ in letGo() }
+        .onChange(of: resetKey) { _, _ in letGo() }
+        .onDisappear(perform: letGo)
         .onChange(of: layout) { _, _ in pending = nil }
         .onChange(of: request) { _, request in if let request { change(to: request.layout) } }
     }
@@ -278,7 +296,7 @@ struct InspectorFloatingLayout<Terminal: View>: View {
             section: section, summary: summary, summaryColor: color,
             folded: shown.folded.contains(card),
             fold: shown.canFold(card) ? { change(to: layout.togglingFold(card)) } : nil,
-            close: { change(to: layout.removing(card)) }
+            close: { actions.dismiss(card) }
         )
         .help(layout.cards.count > 1 ? "Drag onto another card's side, or into its place" : "")
     }
@@ -350,8 +368,35 @@ struct InspectorFloatingLayout<Terminal: View>: View {
 
     private func cardDrag(_ card: TileCard) -> some Gesture {
         DragGesture(minimumDistance: 3, coordinateSpace: .named(Self.space))
+            .updating($carrying) { _, active, _ in active = true }
             .onChanged { moved(card, $0) }
             .onEnded { _ in dropped() }
+    }
+
+    /// A carry that ended without `onEnded`: everything as it was.
+    private func dragCancelled() {
+        guard drag != nil else { return }
+        withAnimation(Motion.move) { drag = nil }
+        release(after: InspectorTiling.settle)
+    }
+
+    private func resizeCancelled() {
+        guard resize != nil else { return }
+        live = nil
+        resize = nil
+        heldTerminal = nil
+        if hoveredHandle == nil { NSCursor.arrow.set() }
+    }
+
+    /// Another session, the panel off, or the cards gone: no drag survives that.
+    private func letGo() {
+        drag = nil
+        resize = nil
+        live = nil
+        pending = nil
+        landed = nil
+        heldTerminal = nil
+        holdGeneration += 1
     }
 
     private func moved(_ card: TileCard, _ value: DragGesture.Value) {
@@ -424,6 +469,7 @@ struct InspectorFloatingLayout<Terminal: View>: View {
             }
             .gesture(
                 DragGesture(minimumDistance: 1, coordinateSpace: .named(Self.space))
+                    .updating($resizing) { _, active, _ in active = true }
                     .onChanged { resized(handle, $0) }
                     .onEnded { _ in resizeEnded() }
             )
@@ -535,7 +581,8 @@ struct InspectorToggleButton: View {
         if model.inspectableClaudeSession != nil {
             HStack(spacing: ui(2)) {
                 if visible {
-                    ForEach(InspectorSection.allCases.filter { !inspector.layout.contains($0.card) }, id: \.self) { section in
+                    // Only a card hidden with ✕ that still has something to show.
+                    ForEach(InspectorSection.allCases.filter { inspector.dismissed.contains($0.card) }, id: \.self) { section in
                         TitlebarIconButton(systemName: section.symbol, help: "Show \(Text(section.title))") {
                             inspector.reopen(section.card)
                         }
@@ -552,7 +599,7 @@ struct InspectorToggleButton: View {
                 }
                 .accessibilityIdentifier("titlebar.inspector")
             }
-            .animation(Motion.quick, value: inspector.layout.cards)
+            .animation(Motion.quick, value: inspector.dismissed)
         }
     }
 }

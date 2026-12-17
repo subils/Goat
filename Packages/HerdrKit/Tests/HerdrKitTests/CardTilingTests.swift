@@ -179,4 +179,49 @@ final class CardTilingTests: XCTestCase {
         let data = try JSONEncoder().encode(layout)
         XCTAssertEqual(try JSONDecoder().decode(TileLayout.self, from: data), layout)
     }
+
+    func testCardsWithNothingToShowLeaveAndComeBackToTheirPlace() {
+        var layout = TileLayout.standard.moving(.tasks, to: .edge(.agents, .left))
+        let both: Set<TileCard> = [.tasks, .agents]
+        let alone = layout.hiding(both)
+        XCTAssertEqual(alone.cards, [.terminal], "nothing to show: the terminal takes it all")
+        XCTAssertEqual(alone.restoring(both).root, layout.root)
+        XCTAssertEqual(layout.hiding([.agents]).restoring([.agents]).root, layout.root)
+        XCTAssertEqual(layout.hiding([.tasks]).restoring([.tasks]).root, layout.root)
+        // Rearranged while one was out: it comes back beside its neighbour.
+        layout = TileLayout.standard
+        let shown = layout.hiding([.tasks]).moving(.agents, to: .outer(.left))
+        let back = shown.restoring([.tasks])
+        XCTAssertEqual(back.cards.count, 3)
+        XCTAssertEqual(back.root.path(to: .tasks)?.dropLast(), back.root.path(to: .agents)?.dropLast(), "in the same column as Agents")
+    }
+
+    func testCardPresenceWaitsAShortWhileAndDismissLastsUntilSomethingNew() {
+        let t0 = Date(timeIntervalSince1970: 1_000)
+        var presence = CardPresence()
+        presence.update([], now: t0)
+        XCTAssertFalse(presence.shown(now: t0))
+        // Made and cleared within the delay: never shown.
+        presence.update(["1"], now: t0)
+        XCTAssertFalse(presence.shown(now: t0.addingTimeInterval(0.1)))
+        XCTAssertEqual(presence.due(now: t0.addingTimeInterval(0.1)), t0.addingTimeInterval(CardPresence.delay))
+        presence.update([], now: t0.addingTimeInterval(0.2))
+        XCTAssertFalse(presence.shown(now: t0.addingTimeInterval(0.5)))
+        XCTAssertNil(presence.due(now: t0.addingTimeInterval(0.5)))
+        // Stays: shown after the delay.
+        presence.update(["1"], now: t0.addingTimeInterval(1))
+        XCTAssertTrue(presence.shown(now: t0.addingTimeInterval(1.35)))
+        // ✕: hidden while it's the same, back when something new turns up.
+        presence.dismiss()
+        XCTAssertFalse(presence.shown(now: t0.addingTimeInterval(2)))
+        XCTAssertTrue(presence.isDismissedWithContent)
+        presence.update(["1"], now: t0.addingTimeInterval(3))
+        XCTAssertFalse(presence.shown(now: t0.addingTimeInterval(3)))
+        presence.update(["1", "2"], now: t0.addingTimeInterval(4))
+        XCTAssertTrue(presence.shown(now: t0.addingTimeInterval(4)), "new content brings it back at once")
+        // A session's first read counts at once.
+        var first = CardPresence()
+        first.update(["a"], now: t0, immediate: true)
+        XCTAssertTrue(first.shown(now: t0))
+    }
 }

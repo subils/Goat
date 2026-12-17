@@ -37,6 +37,8 @@ enum InspectorSnapshots {
             shot(scene(data, layout: twoChats), CGSize(width: 1680, height: 860), dark, folder, "tiles-two-chats-\(suffix)")
             shot(scene(data, layout: side, still: InspectorStill(drag: (.agents, under))), wide, dark, folder, "tiles-drag-\(suffix)")
             shot(panesScene(data), wide, dark, folder, "tiles-panes-\(suffix)")
+            shot(scene(data, layout: TileLayout.standard.hiding(Set(TileLayout.automatic))), wide, dark, folder, "tiles-nothing-\(suffix)")
+            shot(scene(data, layout: TileLayout.standard.hiding([.agents])), wide, dark, folder, "tiles-tasks-only-\(suffix)")
             shot(scene(data, layout: TileLayout.standard.togglingFold(.tasks)), wide, dark, folder, "tiles-folded-\(suffix)")
             shot(scene(ClaudeSessionSnapshot(main: .init(status: .idle, tokens: 12_400), found: true), layout: .standard),
                  CGSize(width: 1200, height: 700), dark, folder, "tiles-empty-\(suffix)")
@@ -54,6 +56,7 @@ enum InspectorSnapshots {
             shot(queueScene(data, queue: waiting, hold: .typing, open: true), wide, dark, folder, "queue-typing-\(suffix)")
         }
         // Motion, frame by frame, in light: each change from the layout before it.
+        let both = Set(TileLayout.automatic)
         let film = folder.appendingPathComponent("film", isDirectory: true)
         try? FileManager.default.createDirectory(at: film, withIntermediateDirectories: true)
         let steps: [(String, TileLayout, TileLayout)] = [
@@ -63,6 +66,11 @@ enum InspectorSnapshots {
             ("chat", TileLayout.standard, chat),
             ("fold", TileLayout.standard, TileLayout.standard.togglingFold(.tasks)),
             ("resize", TileLayout.standard, TileLayout.standard.resizing([], shares: [0.6, 0.4])),
+            // Cards that come and go with what they show.
+            ("appear", TileLayout.standard.hiding(both), TileLayout.standard),
+            ("disappear", TileLayout.standard, TileLayout.standard.hiding(both)),
+            ("tasks-appear", TileLayout.standard.hiding(both), TileLayout.standard.hiding([.agents])),
+            ("agents-appear", TileLayout.standard.hiding([.agents]), TileLayout.standard),
         ]
         for (name, from, to) in steps { filmed(data, from: from, to: to, wide, folder: film, name: name) }
         // A whole carry: picked up, over Tasks' lower edge, over the terminal's left,

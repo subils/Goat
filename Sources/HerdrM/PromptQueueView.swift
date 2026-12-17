@@ -17,6 +17,8 @@ struct PromptQueueActions {
     var pause: () -> Void = {}
     var resume: () -> Void = {}
     var close: () -> Void = {}
+    /// A row is open for editing (true) or no longer (false): the queue holds meanwhile.
+    var editing: (Bool) -> Void = { _ in }
 }
 
 /// The pill for the agent on screen, in the bar beside the tabs: there whenever the
@@ -59,7 +61,8 @@ struct PromptQueueCardHost: View {
                         move: { center.move($0, to: $1, in: key) },
                         pause: { center.pause(key) },
                         resume: { center.resume(key) },
-                        close: { center.close() }
+                        close: { center.close() },
+                        editing: { center.setEditing($0, in: key) }
                     )
                 )
                 .id(key)
@@ -141,6 +144,8 @@ struct PromptQueueTray: View {
         .floatingCard()
         .shadow(color: Theme.cardShadow, radius: ui(10), y: ui(4))
         .onAppear { fieldFocused = true }
+        .onChange(of: editing) { _, id in actions.editing(id != nil) }
+        .onDisappear { if editing != nil { actions.editing(false) } }
         .onExitCommand(perform: actions.close)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("promptQueue.tray")
@@ -181,6 +186,7 @@ struct PromptQueueTray: View {
         case .needsInput: return String(localized: "Waiting: \(agent) is asking you something")
         case .typing: return String(localized: "Waiting: you're typing in the terminal")
         case .unknown: return String(localized: "Waiting for the agent")
+        case .editing: return String(localized: "Waiting while you edit")
         case nil:
             if queue.items.isEmpty { return working ? String(localized: "Sent when \(agent) finishes this turn") : String(localized: "Sent in a moment") }
             return working ? String(localized: "Next goes when \(agent) finishes this turn") : String(localized: "Sending in a moment")
@@ -189,7 +195,7 @@ struct PromptQueueTray: View {
 
     private var stateColor: Color {
         switch hold {
-        case .paused, .unknown: Theme.textTertiary
+        case .paused, .unknown, .editing: Theme.textTertiary
         case .needsInput, .typing: AgentGroup.needsInput.color
         case nil: working ? Theme.working : AgentGroup.done.color
         }

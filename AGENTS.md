@@ -224,11 +224,29 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     card, so they don't flicker as cards make room.
   - The gap between two open cards is a handle: drag (each side keeps
     `InspectorTiling.minimum`), double-click evens the split. Fold works only in a column
-    and a column keeps one card open. A closed card's place (`TileSpot`: neighbour, edge,
-    share) brings it back where it was; the bar shows a button per closed card next to
-    `sidebar.right`. Chats open beside the terminal and share its width evenly; they keep
-    no place. Saved per session in `inspector.tileLayouts` without chats (only
-    non-standard ones, newest 200); chats are remembered per session for the run only.
+    and a column keeps one card open. Chats open beside the terminal and share its width
+    evenly; they keep no place. Saved per session in `inspector.tileLayouts` without chats
+    (only non-standard ones, newest 200); chats are remembered per session for the run only.
+  - **Tasks and Agents show only with something to show** (user's order, 17/12/2026: "que
+    esto solo salga si hay tasks o hay agentes… si no, oculto automático… que sea cómodo").
+    Tasks needs a task list, Agents at least one subagent (main alone doesn't count); with
+    neither, the terminal takes the whole width. No empty states. `CardPresence` (HerdrKit)
+    decides per session and run: content must have been there `CardPresence.delay` (0.3 s)
+    before a card appears, so a list made and cleared at once never flashes; what a
+    session's first read finds shows at once. ✕ on either hides it in that session only,
+    until something new turns up (a new task or subagent); while hidden with content, the
+    bar offers it back next to `sidebar.right`. ⌥⌘I stays the global switch.
+    `InspectorModel` keeps the session's arrangement with every card in it (`arranged`) and
+    shows `arranged.hiding(hidden)`; an edit made while a card is out comes back through
+    `restoring`, which reopens in reverse order so each card finds its neighbour
+    (`TileSpot`). A change springs through `InspectorLayoutRequest`, the terminal held, as
+    any other. A session seen this run shows as it was at once; one not yet seen keeps the
+    cards as they are until its first read (milliseconds), so going from one session with
+    cards to another never folds them away and back. A leaving card fades above the
+    terminal (`zIndex`), not under it.
+  - Card and handle drags track their gesture with `@GestureState`: a drag SwiftUI cancels
+    without `onEnded` lets go of its state, as do another session (`resetKey`), the panel
+    turned off and the cards disappearing.
   - Animations are explicit (`withAnimation` on the layout's own `@State`, never around
     `AppModel`; no implicit `.animation(value:)` over the cards). The terminal tile's
     inner frame is `heldTerminal` during any change: the smaller of before and after,
@@ -249,7 +267,9 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     `api-request*` lines skipped). A 33 MB transcript is read once in about 0.3 s on a
     background queue, then only what's added. FSEvents (0.15 s) on the session's project
     folder, `sessions` and `tasks`, or on `~/.claude` until those exist. Hidden panel or
-    another selection: nothing is watched.
+    another selection: nothing is watched. The stream retains the worker (context
+    `retain`/`release`), so a callback in flight never meets a freed worker; the model's
+    `deinit` calls `stop()`, which ends the stream on the worker's queue.
   - Pictures: Debug build, then `GOAT_INSPECTOR_SNAPSHOT=<folder> HERDRM_TEST_MODE=1
     build.noindex/Build/Products/Debug/Goat.app/Contents/MacOS/Goat`. It renders
     offscreen from made-up data (no window shown, no Dock icon) and quits; the Debug
@@ -271,7 +291,20 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   transcript growing) within `confirmWithin`, or the prompt returns to the front,
   paused: text is never lost. Queues are per Claude session (`claude:<id>`) or per pane
   (`pane:<device>:<pane>`), kept in `promptQueue.queues`; restored ones wait for a real
-  turn end or Resume. Enter in the terminal is never intercepted. The pill sits in the
+  turn end or Resume. Enter in the terminal is never intercepted. Keys are recorded under
+  the terminal view's own id (`TerminalTyping.key(entry)`: `AttachedEntry.id` without its
+  kind, `<device>-<terminal>`); Return alone ends a draft, ⌥/⇧-Return is a new line and
+  keeps it. Non-Claude queues are keyed by terminal (`term:<device>:<terminal>`), which a
+  move to another space keeps; `PromptQueueRouting.reconcile` moves a queue no agent claims
+  to the agent in its place (an older `pane:` key, or the terminal a Claude session was
+  last seen in: `/clear` gives it a new session, and the queue follows, paused), with the
+  terminals kept in `promptQueue.homes`. A queue whose agent is gone stays stored until it
+  comes back. Nothing counts as taken before herdr has answered the hand-over
+  (`.sent(…, delivered:)`); a failure puts the prompt back whatever happened meanwhile,
+  and a late success removes a copy `confirmWithin` had put back. Busy only on a fresh
+  transcript's open turn, the queue wakes when that goes stale. A row being edited holds
+  the queue (`editing`). Transcript lines are read and parsed on a utility queue; the main
+  thread gets the turn's state. The pill sits in the
   bar beside the tabs (`PromptQueueBarPill`), there while the agent on screen works,
   prompts wait or the card is open: the pane header shows only in splits, so the bar is
   the one place it always has. The card (`PromptQueueCardHost`) floats at the bottom

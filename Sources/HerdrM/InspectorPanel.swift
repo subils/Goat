@@ -144,14 +144,8 @@ struct InspectorTasksBody: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: ui(8)) {
-            if list.tasks.isEmpty {
-                InspectorEmptyState(
-                    symbol: "checklist",
-                    title: "No task list yet",
-                    detail: "When Claude plans work in steps, they show here and tick off as it goes.",
-                    hint: "CLAUDE_CODE_ENABLE_TODO_TOOLS=1"
-                )
-            } else {
+            // The card shows only with a task list (InspectorModel), so no empty state.
+            if !list.tasks.isEmpty {
                 InspectorProgress(done: list.completed, total: list.tasks.count)
                     .padding(.horizontal, ui(6))
                     .padding(.bottom, ui(2))
@@ -305,14 +299,6 @@ struct InspectorAgentsBody: View {
                 .buttonStyle(.plain)
                 .focusEffectDisabled()
                 .accessibilityIdentifier("inspector.agents.showAll")
-            }
-            if agents.isEmpty {
-                Text("Subagents Claude starts show here. Click one to read its chat.")
-                    .font(.system(size: InspectorMetrics.detail))
-                    .foregroundStyle(Theme.textTertiary)
-                    .padding(.horizontal, ui(6))
-                    .padding(.vertical, ui(4))
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .accessibilityElement(children: .contain)

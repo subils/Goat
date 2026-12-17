@@ -318,6 +318,23 @@ public struct TileLayout: Codable, Equatable, Sendable {
         return copy
     }
 
+    // MARK: Cards with nothing to show
+
+    /// The cards that come and go with what they show, in the order they are taken out.
+    public static let automatic: [TileCard] = [.tasks, .agents]
+
+    /// As shown while `hidden` have nothing to show: without them, each keeping its place.
+    public func hiding(_ hidden: Set<TileCard>) -> TileLayout {
+        Self.automatic.filter(hidden.contains).reduce(self) { $0.removing($1) }
+    }
+
+    /// A layout shown (and maybe rearranged) while `hidden` were out, with them back
+    /// where they were: put back in the reverse order they were taken out, so each finds
+    /// its neighbour.
+    public func restoring(_ hidden: Set<TileCard>) -> TileLayout {
+        Self.automatic.filter(hidden.contains).reversed().reduce(self) { $0.reopening($1) }
+    }
+
     /// The same without chats, for keeping between launches: a chat is opened again by hand.
     public var withoutChats: TileLayout {
         var copy = self
@@ -495,5 +512,56 @@ public enum TileResize {
         result[index] = together * Double(newA / pair)
         result[index + 1] = together - result[index]
         return result
+    }
+}
+
+// MARK: - When a card shows
+
+/// Whether a card that comes and goes with its content (Tasks, Agents) shows, for one
+/// session. Content must have been there `delay` before the card appears, so a list
+/// made and cleared at once never flashes; what was there when the session was first
+/// read counts at once. ✕ hides it until something new turns up.
+public struct CardPresence: Equatable, Sendable {
+    public static let delay: TimeInterval = 0.3
+
+    public private(set) var ids: Set<String> = []
+    /// Since when there has been content.
+    private var since: Date?
+    /// What there was when ✕ was pressed; nil when not dismissed.
+    private var dismissed: Set<String>?
+
+    public init() {}
+
+    /// What the card would show now. `immediate` for the session's first read.
+    public mutating func update(_ ids: Set<String>, now: Date, immediate: Bool = false) {
+        self.ids = ids
+        if ids.isEmpty {
+            since = nil
+        } else if since == nil {
+            since = immediate ? .distantPast : now
+        }
+        if let dismissed, !ids.subtracting(dismissed).isEmpty { self.dismissed = nil }
+    }
+
+    public func shown(now: Date) -> Bool {
+        guard let since, !ids.isEmpty, dismissed == nil else { return false }
+        return now.timeIntervalSince(since) >= Self.delay
+    }
+
+    /// When `shown` turns true by itself, if it's about to.
+    public func due(now: Date) -> Date? {
+        guard let since, !ids.isEmpty, dismissed == nil else { return nil }
+        let due = since.addingTimeInterval(Self.delay)
+        return due > now ? due : nil
+    }
+
+    /// Hidden by hand while there is something to show: the bar offers it back.
+    public var isDismissedWithContent: Bool { dismissed != nil && !ids.isEmpty }
+
+    public mutating func dismiss() { dismissed = ids }
+
+    public mutating func restore() {
+        dismissed = nil
+        if !ids.isEmpty { since = .distantPast }
     }
 }
