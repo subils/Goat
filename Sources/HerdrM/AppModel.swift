@@ -370,21 +370,15 @@ final class AppModel: ObservableObject {
     struct SpaceEntry: Identifiable {
         let device: Device
         let workspace: WorkspaceInfo
-        /// A linked git worktree listed under its repository's main checkout.
-        var indented = false
 
         var id: String { "\(device.id.uuidString)-\(workspace.workspaceID)" }
         var ref: SpaceRef { SpaceRef(deviceID: device.id, workspaceID: workspace.workspaceID) }
     }
 
-    /// Each device's spaces in sidebar order: herdr's, with a repository's
-    /// worktrees under its main checkout the way herdr's sidebar groups them.
+    /// Each device's spaces in herdr's order.
     var visibleSpaces: [SpaceEntry] {
         devices.flatMap { device in
-            let workspaces = session(device.id).workspaces
-            return WorktreeGroups.entries(workspaces).map {
-                SpaceEntry(device: device, workspace: workspaces[$0.index], indented: $0.indented)
-            }
+            session(device.id).workspaces.map { SpaceEntry(device: device, workspace: $0) }
         }
     }
 
@@ -1720,17 +1714,15 @@ final class AppModel: ObservableObject {
     /// Reorders a Space by dropping it on another Space of the same device.
     /// Cross-device drops are ignored; herdr remains the source of truth after refresh.
     /// Reorders at once and tells herdr, which keeps the order. Not animated here: the
-    /// sidebar's list moves its own rows. False when the move would split a repository
-    /// from its worktrees, and nothing changes.
+    /// sidebar's list moves its own rows. False when the drop changes nothing.
     @discardableResult
     func moveSpace(_ source: SpaceEntry, onto target: SpaceEntry, placeAfter: Bool) -> Bool {
         guard source.device.id == target.device.id else { return false }
-        // A main checkout brings its worktrees; a drop never splits a group.
-        guard let plan = WorktreeGroups.plan(
+        guard let plan = WorkspaceReorder.plan(
             moving: source.workspace.workspaceID,
             onto: target.workspace.workspaceID,
             placeAfter: placeAfter,
-            workspaces: session(source.device.id).workspaces
+            orderedIDs: session(source.device.id).workspaces.map(\.workspaceID)
         ) else { return false }
 
         if let current = sessions[source.device.id]?.workspaces {

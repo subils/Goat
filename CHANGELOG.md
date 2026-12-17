@@ -7,7 +7,7 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ### Added
 
-- **Drag spaces to reorder them**, as tabs: the others stand aside, the space settles where you let go, and herdr keeps the order. ⌃1–⌃9 follow it. A click still selects, and a repository's worktrees move with it.
+- **Drag spaces to reorder them**, as tabs: the others stand aside, the space settles where you let go, and herdr keeps the order. ⌃1–⌃9 follow it. A click still selects.
 
 - **Spaces and Agents share the sidebar as you like.** Drag the line between them up or down; a double click puts it back at half. Each keeps at least its title and one row, the rest scrolls, and the split is kept as a proportion, so it holds at any window height and interface size.
 
@@ -52,6 +52,8 @@ All notable changes to Goat are documented in this file. The format is based on
 - **Less work while nothing changes.** A herdr update that changes nothing no longer redraws the window, and with the history drawer closed Goat reads the conversation when the agent starts or ends a turn instead of every 3 s.
 
 ### Removed
+
+- **Worktrees grouped under their repository.** Spaces list in herdr's order, each on its own row, and move one at a time.
 
 - **The device filter.** The sidebar always lists every machine's spaces and agents. The machines sit at the bottom of the sidebar, each with its connection dot; right-click one to edit or remove it, and + adds one.
 

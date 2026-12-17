@@ -95,8 +95,7 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   are only known from when the app opened. Upstream's lists, and grouping them by space,
   are gone.
   Spaces reorder by dragging (`SpaceList`, rows on `RowMouseHost`, AppKit so the press never
-  moves the window): the same stand-aside and settle as tabs, within the space's device;
-  `moveSpace` returns false when a drop would split a repository from its worktrees.
+  moves the window): the same stand-aside and settle as tabs, within the space's device.
   Spaces and Agents split the height by `sidebar.spacesShare` (a proportion, half by
   default), with an AppKit handle on the line between them (`SidebarListSplit.swift`):
   drag to move, double click to reset. Heights come from the share alone, never from the
@@ -184,6 +183,9 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     Every device's spaces and agents are always listed. The footer shows each device as an
     icon with its connection dot (`DeviceFooterItem`; Edit and Remove on right-click) and
     a + for Add Device; the Aster bottom bar is to replace it.
+  - Grouping a repository's worktrees under its main checkout in Spaces (`WorktreeGroups`,
+    the indented rows, block moves). Spaces list in herdr's order and move one at a time
+    through `WorkspaceReorder.plan`. `WorkspaceInfo.worktree` is still decoded.
 - No New Agent (user's decision, 17/12/2026: "todo esto lo veo super innecesario"), as in
   Herdr: agents are born in a terminal. ⌘T or the tabs' + opens one, the user types
   `claude` (or any kind), and herdr's detection turns the pane into an agent. Gone with it:

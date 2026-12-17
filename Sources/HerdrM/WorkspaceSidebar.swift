@@ -210,7 +210,7 @@ private struct SpaceList: View {
                     entry: entry,
                     model: model,
                     lifted: lifted,
-                    siblings: spaces.filter { $0.device.id == entry.device.id && !$0.indented },
+                    siblings: spaces.filter { $0.device.id == entry.device.id },
                     onDrag: { offset in
                         if settle?.id == entry.id { settle = nil }
                         drag = SpaceDrag(id: entry.id, offset: held(offset, index: index, in: spaces, row: row))
@@ -257,7 +257,7 @@ private struct SpaceList: View {
     private func drop(_ entry: AppModel.SpaceEntry, index: Int, offset: CGFloat, in spaces: [AppModel.SpaceEntry], row: CGFloat) {
         let to = target(from: index, offset: offset, in: spaces, row: row)
         Motion.instantly {
-            // A move that would split a repository from its worktrees is refused: back home.
+            // A drop that changes nothing settles back home.
             let moved = to != index && model.moveSpace(entry, onto: spaces[to], placeAfter: to > index)
             settle = SpaceDrag(id: entry.id, offset: moved ? offset - CGFloat(to - index) * row : offset)
             drag = nil
@@ -301,7 +301,6 @@ private struct TintedSpaceRow: View {
             Spacer(minLength: 0)
             if model.showsDeviceBadges { DeviceChip(device: entry.device) }
         }
-        .padding(.leading, entry.indented ? SidebarDefaults.indentWidth : 0)
         .padding(.horizontal, ui(8))
         .frame(height: ui(30))
         .background(RoundedRectangle(cornerRadius: ui(7))
@@ -568,7 +567,7 @@ extension AppModel {
         if target != shown { selectAgent(target) }
     }
 
-    /// Spaces by their place in the sidebar, worktrees included.
+    /// Spaces by their place in the sidebar.
     func openSpace(number: Int) {
         guard visibleSpaces.indices.contains(number - 1) else { return }
         openSpace(visibleSpaces[number - 1].ref)
