@@ -17,11 +17,13 @@ All notable changes to Goat are documented in this file. The format is based on
 
 - **Two pinned agents** at the top of the sidebar. Drag an agent onto a tile to pin it there, a tile onto the other to swap them, a tile anywhere else in the window to unpin it (Pin is in the agent's menu too); a third pin replaces the oldest.
 
+- **Drag an agent, a tab or a pane to another space** in the sidebar and it moves there still running: its terminal, its subagents, its state and its pin go with it, and if it was the one on screen, you go with it. Drag a tab down out of the bar, or a pane by its header; the space under it lifts to take it.
+
 - **Agents slide to their new group** when their state changes, Working to Needs input for example, with their icon and loader; the count beside each group rolls.
 
 - **Every row, tile and button answers the pointer** as Aster's: a wash on hover, a deeper one while pressed.
 
-- **Your machines at the foot of the sidebar**, as Aster's profiles: this Mac and your servers, one button each, with Settings at the left and + to add a machine.
+- **Your machines at the foot of the sidebar**, as Aster's profiles: this Mac and your servers, one button each, with Settings at the left and + to add a machine. A click on one shows its address and state, and Reconnect, Edit and Remove for a server.
 
 - **Drag spaces to reorder them**, as tabs: the others stand aside, the space settles where you let go, and herdr keeps the order. ⌃1–⌃9 follow it. A click still selects.
 

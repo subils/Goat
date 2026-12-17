@@ -2309,6 +2309,8 @@ struct AttachTerminalView: NSViewRepresentable {
 
     func updateNSView(_ nsView: LineBreakTerminalView, context: Context) {
         nsView.historyService = historyService
+        // A pane moved to another space keeps this view under a new pane id.
+        if case .agent(let paneID) = target { nsView.historyScrollPaneID = paneID }
         nsView.onActivate = onActivate
         configurePasteHandling(nsView)
         context.coordinator.onExit = onExit

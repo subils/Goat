@@ -25,6 +25,8 @@ click. Each one runs in its real terminal.
   slides to its new group as its state changes. Claude Code's subagents appear
   under the agent that started them. Drag the line above them to give agents or
   spaces more room.
+- **Move work between spaces by dragging.** Drop an agent, a tab or a pane on
+  another space and it moves there without stopping.
 - **Two agents always in reach.** Drag an agent onto one of the two tiles at the
   top to pin it; drag the tile away to let it go.
 - **Tabs like a browser.** Each space has its own, and you drag them to reorder,

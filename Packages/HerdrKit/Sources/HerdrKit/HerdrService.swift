@@ -291,6 +291,39 @@ public actor HerdrService {
         _ = try await client().request(method: "workspace.move_block", params: .object(params))
     }
 
+    /// Moves a running pane to another place, its process untouched (herdr 0.9.5+,
+    /// `pane.move`). herdr gives it a new pane id there; its terminal id stays, so an attach
+    /// already open keeps streaming. A tab or workspace left empty is closed by herdr.
+    public func movePane(paneID: String, to destination: PaneMoveDestination, focus: Bool) async throws -> PaneMoveOutcome {
+        let target: [String: JSONValue]
+        switch destination {
+        case .newTab(let workspaceID):
+            target = ["type": .string("new_tab"), "workspace_id": .string(workspaceID)]
+        case .split(let tabID, let beside, let direction):
+            target = [
+                "type": .string("tab"), "tab_id": .string(tabID),
+                "target_pane_id": .string(beside), "split": .string(direction.rawValue),
+            ]
+        }
+        let result = try await client().request(
+            method: "pane.move",
+            params: .object([
+                "pane_id": .string(paneID),
+                "destination": .object(target),
+                "focus": .bool(focus),
+            ])
+        )
+        let moved = result["move_result"] ?? result
+        guard let newPaneID = moved["pane"]?["pane_id"]?.stringValue,
+              let tabID = moved["pane"]?["tab_id"]?.stringValue
+        else { throw HerdrError.malformedResponse("pane.move returned no pane") }
+        return PaneMoveOutcome(
+            paneID: newPaneID,
+            tabID: tabID,
+            closedWorkspaceID: moved["closed_workspace_id"]?.stringValue
+        )
+    }
+
     /// Creates a tab (optionally in a workspace/cwd) and returns the new pane id.
     public func createTab(workspaceID: String?, cwd: String?, label: String?) async throws -> String {
         var params: [String: JSONValue] = ["focus": .bool(false)]

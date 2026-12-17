@@ -14,6 +14,18 @@ Herdr in the README and in About. Public at
 github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`, and
 `upstream` is missuo/herdrm. Actions are off there, and there are no releases or tags.
 
+### User's standing orders
+
+- **Quality bar** (17/12/2026), in the user's words: "quiero que tengas este criterio
+  cuando construyas la app: el nivel de detalle así en todo, que todo vaya realmente bien,
+  con microanimaciones, sin saltos, sin bugs, todo cuidado, optimizado, y lo que
+  necesitamos". Every interaction is checked frame by frame before it ships, cards always
+  fill their region (no gaps), and everything the user sees can be moved by dragging where
+  it makes sense.
+- **No context menus** ("reducirlos a 0"): every action has a way without one.
+- **Simplify** ("todo esto iría fuera, cueste lo que cueste, simplificar al máximo"):
+  what isn't needed goes.
+
 - Only what is seen is called Goat. Code, module, `Packages`, the Application Support
   folder (`HerdrM`) and the Keychain items (`sb.moe.herdrm.*`) keep their names: upstream
   still merges, and devices and passwords need no copying.
@@ -39,7 +51,7 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
     trailing and bottom edges, radius 10, in the terminal's own background: #F7F7F7 light,
     #1E1E1E dark (`Theme.contentBackground`, `TerminalTheme.light/darkBackgroundHex`).
   - Sidebar: two tiles at the top for two pinned agents (`PinnedAgents.swift`). An agent
-    row dragged onto a tile pins it there (`PinDrag`, an app-only UTType declared in
+    row dragged onto a tile pins it there (`PaneDrag`, an app-only UTType declared in
     `project.yml`, so terminals and other apps take nothing), a tile dragged onto the other
     swaps them, a tile dropped anywhere else in the window unpins it
     (`unpinsDroppedTiles()` on the root). Pin and Unpin are still in the context menus, but
@@ -159,6 +171,23 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   its top 194.6 pt below the window's, centred on the window, a 58 pt band with a 21 pt
   field, then 34 pt rows, six in view. Esc, a click anywhere else (swallowed) or leaving
   the app closes it and gives the keyboard back to the terminal on screen.
+- **Dragging to another space** (`SpaceMoves.swift`): an agent row, a tab (dragged down out
+  of the bar, where it becomes a system drag) or a pane's header dropped on a space row
+  moves it there running, through herdr's `pane.move` (0.9.5+). The space row under the
+  drag lifts (hover wash plus the lifted look). The first pane opens a tab at the end of
+  the space; a tab's other panes join it side by side, so a split tab's layout comes back
+  as a row. herdr gives a moved pane a new pane id and keeps its terminal id, and closes a
+  space left without panes. Goat follows the terminal: `PaneMoves.renames` finds the same
+  terminal under a new id in the next snapshot (Goat's move or herdr's TUI), and
+  `beginPaneMoves` / `finishPaneMoves` carry the status time, previous status, unread mark,
+  completion tracker, pin, recent list, selection and the kept terminal view over.
+  `AttachedEntry.id` and the agent list are keyed by terminal, so the same view stays (its
+  `herdr agent attach` keeps streaming after the move: checked against a live server) and
+  the row slides to its new place. A selected pane takes the selection and the strip with
+  it; another space's tabs replace the strip's in one go (`.id(space)`: the tabs' own fade
+  would otherwise show for 120 ms). The drag payload is `PaneDrag` (an app-only UTType,
+  `com.gsubils.goat.pane`), shared with the tiles. `IsolatedMoveTests` run `pane.move`
+  against a herdr started for the test (`HERDRM_E2E_ISOLATED_SOCKET`), never the user's.
 - `Sources/HerdrM/WorkspaceSidebar.swift`: the pinned tiles, spaces with a colour, agents
   of every space grouped as Needs input / Done / Working / Idle with the time in that state
   (search is ⌘K, from the bar's pill). The groups are one flat `ForEach` with stable ids

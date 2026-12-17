@@ -41,6 +41,13 @@ enum PinnedAgents {
         store.set(encode(list), forKey: defaultsKey)
     }
 
+    /// A pinned agent moved to another space keeps its tile under its new pane id.
+    static func rename(_ old: PaneRef, to new: PaneRef, in store: UserDefaults = .standard) {
+        let list = refs(in: store)
+        guard list.contains(old) else { return }
+        store.set(encode(list.map { $0 == old ? new : $0 }), forKey: defaultsKey)
+    }
+
     /// Puts an agent in one tile: a pinned one moving to the other tile swaps with it, a new
     /// one takes the tile's place (or the first free one).
     static func place(_ ref: PaneRef, at slot: Int, among live: Set<PaneRef>, in store: UserDefaults = .standard) {
@@ -72,26 +79,34 @@ extension AppModel {
     }
 }
 
-/// Dragging agents onto the tiles and out of them. The payload is an app-only type
-/// (declared in project.yml), so nothing else in the window or outside it takes it.
-enum PinDrag {
-    static let type = UTType(exportedAs: "com.gsubils.goat.pinned-agent")
+/// Dragging agents, tabs and panes: onto a tile to pin, onto a space to move there, a tile
+/// out of the tiles to unpin. The payload is an app-only type (declared in project.yml),
+/// so terminals and other apps take nothing.
+enum PaneDrag {
+    static let type = UTType(exportedAs: "com.gsubils.goat.pane")
+    static let pasteboardType = NSPasteboard.PasteboardType(type.identifier)
 
-    static func provider(_ ref: PaneRef, fromTile: Bool) -> NSItemProvider {
-        let text = (fromTile ? "tile|" : "row|") + PinnedAgents.encode([ref])
-        return NSItemProvider(item: Data(text.utf8) as NSData, typeIdentifier: type.identifier)
+    enum Source: String { case row, tile, tab, pane }
+
+    static func payload(_ refs: [PaneRef], from source: Source) -> Data {
+        Data((source.rawValue + "|" + PinnedAgents.encode(refs)).utf8)
     }
 
-    /// Reads a dropped agent; `done` runs on the main thread with it and where it came from.
-    static func load(_ providers: [NSItemProvider], _ done: @escaping @MainActor (PaneRef, _ fromTile: Bool) -> Void) -> Bool {
+    static func provider(_ refs: [PaneRef], from source: Source) -> NSItemProvider {
+        NSItemProvider(item: payload(refs, from: source) as NSData, typeIdentifier: type.identifier)
+    }
+
+    /// Reads a drop; `done` runs on the main thread with the panes and where they came from.
+    static func load(_ providers: [NSItemProvider], _ done: @escaping @MainActor ([PaneRef], Source) -> Void) -> Bool {
         guard let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(type.identifier) })
         else { return false }
         provider.loadDataRepresentation(forTypeIdentifier: type.identifier) { data, _ in
             guard let data, let text = String(data: data, encoding: .utf8) else { return }
             let parts = text.split(separator: "|", maxSplits: 1)
-            guard parts.count == 2, let ref = PinnedAgents.decode(String(parts[1])).first else { return }
-            let fromTile = parts[0] == "tile"
-            DispatchQueue.main.async { MainActor.assumeIsolated { done(ref, fromTile) } }
+            guard parts.count == 2, let source = Source(rawValue: String(parts[0])) else { return }
+            let refs = PinnedAgents.decode(String(parts[1]))
+            guard !refs.isEmpty else { return }
+            DispatchQueue.main.async { MainActor.assumeIsolated { done(refs, source) } }
         }
         return true
     }
@@ -100,8 +115,10 @@ enum PinDrag {
 extension View {
     /// Where a tile dropped outside the tiles unpins its agent: the whole window.
     func unpinsDroppedTiles() -> some View {
-        onDrop(of: [PinDrag.type], isTargeted: nil) { providers in
-            PinDrag.load(providers) { ref, fromTile in if fromTile { PinnedAgents.unpin(ref) } }
+        onDrop(of: [PaneDrag.type], isTargeted: nil) { providers in
+            PaneDrag.load(providers) { refs, source in
+                if source == .tile, let ref = refs.first { PinnedAgents.unpin(ref) }
+            }
         }
     }
 }
@@ -132,13 +149,15 @@ struct PinnedTiles: View {
                         .animation(Motion.quick, value: targeted)
                         .allowsHitTesting(false)
                 }
-                .onDrop(of: [PinDrag.type], isTargeted: Binding(
+                .onDrop(of: [PaneDrag.type], isTargeted: Binding(
                     get: { targeted == slot },
                     set: { inside in
                         if inside { targeted = slot } else if targeted == slot { targeted = nil }
                     }
                 )) { providers in
-                    PinDrag.load(providers) { ref, _ in
+                    PaneDrag.load(providers) { refs, _ in
+                        // A tab or pane brings its agent; a plain terminal can't be pinned.
+                        guard let ref = refs.first(where: model.liveAgentRefs.contains) else { return }
                         withAnimation(Motion.move) { PinnedAgents.place(ref, at: slot, among: model.liveAgentRefs) }
                     }
                 }
@@ -183,7 +202,7 @@ private struct PinnedTile: View {
         .focusEffectDisabled()
         .onHover { hovered = $0 }
         // Out of the tiles to unpin, onto the other tile to swap.
-        .onDrag { PinDrag.provider(entry.ref, fromTile: true) }
+        .onDrag { PaneDrag.provider([entry.ref], from: .tile) }
         .help("\(model.spaceName(deviceID: entry.device.id, workspaceID: entry.agent.workspaceID)) · \(entry.title)")
         .accessibilityLabel(Text(verbatim: "Pinned: \(entry.title)"))
         .accessibilityValue(Text(group.title))

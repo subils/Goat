@@ -44,6 +44,8 @@ struct PaneHeader: View {
     /// Whether the keyboard is in this pane; the others are drawn quieter.
     var focused = true
     var onClick: () -> Void = {}
+    /// The pane, dragged by its header onto a space in the sidebar to move it there.
+    var pane: PaneRef?
 
     var body: some View {
         // The text sits on the terminal's background, so it takes the terminal's colour.
@@ -76,6 +78,17 @@ struct PaneHeader: View {
         }
         .buttonStyle(.plain)
         .focusEffectDisabled()
+        .onDrag {
+            pane.map { PaneDrag.provider([$0], from: .pane) } ?? NSItemProvider()
+        } preview: {
+            HStack(spacing: ui(8)) {
+                ProgramMark(kind: kind).frame(width: ui(14))
+                Text(name).font(.system(size: ui(12.5), weight: .medium)).foregroundStyle(Theme.text)
+            }
+            .padding(.horizontal, ui(12))
+            .frame(height: ui(28))
+            .background(Capsule(style: .continuous).fill(Theme.barPill))
+        }
         .accessibilityLabel(Text(verbatim: [name, folder].compactMap { $0 }.joined(separator: ", ")))
         .accessibilityValue(kind == nil ? Text(verbatim: "") : Text(AgentGroup(status: status, unread: unread).title))
         .accessibilityIdentifier("pane.header")
@@ -283,10 +296,11 @@ extension AppModel {
         if case .agent(let agent)? = attachedEntry(for: entry.ref) {
             return PaneHeader(
                 kind: agent.agent.agent, name: ProgramName.agent(agent.agent.agent), folder: folder,
-                status: agent.agent.status, unread: isUnread(agent), focused: focused, onClick: onClick
+                status: agent.agent.status, unread: isUnread(agent), focused: focused, onClick: onClick,
+                pane: entry.ref
             )
         }
         return PaneHeader(kind: nil, name: paneShells[entry.ref] ?? String(localized: "Terminal"),
-                          folder: folder, focused: focused, onClick: onClick)
+                          folder: folder, focused: focused, onClick: onClick, pane: entry.ref)
     }
 }

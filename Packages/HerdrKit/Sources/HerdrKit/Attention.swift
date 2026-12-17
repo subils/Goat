@@ -58,6 +58,14 @@ public struct AgentCompletionTracker: Codable, Equatable, Sendable {
         })
     }
 
+    /// A pane moved and herdr gave it a new id: its history goes with it.
+    public mutating func renamePane(from old: String, to new: String) {
+        if let observation = observations.removeValue(forKey: old) { observations[new] = observation }
+        if let acknowledged = acknowledgedCompletions.removeValue(forKey: old) {
+            acknowledgedCompletions[new] = acknowledged
+        }
+    }
+
     /// Remember the result the user read independently of snapshot baselines.
     /// A reconnect can briefly omit the pane or its completion sequence.
     public mutating func acknowledge(paneID: String) {

@@ -209,10 +209,11 @@ final class AppModel: ObservableObject {
     private var snapshotRefreshTokens: [UUID: UUID] = [:]
     private var refreshRequested: Set<UUID> = []
     private var statusGenerations: [UUID: UInt64] = [:]
-    private var previousStatuses: [UUID: [String: AgentStatus]] = [:]
+    /// Not private: a moved pane's entry follows it (SpaceMoves.swift).
+    var previousStatuses: [UUID: [String: AgentStatus]] = [:]
     // Reconnects and relaunches keep this history: restoring an old done state
     // is not a new completion. New sequences still arrive while we are offline.
-    private var completionTrackers: [UUID: AgentCompletionTracker] = [:]
+    var completionTrackers: [UUID: AgentCompletionTracker] = [:]
     private let attentionDefaults: UserDefaults
     private var savedAttention: AgentAttentionState
 
@@ -320,10 +321,14 @@ final class AppModel: ObservableObject {
         case agent(AgentEntry)
         case terminal(TerminalEntry)
 
+        /// By terminal, not pane: a pane moved to another space gets a new pane id and keeps
+        /// its terminal, and the same id keeps the same view, so its attach goes on streaming.
         var id: String {
             switch self {
-            case .agent(let entry): return "agent-\(entry.id)"
-            case .terminal(let entry): return "terminal-\(entry.id)"
+            case .agent(let entry):
+                return "agent-\(entry.device.id.uuidString)-\(entry.agent.terminalID ?? entry.agent.paneID)"
+            case .terminal(let entry):
+                return "terminal-\(entry.device.id.uuidString)-\(entry.terminalID)"
             }
         }
 
@@ -1011,6 +1016,22 @@ final class AppModel: ObservableObject {
         RecentPanes.save(recentPanes, to: recentPanesDefaults)
     }
 
+    /// Moved panes keep their place in the recent list and their unread marks.
+    func renameRecentPanes(deviceID: UUID, _ moves: [String: String]) {
+        let renamed = RecentPanes.renaming(recentPanes, deviceID: deviceID, moves)
+        guard renamed != recentPanes else { return }
+        recentPanes = renamed
+        RecentPanes.save(recentPanes, to: recentPanesDefaults)
+    }
+
+    func renameUnread(deviceID: UUID, _ moves: [String: String]) {
+        unreadAgents = Set(unreadAgents.map { key in
+            guard key.deviceID == deviceID, let new = moves[key.paneID] else { return key }
+            return AgentUnreadKey(deviceID: deviceID, paneID: new)
+        })
+        saveAttention()
+    }
+
     private func forgetRecentPanes(on deviceID: UUID) {
         recentPanes = RecentPanes.removingDevice(deviceID, from: recentPanes)
         RecentPanes.save(recentPanes, to: recentPanesDefaults)
@@ -1383,6 +1404,9 @@ final class AppModel: ObservableObject {
                 refreshRequested.insert(deviceID)
                 return true
             }
+            // A pane moved (here or in herdr's own TUI): same terminal, new pane id.
+            // What is kept by pane id follows it before anything reads the snapshot.
+            let moves = beginPaneMoves(deviceID: deviceID, agents: snapshot.agents, panes: snapshot.panes ?? [])
             let completed = updateSnapshotAttention(
                 agents: snapshot.agents,
                 deviceID: device.id
@@ -1408,6 +1432,7 @@ final class AppModel: ObservableObject {
                 state.panes = snapshot.ordinaryTerminalPanes
                 if state != sessions[deviceID] { sessions[deviceID] = state }
             }
+            finishPaneMoves(moves, deviceID: deviceID)
             let paneIDs = Set((snapshot.panes ?? []).map(\.paneID))
                 .union(snapshot.agents.map(\.paneID))
             // Drop kept-alive attaches whose pane is gone (closed). A pane only taken

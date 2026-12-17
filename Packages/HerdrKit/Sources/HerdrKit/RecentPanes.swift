@@ -28,6 +28,14 @@ public enum RecentPanes {
         list.filter { $0.deviceID != deviceID || paneIDs.contains($0.paneID) }
     }
 
+    /// Panes that moved keep their place in the list under their new ids.
+    public static func renaming(_ list: [RecentPane], deviceID: UUID, _ renames: [String: String]) -> [RecentPane] {
+        list.map { pane in
+            guard pane.deviceID == deviceID, let new = renames[pane.paneID] else { return pane }
+            return RecentPane(deviceID: deviceID, paneID: new)
+        }
+    }
+
     public static func removingDevice(_ deviceID: UUID, from list: [RecentPane]) -> [RecentPane] {
         list.filter { $0.deviceID != deviceID }
     }

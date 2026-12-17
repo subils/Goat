@@ -269,6 +269,8 @@ private struct TintedSpaceRow: View {
     let onDragEnd: (CGFloat) -> Void
     @State private var hovered = false
     @State private var pressed = false
+    /// An agent, tab or pane held over the row: it lifts a little, to take it.
+    @State private var dropTarget = false
 
     var body: some View {
         let selected = model.currentSpace == entry.ref
@@ -292,7 +294,8 @@ private struct TintedSpaceRow: View {
         }
         .padding(.leading, Aster.iconLeading)
         .padding(.trailing, ui(10))
-        .asterRow(selected: selected, hovered: hovered, lifted: lifted, pressed: pressed && !lifted)
+        .asterRow(selected: selected, hovered: hovered || dropTarget, lifted: lifted || dropTarget,
+                  pressed: pressed && !lifted)
         .overlay {
             // While the name is edited, clicks belong to the field.
             if model.renaming != .space(entry.ref) { RowMouseHost(
@@ -305,6 +308,10 @@ private struct TintedSpaceRow: View {
             ) }
         }
         .onHover { hovered = $0 }
+        // Dropped here, an agent, a tab or a pane moves to this space, running.
+        .onDrop(of: [PaneDrag.type], isTargeted: $dropTarget) { providers in
+            PaneDrag.load(providers) { refs, _ in model.movePanes(refs, to: entry.ref) }
+        }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { model.openSpace(entry.ref) }
@@ -332,10 +339,15 @@ private struct TintedSpaceRow: View {
 /// One line of the agent list. The list is one flat `ForEach` over these, with ids that
 /// stay put, so a row moving from Working to Needs input slides there as itself, icon and
 /// loader with it, instead of fading out of one group and into another.
+/// By terminal, not pane: an agent moved to another space keeps its row, which slides.
 private enum AgentListItem: Hashable {
     case header(AgentGroup)
-    case agent(PaneRef)
-    case subagent(PaneRef, String)
+    case agent(String)
+    case subagent(String, String)
+
+    static func key(_ entry: AppModel.AgentEntry) -> String {
+        "\(entry.device.id.uuidString)-\(entry.agent.terminalID ?? entry.agent.paneID)"
+    }
 }
 
 private struct AgentGroupList: View {
@@ -346,7 +358,7 @@ private struct AgentGroupList: View {
 
     var body: some View {
         let groups = model.agentsByGroup
-        let entries = Dictionary(groups.values.joined().map { ($0.ref, $0) }, uniquingKeysWith: { a, _ in a })
+        let entries = Dictionary(groups.values.joined().map { (AgentListItem.key($0), $0) }, uniquingKeysWith: { a, _ in a })
         let items = items(groups)
         VStack(spacing: 0) {
             SidebarListHeader(title: "Agents") { EmptyView() }
@@ -369,14 +381,14 @@ private struct AgentGroupList: View {
                                 groupHeader(group, count: groups[group]?.count ?? 0)
                                     .zIndex(-1)
                                     .transition(.opacity)
-                            case .agent(let ref):
-                                if let entry = entries[ref] {
+                            case .agent(let key):
+                                if let entry = entries[key] {
                                     // Its own zIndex: above the others while it travels.
                                     GroupedAgentRow(entry: entry, now: context.date, model: model)
                                         .transition(.opacity)
                                 }
-                            case .subagent(let ref, let id):
-                                if let entry = entries[ref], let subagents = Optional(model.subagents(of: entry)),
+                            case .subagent(let key, let id):
+                                if let entry = entries[key], let subagents = Optional(model.subagents(of: entry)),
                                    let subagent = subagents.first(where: { $0.id == id }) {
                                     SubagentRow(subagent: subagent, isLast: subagent == subagents.last) {
                                         model.selectAgent(entry.ref)
@@ -388,7 +400,6 @@ private struct AgentGroupList: View {
                         }
                     }
                     .animation(animates ? Motion.move : nil, value: items)
-                    // Another machine's agents replace these at once.
                     .padding(.horizontal, Aster.sideInset)
                     .padding(.bottom, ui(8))
                 }
@@ -406,7 +417,7 @@ private struct AgentGroupList: View {
             guard let members = groups[group], !members.isEmpty else { return [] }
             guard group != .idle || !idleCollapsed else { return [.header(group)] }
             return [.header(group)] + members.flatMap { entry in
-                [.agent(entry.ref)] + model.subagents(of: entry).map { .subagent(entry.ref, $0.id) }
+                [.agent(AgentListItem.key(entry))] + model.subagents(of: entry).map { .subagent(AgentListItem.key(entry), $0.id) }
             }
         }
     }
@@ -475,7 +486,7 @@ private struct GroupedAgentRow: View {
                 .buttonStyle(AsterRowButtonStyle(selected: selected, hovered: hovered, lifted: travelling))
                 .simultaneousGesture(TapGesture(count: 2).onEnded { model.beginRename(entry.ref, in: .sidebar) })
                 // Onto a tile at the top to pin it.
-                .onDrag { PinDrag.provider(entry.ref, fromTile: false) } preview: {
+                .onDrag { PaneDrag.provider([entry.ref], from: .row) } preview: {
                     label(group: group, selected: true, space: space, renaming: false)
                         .asterRow(selected: true, hovered: false)
                         .frame(width: ui(240))
@@ -484,13 +495,9 @@ private struct GroupedAgentRow: View {
         }
         .onHover { hovered = $0 }
         .zIndex(travelling ? 2 : 1)
-        .onChange(of: group) { _, _ in
-            guard Motion.move != nil else { return }
-            trip += 1
-            let this = trip
-            travelling = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { if trip == this { travelling = false } }
-        }
+        .onChange(of: group) { _, _ in travel() }
+        // Moved to another space, it can change place within its group too.
+        .onChange(of: entry.agent.workspaceID) { _, _ in travel() }
         .help(entry.title)
         .accessibilityLabel(Text(verbatim: "\(space), \(entry.title)"))
         .accessibilityValue(Text(group.title))
@@ -509,6 +516,15 @@ private struct GroupedAgentRow: View {
         }
     }
 
+    /// Lifted above the rows it crosses while it slides to its new place.
+    private func travel() {
+        guard Motion.move != nil else { return }
+        trip += 1
+        let this = trip
+        travelling = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { if trip == this { travelling = false } }
+    }
+
     private func label(group: AgentGroup, selected: Bool, space: String, renaming: Bool) -> some View {
         HStack(spacing: Aster.iconGap) {
             ProgramMark(kind: entry.agent.agent).frame(width: Aster.iconBox)
@@ -525,6 +541,9 @@ private struct GroupedAgentRow: View {
                     .font(.system(size: ui(13)))
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    // A new space's name is there at once and travels with the row
+                    // (interpolated, the old and new names cross-fade apart).
+                    .contentTransition(.identity)
             }
             Spacer(minLength: ui(4))
             if let since = model.statusSince[entry.ref] {

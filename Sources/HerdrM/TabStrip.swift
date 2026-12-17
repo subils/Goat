@@ -69,6 +69,8 @@ private struct TabRow: View {
     @State private var drag: TabDrag?
     /// The tab just dropped, on its way from where the mouse let go to its new slot.
     @State private var settle: TabDrag?
+    /// The tab dragged out of the bar (towards a space): faint here until it lands.
+    @State private var outID: String?
     /// After a close with the mouse, the tabs keep their width until the pointer leaves
     /// the strip, as in Chrome: the next tab's close button comes to rest under it.
     @State private var frozenWidth: CGFloat?
@@ -98,6 +100,9 @@ private struct TabRow: View {
                         .frame(height: TabStripMetrics.height)
                         // Room for the pill's edge and shadow, which the scroll view would cut.
                         .padding(edge)
+                        // Another space's tabs are another strip: they replace these in one
+                        // go, without the tabs' own fade-out (which ignores the transaction).
+                        .id(space)
                     }
                     .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                     .frame(width: min(count * pitch - Aster.tabGap, available) + 2 * edge)
@@ -244,7 +249,16 @@ private struct TabRow: View {
                     },
                     // The release point too: AppKit can fold the last drag into it.
                     onDragEnd: { offset in drop(tab, index: index, offset: held(offset, index: index, width: pitch), width: pitch) },
-                    menu: menuItems(tab)
+                    menu: menuItems(tab),
+                    // Out of the bar, the tab is a drag to a space in the sidebar.
+                    payload: {
+                        guard case .pane(_, let main, let panes) = tab.kind else { return nil }
+                        return PaneDrag.payload(panes.isEmpty ? [main] : panes, from: .tab)
+                    }(),
+                    onDragOut: { out in
+                        drag = nil
+                        outID = out ? tab.id : nil
+                    }
                 ) }
             }
 
@@ -256,6 +270,8 @@ private struct TabRow: View {
                 .hoverFade(closeShown)
         }
         .frame(width: width, height: TabStripMetrics.tabHeight)
+        .opacity(outID == tab.id ? 0.45 : 1)
+        .animation(Motion.quick, value: outID)
         .offset(x: shift)
         .animation(drag == nil ? nil : Motion.move, value: shift)
         .offset(x: dragging ? drag?.offset ?? 0 : settle?.id == tab.id ? settle?.offset ?? 0 : 0)
@@ -372,29 +388,74 @@ private struct TabMouseHost: NSViewRepresentable {
     let onDrag: (CGFloat) -> Void
     let onDragEnd: (CGFloat) -> Void
     let menu: [(String, () -> Void)]
+    /// What a drag out of the bar carries (`PaneDrag`); nil for a tab that can't move.
+    var payload: Data?
+    /// The drag left the bar (true) or that drag ended (false).
+    var onDragOut: (Bool) -> Void = { _ in }
 
     func makeNSView(context _: Context) -> HostView { HostView() }
     func updateNSView(_ view: HostView, context _: Context) { view.host = self }
 
-    final class HostView: NSView {
+    final class HostView: NSView, NSDraggingSource {
         var host: TabMouseHost?
         private var startX: CGFloat = 0
+        private var startY: CGFloat = 0
         private var dragged = false
+        private var draggedOut = false
 
         override var mouseDownCanMoveWindow: Bool { false }
         override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
 
         override func mouseDown(with event: NSEvent) {
             startX = event.locationInWindow.x
+            startY = event.locationInWindow.y
             dragged = false
+            draggedOut = false
             if event.clickCount == 2 { host?.onDoubleClick() } else { host?.onClick() }
         }
 
         override func mouseDragged(with event: NSEvent) {
+            guard !draggedOut else { return }
+            // Down out of the bar: the tab leaves the reorder and goes where it's dropped.
+            if startY - event.locationInWindow.y > ui(26), let payload = host?.payload {
+                beginDragOut(event, payload: payload)
+                return
+            }
             let offset = event.locationInWindow.x - startX
             guard dragged || abs(offset) > 5 else { return }
             dragged = true
             host?.onDrag(offset)
+        }
+
+        private func beginDragOut(_ event: NSEvent, payload: Data) {
+            draggedOut = true
+            dragged = false
+            host?.onDragOut(true)
+            let item = NSPasteboardItem()
+            item.setData(payload, forType: PaneDrag.pasteboardType)
+            let dragging = NSDraggingItem(pasteboardWriter: item)
+            dragging.setDraggingFrame(bounds, contents: snapshot())
+            beginDraggingSession(with: [dragging], event: event, source: self)
+        }
+
+        /// The tab as drawn, for the image under the pointer.
+        private func snapshot() -> NSImage {
+            let image = NSImage(size: bounds.size)
+            guard let root = window?.contentView?.superview ?? window?.contentView else { return image }
+            let rect = convert(bounds, to: root)
+            guard let rep = root.bitmapImageRepForCachingDisplay(in: rect) else { return image }
+            root.cacheDisplay(in: rect, to: rep)
+            image.addRepresentation(rep)
+            return image
+        }
+
+        func draggingSession(_: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+            context == .withinApplication ? .move : []
+        }
+
+        func draggingSession(_: NSDraggingSession, endedAt _: NSPoint, operation _: NSDragOperation) {
+            draggedOut = false
+            host?.onDragOut(false)
         }
 
         override func mouseUp(with event: NSEvent) {
