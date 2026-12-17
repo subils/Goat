@@ -300,6 +300,18 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
       script restarts Claude Code on the full transcript once `.meta.json` says
       `"finished": true`, unless something was sent meanwhile (a draft being typed at that
       moment is lost). Live tailing in a second process isn't possible.
+    - The fork asks for permission as main does (user, 17/12/2026: the fork showed "auto
+      mode on" beside a main that bypasses permissions). The script runs a bare `claude`,
+      which knows nothing of how main was started (the user's shell function adds
+      `--dangerously-skip-permissions`) and fell back to the settings' `defaultMode`. Now
+      `ClaudeSubagentFork.mainArguments` reads main's command line (`sessions/<pid>.json`
+      names the live process, `KERN_PROCARGS2` gives its arguments, `ProcessArguments`) and
+      `permissionArguments` keeps only `--dangerously-skip-permissions`,
+      `--allow-dangerously-skip-permissions`, `--permission-mode`, `--allowedTools` /
+      `--disallowedTools` and `--add-dir`, with their values. They reach the script
+      shell-quoted in `GOAT_SUBAGENT_FLAGS` (`eval "set -- …"`) and go after every
+      `claude` it runs. A mode changed inside main with shift+tab isn't seen; no main
+      process found means no flags, as before.
     - The pane is found by its Claude session (herdr's `agent_session`, reported by the
       herdr integration's SessionStart hook, `fork` included) or, until then, the pane just
       split (`SubagentPanes.opening`). `SubagentPanes.links` (UserDefaults

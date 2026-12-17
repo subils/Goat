@@ -75,12 +75,12 @@ final class ClaudeSubagentForkTests: XCTestCase {
             .write(to: transcript.deletingPathExtension().appendingPathExtension("meta.json"), atomically: true, encoding: .utf8)
     }
 
-    private func run(snapshot: URL?, wait: Bool = false, whileRunning: (() throws -> Void)? = nil) throws -> [String] {
+    private func run(snapshot: URL?, flags: [String] = [], wait: Bool = false, whileRunning: (() throws -> Void)? = nil) throws -> [String] {
         let script = root.appendingPathComponent("goat-subagent.sh")
         try ClaudeSubagentFork.script.write(to: script, atomically: true, encoding: .utf8)
         let id = ClaudeSubagentFork.sessionID(session: session, agent: "agent-a1")
         var environment = ClaudeSubagentFork.environment(
-            script: script, transcript: transcript, sessionID: id, name: "Scout", snapshot: snapshot)
+            script: script, transcript: transcript, sessionID: id, name: "Scout", snapshot: snapshot, flags: flags)
         environment["PATH"] = root.appendingPathComponent("bin").path + ":/usr/bin:/bin"
         environment["CLAUDE_CONFIG_DIR"] = claude.path
         environment["TMPDIR"] = root.path + "/"
@@ -141,5 +141,44 @@ final class ClaudeSubagentForkTests: XCTestCase {
         try Data().write(to: snapshot)
         XCTAssertEqual(try run(snapshot: snapshot), ["--resume \(snapshot.path) --fork-session --session-id \(id) --name Scout"])
         XCTAssertFalse(FileManager.default.fileExists(atPath: snapshot.path))
+    }
+
+    // MARK: Main's permission flags
+
+    func testOnlyThePermissionFlagsAreTakenFromMain() {
+        XCTAssertEqual(ClaudeSubagentFork.permissionArguments(from: [
+            "--dangerously-skip-permissions", "--resume", "768ed2e8-9ec3-43c0-bb45-be25ff10b802",
+        ]), ["--dangerously-skip-permissions"])
+        XCTAssertEqual(ClaudeSubagentFork.permissionArguments(from: [
+            "--model", "haiku", "--permission-mode", "plan", "--name", "Fix", "--allowedTools", "Bash(git *)", "Read",
+            "--add-dir=/tmp/x", "--verbose", "Do the thing",
+        ]), ["--permission-mode", "plan", "--allowedTools", "Bash(git *)", "Read", "--add-dir=/tmp/x"])
+        XCTAssertEqual(ClaudeSubagentFork.permissionArguments(from: ["--permission-mode=acceptEdits", "--", "--dangerously-skip-permissions"]),
+                       ["--permission-mode=acceptEdits"])
+        XCTAssertEqual(ClaudeSubagentFork.permissionArguments(from: ["--resume", "x"]), [])
+    }
+
+    func testAProcessesArgumentsAreRead() {
+        let own = ProcessArguments.of(getpid())
+        XCTAssertEqual(own, CommandLine.arguments)
+        XCTAssertNil(ProcessArguments.of(-1))
+    }
+
+    func testMainsArgumentsComeFromItsLiveProcess() throws {
+        let sessions = claude.appendingPathComponent("sessions")
+        try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true)
+        try #"{"pid":\#(getpid()),"sessionId":"\#(session)","startedAt":2}"#
+            .write(to: sessions.appendingPathComponent("\(getpid()).json"), atomically: true, encoding: .utf8)
+        // A dead process for the same session is passed over.
+        try #"{"pid":999999,"sessionId":"\#(session)","startedAt":3}"#
+            .write(to: sessions.appendingPathComponent("999999.json"), atomically: true, encoding: .utf8)
+        XCTAssertEqual(ClaudeSubagentFork.mainArguments(session: session, claude: claude), Array(CommandLine.arguments.dropFirst()))
+        XCTAssertNil(ClaudeSubagentFork.mainArguments(session: "22222222-2222-3333-4444-555555555555", claude: claude))
+    }
+
+    func testTheForkRunsWithMainsPermissionFlags() throws {
+        try meta(finished: true)
+        let calls = try run(snapshot: nil, flags: ["--dangerously-skip-permissions", "--allowedTools", "Bash(it's *)"])
+        XCTAssertEqual(calls, ["--resume \(transcript.path) --fork-session --session-id \(id) --name Scout --dangerously-skip-permissions --allowedTools Bash(it's *)"])
     }
 }

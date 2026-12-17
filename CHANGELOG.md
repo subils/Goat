@@ -7,6 +7,7 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ### Fixed
 
+- **A subagent opened from the Agents card asks for permission as main does.** It takes main's own permission flags (`--dangerously-skip-permissions`, `--permission-mode`, allowed and disallowed tools, extra folders) instead of opening in the settings' default mode ("auto mode on") beside a main that bypasses permissions.
 - **A card's title never breaks over two lines** in a narrow card ("Age / nts" with Tasks and Agents side by side): its short state gives way instead.
 - **A long prompt keeps its end and the footer on screen inside Goat.** Claude Code's fullscreen view gives everything under the transcript half the pane but lets the prompt take a third, so its task list or agent rows pushed the line being typed, the prompt's border and the footer below the last row. The goat-panel mod (0.3.1) now also moves the agent rows aside while the prompt needs their room when the panel is off; with the panel on they were already hidden and Claude's own task list is off. Restart Claude sessions started before the mod or with `CLAUDE_CODE_ENABLE_TODO_TOOLS` set.
 - **A click on a tab only selects it**: it no longer opens the ⌘K palette, which opens from ⌘K or the new search bar alone.

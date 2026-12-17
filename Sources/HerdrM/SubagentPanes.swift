@@ -61,6 +61,15 @@ enum SubagentPaneFiles {
         return url
     }
 
+    /// Main's permission flags (`ClaudeSubagentFork.permissionArguments`), read off the
+    /// main thread; none when its process can't be found.
+    static func permissionFlags(of session: String, claude: URL) async -> [String] {
+        await Task.detached(priority: .userInitiated) {
+            ClaudeSubagentFork.permissionArguments(
+                from: ClaudeSubagentFork.mainArguments(session: session, claude: claude) ?? [])
+        }.value
+    }
+
     /// The temporary folder for snapshots. The pane's script removes its own when the
     /// pane closes; one left by a crash goes after a day.
     private static var folder: URL {
@@ -144,14 +153,18 @@ extension AppModel {
         let device = main.device
         let service = service(for: device)
         let working = agent.status == .working
+        let claude = claudeFolder
         Task { @MainActor [weak self] in
             defer { self?.subagentPanes.starting.remove(fork) }
             do {
                 let script = try SubagentPaneFiles.script()
                 // A working subagent opens as far as it has got, without the call it is in.
                 let snapshot = working ? try await SubagentPaneFiles.snapshot(of: transcript, fork: fork) : nil
+                // The fork asks for permission as main does (main's own flags, from its process).
+                let flags = await SubagentPaneFiles.permissionFlags(of: session, claude: claude)
                 let environment = ClaudeSubagentFork.environment(
-                    script: script, transcript: transcript, sessionID: fork, name: agent.name, snapshot: snapshot)
+                    script: script, transcript: transcript, sessionID: fork, name: agent.name, snapshot: snapshot,
+                    flags: flags)
                 let paneID = try await service.splitPane(
                     paneID: main.ref.paneID, direction: .right, cwd: main.agent.cwd, environment: environment)
                 self?.subagentPanes.opening[fork] = PaneRef(deviceID: device.id, paneID: paneID)
