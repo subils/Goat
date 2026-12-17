@@ -7,6 +7,8 @@ All notable changes to Goat are documented in this file. The format is based on
 
 ### Changed
 
+- **New README pictures**: Goat live with real Claude Code fixing a bug, two subagents working and its task list in the cards, on a sky-and-sea desktop with the Lyre icon; light and dark, plus close-ups of the sidebar and the cards.
+
 - **A new icon, Lyre**: an ibex's horns seen head-on, in polished chrome on obsidian. It is a layered Icon Composer icon, so macOS lights the chrome as glass, with a soft reflection under the horns.
 
 - **Grey text is easier to read**: secondary text and the states written in colour keep 4.5:1 contrast on the sidebar, the cards and the bar, in light and dark.

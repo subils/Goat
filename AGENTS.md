@@ -44,6 +44,12 @@ github.com/subils/Goat, a GitHub fork: `main` goes there with a plain `git push`
   reflection). Don't redesign it. Turned down, don't bring back: the white goat in profile on blue
   (too close to Herdr's ram), goat faces or eyes, horns cut into segments, a ram's spiral, cream
   and black, a prompt as an eye.
+- **README pictures** (`docs/hero.png`, `docs/agents.png`, `docs/cards.png`, each with a `-dark`
+  twin served through `<picture>`) are Goat live with real Claude Code (haiku) on neutral demo
+  projects, shot off screen against an isolated herdr server, never the user's: the window floats
+  on an original sky-and-sea wallpaper (its material shows the wallpaper blurred) with Lyre beside
+  it. Redo them with the kit in `~/Documents/Goat-publish/live` (`README.md` there); never retouch
+  them by hand or use made-up terminal text.
 - **The look is Aster's** (user's decision, 17/12/2026; it replaces Herdr's measures): the
   Aster browser, measured on a screenshot at 0.74 px a point. Every size is in `enum Aster`
   (`AsterChrome.swift`) at 100 %, so the default 130 % is Aster scaled up (a 338 pt sidebar,

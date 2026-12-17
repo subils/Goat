@@ -10,7 +10,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/hero.png" width="880" alt="The Goat window: spaces and agents in the sidebar, tabs on top, and Claude Code working in the terminal">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.png">
+    <img src="docs/hero.png" width="880" alt="The Goat window on a sky-and-sea desktop: agents grouped by state in the sidebar, Claude Code fixing a bug in the terminal with two subagents working, and its task list and agents in cards on the right">
+  </picture>
 </p>
 
 Claude Code here, Codex there, a server in another tab. Goat keeps them all in
@@ -19,7 +22,16 @@ click. Each one runs in its real terminal.
 
 ## What it does
 
-<img src="docs/agents.png" width="300" align="right" alt="The sidebar: agents grouped by state, two subagents under one of them">
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/agents-dark.png">
+    <img src="docs/agents.png" width="380" alt="The sidebar: one agent needs input, one is working with two subagents under it, two are idle">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/cards-dark.png">
+    <img src="docs/cards.png" width="380" alt="The cards beside Claude Code: its task list, nothing done yet, and its two subagents working, with their time, tools and tokens">
+  </picture>
+</p>
 
 - **Agents sorted by what they need.** Needs input, Done, Working, Idle; an agent
   slides to its new group as its state changes. Claude Code's subagents appear
@@ -52,7 +64,6 @@ click. Each one runs in its real terminal.
 - **Your agents outlive the window.** Quit Goat and they keep working. Other
   machines join over SSH.
 
-<br clear="right">
 
 ## Install
 
